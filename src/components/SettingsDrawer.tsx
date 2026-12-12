@@ -169,7 +169,7 @@ const EMPTY_SETTINGS: AppSettings = {
   youtubeApiKey: '',
   aiProvider: 'gemini',
   geminiApiKey: '',
-  geminiModel: 'gemini-2.5-flash',
+  geminiModel: 'gemini-3.5-flash-lite',
   ollamaUrl: 'http://localhost:11434',
   ollamaModel: 'qwen2.5:7b',
   googleClientId: '',
@@ -547,13 +547,14 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     type="text"
                     value={form.geminiModel}
                     onChange={(e) => updateField('geminiModel', e.target.value)}
-                    placeholder="gemini-2.5-flash"
+                    placeholder="gemini-3.5-flash-lite"
                     className="vt-input font-mono text-xs"
                   />
                   <datalist id="gemini-models-datalist">
+                    <option value="gemini-3.5-flash-lite" />
+                    <option value="gemini-3.5-flash" />
+                    <option value="gemini-3.5-pro" />
                     <option value="gemini-2.5-flash" />
-                    <option value="gemini-2.5-pro" />
-                    <option value="gemini-2.0-flash" />
                   </datalist>
                 </div>
 

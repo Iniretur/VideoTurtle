@@ -305,7 +305,7 @@ export async function generateProductDescription(
 
     if (res.status === 404) {
       throw new Error(
-        `Модель Gemini «${model}» не найдена (404).${detailSuffix} Проверьте имя модели в Настройках (например, gemini-2.5-flash или gemini-2.0-flash).`
+        `Модель Gemini «${model}» не найдена (404).${detailSuffix} Проверьте имя модели в Настройках (например, gemini-3.5-flash-lite или gemini-3.5-flash).`
       );
     }
     if (res.status === 400 || res.status === 401 || res.status === 403) {

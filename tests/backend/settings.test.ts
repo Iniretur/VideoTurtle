@@ -49,7 +49,7 @@ describe('Settings Persistence & credentials.json Parser', () => {
 
     const initialRes = await request(app).get('/api/settings');
     expect(initialRes.status).toBe(200);
-    expect(initialRes.body.settings.geminiModel).toBe('gemini-2.5-flash');
+    expect(initialRes.body.settings.geminiModel).toBe('gemini-3.5-flash-lite');
     expect(initialRes.body.settings.aiProvider).toBe('gemini');
 
     const saveRes = await request(app)
