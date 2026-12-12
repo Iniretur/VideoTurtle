@@ -46,7 +46,7 @@ describe('Mocked Express API Routes (/api/health, /api/analyze, /api/find-origin
 
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
-    expect(res.body.version).toBe('1.0.2');
+    expect(res.body.version).toBe('1.0.3');
     expect(res.body.latestVersion).toBe('1.4.0');
     expect(res.body.updateAvailable).toBe(true);
   });
@@ -233,6 +233,42 @@ describe('Mocked Express API Routes (/api/health, /api/analyze, /api/find-origin
     expect(fallbackRes.body.providerUsed).toBe('builtin');
     expect(fallbackRes.body.sentenceCount).toBe(2);
     expect(fallbackRes.body.fallbackNotice).toBeTruthy();
+  });
+
+  it('POST /api/generate-description surfaces exact Google Gemini 404 error reason and strips models/ prefix', async () => {
+    configManager.updateSettings({
+      geminiApiKey: 'test-gemini-key',
+      geminiModel: 'models/gemini-unknown-test',
+    });
+
+    let requestedUrl = '';
+    const mockFetch = vi.fn(async (input: string | URL | Request) => {
+      requestedUrl = String(input);
+      return new Response(
+        JSON.stringify({
+          error: {
+            code: 404,
+            message: 'models/gemini-unknown-test is not found for API version v1beta',
+          },
+        }),
+        { status: 404 }
+      );
+    });
+
+    const app = createApp({
+      configManager,
+      fetchFn: mockFetch as unknown as typeof fetch,
+      disableRateLimit: true,
+    });
+
+    const res = await request(app).post('/api/generate-description').send({
+      videoTitle: 'Test',
+    });
+
+    expect(res.status).toBe(400);
+    expect(requestedUrl).toContain('/v1beta/models/gemini-unknown-test:generateContent');
+    expect(res.body.error).toContain('404');
+    expect(res.body.error).toContain('is not found for API version v1beta');
   });
 
   it('POST /api/export-doc exports entry and remembers last used Google Doc ID', async () => {

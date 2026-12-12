@@ -217,15 +217,24 @@ export function createApp(options: CreateAppOptions = {}): Express {
             res.status(400).json({ ok: false, error: 'Введите бесплатный Google Gemini API Key.' });
             return;
           }
-          const model = effective.geminiModel || DEFAULT_GEMINI_MODEL;
+          const model = (effective.geminiModel || DEFAULT_GEMINI_MODEL)
+            .trim()
+            .replace(/^models\//i, '');
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
             model
           )}?key=${encodeURIComponent(effective.geminiApiKey)}`;
           const r = await fetchFn(url);
           if (!r.ok) {
+            let detail = '';
+            try {
+              const errJson = (await r.json()) as { error?: { message?: string } };
+              if (errJson?.error?.message) detail = ` Детали: ${errJson.error.message}`;
+            } catch {
+              // ignore
+            }
             res.status(400).json({
               ok: false,
-              error: `Не удалось подключиться к модели «${model}» (код ${r.status}). Проверьте Gemini API Key и имя модели.`,
+              error: `Не удалось подключиться к модели «${model}» (код ${r.status}).${detail}`,
             });
             return;
           }

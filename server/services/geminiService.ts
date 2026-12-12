@@ -255,7 +255,9 @@ export async function generateProductDescription(
   }
 
   // Mode 3: Google Gemini Free Tier
-  const model = (input.geminiModel || DEFAULT_GEMINI_MODEL).trim();
+  const model = (input.geminiModel || DEFAULT_GEMINI_MODEL)
+    .trim()
+    .replace(/^models\//i, '');
   const parts: Array<Record<string, unknown>> = [{ text: userMessage }];
   const inlineImage = await loadOptionalFrameInlineData(
     input.selectedFrameUrl,
@@ -288,17 +290,35 @@ export async function generateProductDescription(
   });
 
   if (!res.ok) {
+    let googleErrorDetail = '';
+    try {
+      const errBody = (await res.json()) as {
+        error?: { message?: string; status?: string };
+      };
+      if (errBody?.error?.message) {
+        googleErrorDetail = errBody.error.message;
+      }
+    } catch {
+      // Non-JSON error body
+    }
+    const detailSuffix = googleErrorDetail ? ` Детали Google: ${googleErrorDetail}` : '';
+
+    if (res.status === 404) {
+      throw new Error(
+        `Модель Gemini «${model}» не найдена (404).${detailSuffix} Проверьте имя модели в Настройках (например, gemini-2.5-flash или gemini-2.0-flash).`
+      );
+    }
     if (res.status === 400 || res.status === 401 || res.status === 403) {
       throw new Error(
-        'Ошибка доступа к Google Gemini API. Проверьте правильность бесплатного ключа и названия модели в Настройках.'
+        `Ошибка доступа к Google Gemini API (код ${res.status}).${detailSuffix} Проверьте ключ и имя модели в Настройках.`
       );
     }
     if (res.status === 429) {
       throw new Error(
-        'Превышен минутный лимит бесплатного тарифа Gemini API (429). Подождите 10–15 секунд и нажмите «Перегенерировать».'
+        `Превышен минутный лимит бесплатного тарифа Gemini API (429).${detailSuffix} Подождите 10–15 секунд и нажмите «Перегенерировать».`
       );
     }
-    throw new Error(`Ошибка Google Gemini API (код ${res.status}).`);
+    throw new Error(`Ошибка Google Gemini API (код ${res.status}).${detailSuffix}`);
   }
 
   const data = (await res.json()) as {
