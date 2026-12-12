@@ -57,6 +57,7 @@ const plainFiles = [
   '.dockerignore',
   'start.bat',
   'start-ollama.bat',
+  'auto-update.ps1',
   'stop.bat',
   'update.bat',
   '.env.example',

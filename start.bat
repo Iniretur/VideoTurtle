@@ -24,26 +24,11 @@ for %%f in (config.json tokens.json history.json) do (
 
 REM Step 1: Check GitHub Releases and auto-update to the latest version if available
 echo [1/4] Proverka obnovlenii na GitHub Releases...
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$ErrorActionPreference='SilentlyContinue'; ^
-   $localVer = (Get-Content 'package.json' -Raw | ConvertFrom-Json).version; ^
-   $rel = Invoke-RestMethod -Uri 'https://api.github.com/repos/Iniretur/VideoTurtle/releases/latest' -TimeoutSec 5 -Headers @{'User-Agent'='VideoTurtle-Updater'}; ^
-   if ($rel -and $rel.tag_name) { ^
-     $remoteVer = $rel.tag_name.TrimStart('v'); ^
-     if ([version]$remoteVer -gt [version]$localVer) { ^
-       $asset = $rel.assets | Where-Object { $_.name -like 'VideoTurtle-*.zip' } | Select-Object -First 1; ^
-       if ($asset) { ^
-         Write-Host ('[!] Naidena novaya versiya v' + $remoteVer + ' (tekushchaya v' + $localVer + '). Skachivaem...'); ^
-         $tmpZip = Join-Path $env:TEMP ('videoturtle-' + $remoteVer + '.zip'); ^
-         Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $tmpZip -UseBasicParsing; ^
-         Expand-Archive -LiteralPath $tmpZip -DestinationPath '.' -Force; ^
-         Remove-Item $tmpZip -Force; ^
-         Write-Host ('[OK] Obnovleno do v' + $remoteVer + '! Vashi nastroiki v %USERPROFILE%\.videoturtle sohraneny.'); ^
-       } ^
-     } else { ^
-       Write-Host ('[OK] Ustanovlena poslednyaya versiya v' + $localVer); ^
-     } ^
-   }"
+if exist "%~dp0auto-update.ps1" (
+    powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0auto-update.ps1"
+) else (
+    echo [!] auto-update.ps1 ne naiden, propusk proverki obnovlenii.
+)
 
 echo.
 where docker >nul 2>nul
@@ -72,7 +57,7 @@ echo.
 echo [GOTOVO] VideoTurtle: http://localhost:3000
 if not "%COMPOSE_PROFILE_ARG%"=="" echo [GOTOVO] Ollama UI:   http://localhost:3001
 echo Papka nastroek (ne sbrasyvaetsya pri obnovlenii): %VIDEOTURTLE_DATA_HOST%
-echo Ostanovit mozhno knopkoi «Ostanovit» v interfeise ili cherez stop.bat.
+echo Ostanovit mozhno knopkoi "Ostanovit" v interfeise ili cherez stop.bat.
 echo.
 pause
 exit /b 0
