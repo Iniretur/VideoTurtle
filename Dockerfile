@@ -10,7 +10,7 @@ COPY tsconfig.json tsconfig.client.json tsconfig.server.json tsconfig.test.json 
 COPY src ./src
 COPY server ./server
 
-RUN npm run build
+RUN npm run build:docker
 
 # Stage 2: Production runtime
 FROM node:22-alpine AS runner
