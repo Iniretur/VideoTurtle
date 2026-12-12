@@ -1,0 +1,16 @@
+services:
+  videoturtle:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: videoturtle
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - PORT=3000
+      - VIDEOTURTLE_DATA_DIR=/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

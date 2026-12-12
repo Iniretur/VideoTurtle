@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { ReverseImageProvider } from '../config.js';
 import {
   formatSubscriberCountRu,
   parseVideoUrl,
@@ -16,6 +15,7 @@ export interface RawOriginCandidate {
   url: string;
   sourceName?: string;
   thumbnailUrl?: string;
+  foundVia?: string;
 }
 
 export interface RankedOriginSource {
@@ -31,8 +31,14 @@ export interface RankedOriginSource {
   subscribersFormatted: string;
   isOfficial: boolean;
   badgeRu: string;
+  foundVia?: string;
   score: number;
   thumbnailUrl?: string;
+}
+
+export interface FreeReverseSearchLink {
+  label: string;
+  url: string;
 }
 
 const REUPLOAD_OR_AGGREGATOR_PATTERNS = [
@@ -49,6 +55,9 @@ const REUPLOAD_OR_AGGREGATOR_PATTERNS = [
   /wildberries\.ru/i,
   /knowyourmeme\.com/i,
   /imgur\.com/i,
+  /bit\.ly/i,
+  /tinyurl\.com/i,
+  /amzn\.to/i,
 ];
 
 const REUPLOAD_TITLE_KEYWORDS = [
@@ -78,6 +87,9 @@ const OFFICIAL_KEYWORDS = [
   'kickstarter',
   'indiegogo',
   'product',
+  'credit',
+  'source',
+  'original',
 ];
 
 function extractDomain(rawUrl: string): string {
@@ -100,7 +112,9 @@ function detectPlatformAndHandle(
     if (domain === 'youtube.com' || domain === 'youtu.be' || domain.endsWith('.youtube.com')) {
       const handleMatch = u.pathname.match(/^\/(@[a-zA-Z0-9._-]+)/);
       const author = sourceName?.replace(/\s*-\s*YouTube$/i, '').trim() || 'YouTube';
-      const handle = handleMatch?.[1] || (author.startsWith('@') ? author : `@${author.replace(/\s+/g, '')}`);
+      const handle =
+        handleMatch?.[1] ||
+        (author.startsWith('@') ? author : `@${author.replace(/\s+/g, '')}`);
       return { platform: 'YouTube', handle, author };
     }
 
@@ -124,7 +138,10 @@ function detectPlatformAndHandle(
 
     if (domain === 'x.com' || domain === 'twitter.com') {
       const parts = u.pathname.split('/').filter(Boolean);
-      const user = parts[0] && !['i', 'intent', 'search', 'home'].includes(parts[0]) ? parts[0] : '';
+      const user =
+        parts[0] && !['i', 'intent', 'search', 'home'].includes(parts[0])
+          ? parts[0]
+          : '';
       const author = user || sourceName || 'X';
       return { platform: 'X', handle: `@${author.replace(/^@/, '')}`, author };
     }
@@ -159,7 +176,45 @@ function detectPlatformAndHandle(
 }
 
 /**
- * Ranks reverse image search matches so official product/brand YouTube channels,
+ * Extracts creator/brand URLs directly from a video's description text
+ * (100% free, zero external API calls).
+ */
+export function extractOriginLinksFromDescription(
+  descriptionText?: string
+): RawOriginCandidate[] {
+  if (!descriptionText || !descriptionText.trim()) return [];
+  const results: RawOriginCandidate[] = [];
+  const lines = descriptionText.split(/\r?\n/);
+
+  for (const line of lines) {
+    const urls = line.match(/https?:\/\/[^\s<>"')]+/gi);
+    if (!urls) continue;
+    for (const rawUrl of urls) {
+      const cleaned = rawUrl.replace(/[.,;!?]+$/, '');
+      const domain = extractDomain(cleaned);
+      if (!domain) continue;
+      // Skip generic subscription/donation/social-share noise
+      if (/patreon\.com|buymeacoffee|linktr\.ee|t\.me\/s\//i.test(cleaned)) continue;
+
+      const labelPart = line
+        .replace(rawUrl, '')
+        .replace(/[:\-–—|]+$/, '')
+        .trim();
+
+      results.push({
+        title: labelPart || `Источник из описания (${domain})`,
+        url: cleaned,
+        sourceName: labelPart || domain,
+        foundVia: 'Из описания ролика',
+      });
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Ranks discovered sources so official product/brand YouTube channels,
  * official Instagram/TikTok profiles, and official brand/crowdfunding pages
  * consistently rank higher than compilations, marketplaces, and re-uploaders.
  */
@@ -195,7 +250,6 @@ export function rankOriginCandidates(
     let score = 50;
     let isOfficial = false;
 
-    // Platform priority weighting
     if (platform === 'YouTube') {
       score += 40;
     } else if (platform === 'Instagram' || platform === 'TikTok') {
@@ -207,13 +261,11 @@ export function rankOriginCandidates(
       score += 22;
     }
 
-    // Official brand/channel signals
     if (OFFICIAL_KEYWORDS.some((kw) => hay.includes(kw))) {
       score += 22;
       isOfficial = true;
     }
 
-    // Domain matches hint tokens (e.g., brand domain matches product name)
     const brandCore = domain.split('.')[0] || '';
     if (
       brandCore.length >= 3 &&
@@ -223,31 +275,30 @@ export function rankOriginCandidates(
       isOfficial = true;
     }
 
-    // Author/channel matches hint tokens
     const authorLower = author.toLowerCase();
     if (
-      hintTokens.some(
-        (tok) => tok.length >= 4 && authorLower.includes(tok)
-      )
+      hintTokens.some((tok) => tok.length >= 4 && authorLower.includes(tok))
     ) {
       score += 20;
       isOfficial = true;
     }
 
-    // Penalize aggregators, marketplaces, and compilation re-uploaders
-    const isAggregatorDomain = REUPLOAD_OR_AGGREGATOR_PATTERNS.some((rx) => rx.test(domain));
+    const isAggregatorDomain = REUPLOAD_OR_AGGREGATOR_PATTERNS.some((rx) =>
+      rx.test(domain)
+    );
     if (isAggregatorDomain) {
       score -= 45;
       isOfficial = false;
     }
 
-    const isCompilationTitle = REUPLOAD_TITLE_KEYWORDS.some((kw) => hay.includes(kw));
+    const isCompilationTitle = REUPLOAD_TITLE_KEYWORDS.some((kw) =>
+      hay.includes(kw)
+    );
     if (isCompilationTitle) {
       score -= 35;
       isOfficial = false;
     }
 
-    // Promote clean YouTube watch/channel links without compilation signals as strong official candidates
     if (platform === 'YouTube' && !isCompilationTitle && score >= 95) {
       isOfficial = true;
     }
@@ -267,11 +318,10 @@ export function rankOriginCandidates(
       badgeRu = `Профиль ${platform}`;
     }
 
-    const serviceLabel =
-      platform === 'Сайт бренда' ? domain : platform;
+    const serviceLabel = platform === 'Сайт бренда' ? domain : platform;
 
     ranked.push({
-      id: `origin-${index}-${ ranked.length }`,
+      id: `origin-${index}-${ranked.length}`,
       title: cand.title || author || domain,
       url: cleanUrl,
       domain,
@@ -282,6 +332,7 @@ export function rankOriginCandidates(
       subscribersFormatted: '',
       isOfficial,
       badgeRu,
+      foundVia: cand.foundVia,
       score,
       thumbnailUrl: cand.thumbnailUrl,
     });
@@ -291,6 +342,107 @@ export function rankOriginCandidates(
   return ranked;
 }
 
+async function searchYouTubeFree(
+  query: string,
+  youtubeApiKey: string,
+  fetchFn: FetchLike
+): Promise<RawOriginCandidate[]> {
+  if (!youtubeApiKey || !query.trim()) return [];
+  try {
+    const url = new URL('https://www.googleapis.com/youtube/v3/search');
+    url.searchParams.set('part', 'snippet');
+    url.searchParams.set('type', 'video');
+    url.searchParams.set('maxResults', '8');
+    url.searchParams.set('q', query.trim());
+    url.searchParams.set('key', youtubeApiKey);
+
+    const res = await fetchFn(url.toString());
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      items?: Array<{
+        id?: { videoId?: string };
+        snippet?: {
+          title?: string;
+          channelTitle?: string;
+          thumbnails?: { medium?: { url?: string }; high?: { url?: string } };
+        };
+      }>;
+    };
+
+    return (data.items || [])
+      .filter((item) => Boolean(item.id?.videoId))
+      .map((item) => ({
+        title: item.snippet?.title || 'YouTube видео',
+        url: `https://www.youtube.com/watch?v=${item.id!.videoId}`,
+        sourceName: item.snippet?.channelTitle,
+        thumbnailUrl:
+          item.snippet?.thumbnails?.medium?.url ||
+          item.snippet?.thumbnails?.high?.url,
+        foundVia: 'YouTube Data API (бесплатный поиск)',
+      }));
+  } catch {
+    return [];
+  }
+}
+
+async function searchDuckDuckGoInstantFree(
+  query: string,
+  fetchFn: FetchLike
+): Promise<RawOriginCandidate[]> {
+  if (!query.trim()) return [];
+  try {
+    const endpoint = new URL('https://api.duckduckgo.com/');
+    endpoint.searchParams.set('q', query.trim());
+    endpoint.searchParams.set('format', 'json');
+    endpoint.searchParams.set('no_html', '1');
+    endpoint.searchParams.set('skip_disambig', '1');
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const res = await fetchFn(endpoint.toString(), { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) return [];
+
+    const data = (await res.json()) as {
+      Heading?: string;
+      AbstractURL?: string;
+      Results?: Array<{ FirstURL?: string; Text?: string }>;
+      RelatedTopics?: Array<{ FirstURL?: string; Text?: string }>;
+    };
+
+    const out: RawOriginCandidate[] = [];
+    if (data.AbstractURL) {
+      out.push({
+        title: data.Heading || query,
+        url: data.AbstractURL,
+        sourceName: data.Heading,
+        foundVia: 'Открытый веб-справочник',
+      });
+    }
+    for (const r of data.Results || []) {
+      if (r.FirstURL) {
+        out.push({
+          title: r.Text || data.Heading || 'Официальный сайт',
+          url: r.FirstURL,
+          foundVia: 'Открытый веб-справочник',
+        });
+      }
+    }
+    for (const rt of (data.RelatedTopics || []).slice(0, 4)) {
+      if (rt.FirstURL) {
+        out.push({
+          title: rt.Text || 'Связанный источник',
+          url: rt.FirstURL,
+          foundVia: 'Открытый веб-справочник',
+        });
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 async function enrichYouTubeSourcesWithSubscribers(
   sources: RankedOriginSource[],
   youtubeApiKey: string,
@@ -298,7 +450,7 @@ async function enrichYouTubeSourcesWithSubscribers(
 ): Promise<void> {
   if (!youtubeApiKey) return;
 
-  const ytSources = sources.filter((s) => s.platform === 'YouTube').slice(0, 5);
+  const ytSources = sources.filter((s) => s.platform === 'YouTube').slice(0, 6);
   for (const src of ytSources) {
     try {
       const parsed = parseVideoUrl(src.url);
@@ -334,154 +486,33 @@ async function enrichYouTubeSourcesWithSubscribers(
           chan.subscribersFormatted || formatSubscriberCountRu(chan.subscriberCount);
       }
     } catch {
-      // Best-effort enrichment; keep original source entry if YouTube lookup fails
+      // Best-effort enrichment
     }
   }
 }
 
-async function searchWithSerpApi(
-  publicImageUrl: string,
-  serpApiKey: string,
-  fetchFn: FetchLike
-): Promise<RawOriginCandidate[]> {
-  if (!serpApiKey) {
-    throw new Error(
-      'Не указан ключ SerpApi. Откройте «Настройки» и введите SerpApi API Key (или переключитесь на Google Cloud Vision).'
-    );
+export function buildFreeReverseSearchLinks(imageUrl: string): FreeReverseSearchLink[] {
+  if (!/^https?:\/\//i.test(imageUrl) || /localhost|127\.0\.0\.1/i.test(imageUrl)) {
+    return [
+      { label: 'Открыть Google Lens', url: 'https://lens.google.com/' },
+      { label: 'Открыть Яндекс Картинки', url: 'https://yandex.ru/images/' },
+    ];
   }
-
-  const endpoint = new URL('https://serpapi.com/search.json');
-  endpoint.searchParams.set('engine', 'google_lens');
-  endpoint.searchParams.set('url', publicImageUrl);
-  endpoint.searchParams.set('api_key', serpApiKey);
-  endpoint.searchParams.set('hl', 'ru');
-
-  const res = await fetchFn(endpoint.toString());
-  if (!res.ok) {
-    if (res.status === 401 || res.status === 403) {
-      throw new Error('Неверный ключ SerpApi или доступ запрещён. Проверьте ключ в Настройках.');
-    }
-    if (res.status === 429) {
-      throw new Error('Превышен лимит запросов SerpApi. Подождите немного или проверьте тариф.');
-    }
-    throw new Error(`Ошибка запроса к SerpApi (код ${res.status}).`);
-  }
-
-  const data = (await res.json()) as {
-    error?: string;
-    visual_matches?: Array<{
-      title?: string;
-      link?: string;
-      source?: string;
-      thumbnail?: string;
-    }>;
-    exact_matches?: Array<{
-      title?: string;
-      link?: string;
-      source?: string;
-      thumbnail?: string;
-    }>;
-  };
-
-  if (data.error) {
-    throw new Error(`SerpApi вернул ошибку: ${data.error}`);
-  }
-
-  const combined = [...(data.exact_matches || []), ...(data.visual_matches || [])];
-  return combined
-    .filter((item) => Boolean(item.link))
-    .map((item) => ({
-      title: item.title || item.source || 'Источник',
-      url: item.link!,
-      sourceName: item.source,
-      thumbnailUrl: item.thumbnail,
-    }));
-}
-
-async function searchWithGoogleVision(
-  imageBase64OrUrl: { base64?: string; imageUri?: string },
-  visionApiKey: string,
-  fetchFn: FetchLike
-): Promise<RawOriginCandidate[]> {
-  if (!visionApiKey) {
-    throw new Error(
-      'Не указан ключ Google Cloud Vision API. Откройте «Настройки» и добавьте ключ.'
-    );
-  }
-
-  const endpoint = `https://vision.googleapis.com/v1/images:annotate?key=${encodeURIComponent(
-    visionApiKey
-  )}`;
-
-  const imagePayload = imageBase64OrUrl.base64
-    ? { content: imageBase64OrUrl.base64 }
-    : { source: { imageUri: imageBase64OrUrl.imageUri } };
-
-  const res = await fetchFn(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      requests: [
-        {
-          image: imagePayload,
-          features: [{ type: 'WEB_DETECTION', maxResults: 20 }],
-        },
-      ],
-    }),
-  });
-
-  if (!res.ok) {
-    if (res.status === 400 || res.status === 403) {
-      throw new Error(
-        'Ошибка доступа к Google Cloud Vision API. Убедитесь, что Cloud Vision API включён в Google Cloud и ключ корректен.'
-      );
-    }
-    throw new Error(`Ошибка запроса к Google Cloud Vision API (код ${res.status}).`);
-  }
-
-  const data = (await res.json()) as {
-    responses?: Array<{
-      error?: { message?: string };
-      webDetection?: {
-        pagesWithMatchingImages?: Array<{
-          url?: string;
-          pageTitle?: string;
-          fullMatchingImages?: Array<{ url?: string }>;
-          partialMatchingImages?: Array<{ url?: string }>;
-        }>;
-      };
-    }>;
-  };
-
-  const first = data.responses?.[0];
-  if (first?.error?.message) {
-    throw new Error(`Google Vision API: ${first.error.message}`);
-  }
-
-  const pages = first?.webDetection?.pagesWithMatchingImages || [];
-  return pages
-    .filter((p) => Boolean(p.url))
-    .map((p) => ({
-      title: (p.pageTitle || '').replace(/<[^>]+>/g, '').trim() || 'Веб-страница',
-      url: p.url!,
-      thumbnailUrl:
-        p.fullMatchingImages?.[0]?.url || p.partialMatchingImages?.[0]?.url,
-    }));
-}
-
-export interface FindOriginOptions {
-  imageUrl: string;
-  uploadsDir: string;
-  provider: ReverseImageProvider;
-  serpApiKey: string;
-  googleVisionApiKey: string;
-  youtubeApiKey: string;
-  hintQuery?: string;
-  uploadTempPublicUrl?: (localFilePath: string) => Promise<{
-    publicUrl: string;
-    cleanup: () => Promise<void>;
-  } | null>;
-  fetchFn?: FetchLike;
+  const encoded = encodeURIComponent(imageUrl);
+  return [
+    {
+      label: 'Проверить в Google Lens (бесплатно)',
+      url: `https://lens.google.com/uploadbyurl?url=${encoded}`,
+    },
+    {
+      label: 'Проверить в Яндекс Картинках (бесплатно)',
+      url: `https://yandex.ru/images/search?rpt=imageview&url=${encoded}`,
+    },
+    {
+      label: 'Проверить в TinEye',
+      url: `https://tineye.com/search?url=${encoded}`,
+    },
+  ];
 }
 
 export function resolveLocalUploadPath(imageUrl: string, uploadsDir: string): string | null {
@@ -507,63 +538,43 @@ export function resolveLocalUploadPath(imageUrl: string, uploadsDir: string): st
   return null;
 }
 
+export interface FindOriginOptions {
+  imageUrl: string;
+  uploadsDir: string;
+  youtubeApiKey: string;
+  hintQuery?: string;
+  videoDescription?: string;
+  fetchFn?: FetchLike;
+}
+
+/**
+ * 100% Free-Forever Origin Finder:
+ * 1. Extracts creator/brand URLs directly from the video description.
+ * 2. Searches YouTube Data API v3 (free tier) for official product/brand channels.
+ * 3. Queries DuckDuckGo Instant Answer open endpoint for official brand domains.
+ * 4. Ranks official sources above compilations/aggregators & provides 1-click free visual search links.
+ */
 export async function findImageOrigin(
   options: FindOriginOptions
-): Promise<RankedOriginSource[]> {
+): Promise<{
+  sources: RankedOriginSource[];
+  freeVisualLinks: FreeReverseSearchLink[];
+}> {
   const fetchFn = options.fetchFn || fetch;
-  const localPath = resolveLocalUploadPath(options.imageUrl, options.uploadsDir);
-  let rawCandidates: RawOriginCandidate[] = [];
+  const query = (options.hintQuery || '').trim();
 
-  if (options.provider === 'vision') {
-    if (localPath) {
-      const base64 = fs.readFileSync(localPath).toString('base64');
-      rawCandidates = await searchWithGoogleVision({ base64 }, options.googleVisionApiKey, fetchFn);
-    } else {
-      rawCandidates = await searchWithGoogleVision(
-        { imageUri: options.imageUrl },
-        options.googleVisionApiKey,
-        fetchFn
-      );
-    }
-  } else {
-    // SerpApi (Google Lens) requires a publicly reachable HTTPS URL
-    if (localPath) {
-      if (options.uploadTempPublicUrl) {
-        const temp = await options.uploadTempPublicUrl(localPath);
-        if (temp) {
-          try {
-            rawCandidates = await searchWithSerpApi(
-              temp.publicUrl,
-              options.serpApiKey,
-              fetchFn
-            );
-          } finally {
-            await temp.cleanup().catch(() => undefined);
-          }
-        } else if (options.googleVisionApiKey) {
-          // Seamless fallback to Vision API if Vision key is also configured
-          const base64 = fs.readFileSync(localPath).toString('base64');
-          rawCandidates = await searchWithGoogleVision(
-            { base64 },
-            options.googleVisionApiKey,
-            fetchFn
-          );
-        } else {
-          throw new Error(
-            'Для поиска по локально загруженному скриншоту через SerpApi подключите аккаунт Google (чтобы создать временную ссылку на кадр) или выберите Google Cloud Vision в Настройках.'
-          );
-        }
-      } else {
-        throw new Error(
-          'SerpApi требует публичный URL изображения. Подключите Google-аккаунт или используйте Google Cloud Vision для локальных скриншотов.'
-        );
-      }
-    } else {
-      rawCandidates = await searchWithSerpApi(options.imageUrl, options.serpApiKey, fetchFn);
-    }
-  }
+  const [descCandidates, ytCandidates, ddgCandidates] = await Promise.all([
+    Promise.resolve(extractOriginLinksFromDescription(options.videoDescription)),
+    searchYouTubeFree(query, options.youtubeApiKey, fetchFn),
+    searchDuckDuckGoInstantFree(query, fetchFn),
+  ]);
 
-  const ranked = rankOriginCandidates(rawCandidates, options.hintQuery);
+  const combined = [...descCandidates, ...ytCandidates, ...ddgCandidates];
+  const ranked = rankOriginCandidates(combined, query);
   await enrichYouTubeSourcesWithSubscribers(ranked, options.youtubeApiKey, fetchFn);
-  return ranked.slice(0, 12);
+
+  return {
+    sources: ranked.slice(0, 12),
+    freeVisualLinks: buildFreeReverseSearchLinks(options.imageUrl),
+  };
 }

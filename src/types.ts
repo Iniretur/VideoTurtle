@@ -1,14 +1,14 @@
-export type ReverseImageProvider = 'serpapi' | 'vision';
+export type AiProvider = 'gemini' | 'ollama' | 'builtin';
 
 export interface AppSettings {
   youtubeApiKey: string;
+  aiProvider: AiProvider;
   geminiApiKey: string;
-  reverseImageProvider: ReverseImageProvider;
-  serpApiKey: string;
-  googleVisionApiKey: string;
+  geminiModel: string;
+  ollamaUrl: string;
+  ollamaModel: string;
   googleClientId: string;
   googleClientSecret: string;
-  geminiModel: string;
   aiPromptTemplate: string;
   defaultGoogleDocId: string;
   port: number;
@@ -23,8 +23,7 @@ export interface HealthResponse {
   googleConnected: boolean;
   configuredKeys: {
     youtube: boolean;
-    gemini: boolean;
-    reverseImage: boolean;
+    ai: boolean;
     googleOAuth: boolean;
   };
 }
@@ -86,8 +85,14 @@ export interface RankedOriginSource {
   subscribersFormatted: string;
   isOfficial: boolean;
   badgeRu: string;
+  foundVia?: string;
   score: number;
   thumbnailUrl?: string;
+}
+
+export interface FreeReverseSearchLink {
+  label: string;
+  url: string;
 }
 
 export interface ExportDocResponse {

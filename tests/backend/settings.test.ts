@@ -50,14 +50,16 @@ describe('Settings Persistence & credentials.json Parser', () => {
     const initialRes = await request(app).get('/api/settings');
     expect(initialRes.status).toBe(200);
     expect(initialRes.body.settings.geminiModel).toBe('gemini-2.5-flash');
+    expect(initialRes.body.settings.aiProvider).toBe('gemini');
 
     const saveRes = await request(app)
       .post('/api/settings')
       .send({
         youtubeApiKey: 'YT-KEY-123',
+        aiProvider: 'ollama',
+        ollamaUrl: 'http://host.docker.internal:11434',
+        ollamaModel: 'qwen2.5:7b',
         geminiApiKey: 'GEMINI-KEY-456',
-        reverseImageProvider: 'vision',
-        googleVisionApiKey: 'VISION-KEY-789',
         defaultGoogleDocId:
           'https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/edit?usp=sharing',
       });
@@ -65,12 +67,11 @@ describe('Settings Persistence & credentials.json Parser', () => {
     expect(saveRes.status).toBe(200);
     expect(saveRes.body.ok).toBe(true);
     expect(saveRes.body.settings.youtubeApiKey).toBe('YT-KEY-123');
-    expect(saveRes.body.settings.reverseImageProvider).toBe('vision');
+    expect(saveRes.body.settings.aiProvider).toBe('ollama');
     expect(saveRes.body.settings.defaultGoogleDocId).toBe(
       '1AbCdEfGhIjKlMnOpQrStUvWxYz'
     );
 
-    // Reload from disk via a fresh ConfigManager instance to prove persistence
     const reloaded = new ConfigManager(tmpDir).getSettings();
     expect(reloaded.geminiApiKey).toBe('GEMINI-KEY-456');
     expect(reloaded.defaultGoogleDocId).toBe('1AbCdEfGhIjKlMnOpQrStUvWxYz');

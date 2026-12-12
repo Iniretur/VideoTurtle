@@ -16,6 +16,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -55,12 +58,10 @@ jobs:
           body: |
             ## 🐢 VideoTurtle ${{ github.ref_name }}
 
-            ### 🇷🇺 Установка / Обновление (Русский)
-            - **Новая установка:** Скачайте архив `VideoTurtle-${{ github.ref_name }}.zip` ниже, распакуйте в удобную папку и запустите `start.bat` (Windows) или `start.command` (macOS).
-            - **Безопасное обновление:** Закройте запущенный VideoTurtle и распакуйте архив поверх существующей папки (или перетащите `.zip` на `update.bat` / `update.command`). Ваши ключи API и авторизация Google в папке `data/` полностью сохранятся!
-            - Подробная инструкция и решение проблем: см. `README.ru.md`.
+            ### 🇷🇺 Установка / Обновление (Docker Desktop или Node.js)
+            - **Новая установка:** Скачайте `VideoTurtle-${{ github.ref_name }}.zip`, распакуйте в удобную папку и запустите `start.bat` (Windows) или `start.command` (macOS). При наличии **Docker Desktop** приложение автоматически соберётся и запустится в контейнере (ничего дополнительно устанавливать не нужно!).
+            - **Безопасное обновление:** Закройте/остановите VideoTurtle и распакуйте архив поверх существующей папки (или перетащите `.zip` на `update.bat` / `update.command`). Ваши настройки в папке `data/` полностью сохранятся!
 
-            ### 🇬🇧 Installation / Upgrade (English)
-            - **Fresh Install:** Download `VideoTurtle-${{ github.ref_name }}.zip` below, extract it, and double-click `start.bat` (Windows) or `start.command` (macOS).
-            - **Safe Upgrade:** Close VideoTurtle and extract the new archive over your existing folder (or run `update.bat` / `update.command`). Your local `data/config.json` and Google OAuth login in `data/tokens.json` are excluded from release archives and safely preserved.
-            - Full setup & troubleshooting guide: see `README.md`.
+            ### 🇬🇧 Installation / Upgrade (Docker Desktop or Node.js)
+            - **Fresh Install:** Download `VideoTurtle-${{ github.ref_name }}.zip`, extract it, and double-click `start.bat` (Windows) or `start.command` (macOS). If **Docker Desktop** is running, it launches inside an isolated container automatically!
+            - **Safe Upgrade:** Stop VideoTurtle and extract the new archive over your existing folder (or use `update.bat` / `update.command`). Your local `data/config.json` and `data/tokens.json` are excluded from release archives and safely preserved.

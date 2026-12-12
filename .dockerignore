@@ -1,0 +1,15 @@
+node_modules/
+dist/
+release/
+*.zip
+data/*
+!data/.gitkeep
+.env
+.env.*
+!.env.example
+.git/
+coverage/
+tests/
+*.log
+.DS_Store
+Thumbs.db

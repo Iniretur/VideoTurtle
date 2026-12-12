@@ -155,16 +155,16 @@ export const HelpModal: React.FC<HelpModalProps> = ({
                 </div>
 
                 <div className="rounded-lg border border-canvas-border bg-canvas/50 p-3">
-                  <p className="font-semibold text-ink">2. Google Gemini API Key (для ИИ-описаний)</p>
+                  <p className="font-semibold text-ink">2. Бесплатный ИИ: Google Gemini или локальная Ollama</p>
                   <p className="mt-0.5">
-                    Перейдите на <code>aistudio.google.com/apikey</code>, нажмите <strong>Create API Key</strong> и вставьте ключ в Настройки.
+                    Перейдите на <code>aistudio.google.com/apikey</code> (банковская карта не нужна), нажмите <strong>Create API key</strong> и вставьте ключ в Настройки. Либо выберите локальную <strong>Ollama</strong> / встроенный шаблон без ключей.
                   </p>
                 </div>
 
                 <div className="rounded-lg border border-canvas-border bg-canvas/50 p-3">
-                  <p className="font-semibold text-ink">3. SerpApi Key (для поиска первоисточника через Google Lens)</p>
+                  <p className="font-semibold text-ink">3. Поиск первоисточника (100% бесплатно)</p>
                   <p className="mt-0.5">
-                    Зарегистрируйтесь на <code>serpapi.com</code> (есть бесплатный тариф на 100 поисков/мес.), скопируйте API Key из личного кабинета и вставьте в Настройки.
+                    VideoTurtle сам извлекает ссылки авторов из описания ролика, ищет официальные каналы через бесплатный YouTube Data API v3 и открытые веб-справочники, а также даёт кнопки 1-клик проверки в Google Lens и Яндекс Картинках. Никаких платных API!
                   </p>
                 </div>
               </div>

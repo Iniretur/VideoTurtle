@@ -34,14 +34,27 @@ const donePromise = new Promise((resolve, reject) => {
 
 archive.pipe(output);
 
-// Pre-built frontend + backend
+// Pre-built frontend + backend + source for Docker multi-stage build
 archive.directory(path.join(rootDir, 'dist'), 'dist');
+archive.directory(path.join(rootDir, 'src'), 'src');
+archive.directory(path.join(rootDir, 'server'), 'server');
 
 // Root files (explicitly EXCLUDING data/config.json, data/tokens.json, data/uploads, and .env)
 const plainFiles = [
   'package.json',
   'package-lock.json',
+  'tsconfig.json',
+  'tsconfig.client.json',
+  'tsconfig.server.json',
+  'vite.config.ts',
+  'tailwind.config.js',
+  'postcss.config.js',
+  'index.html',
+  'Dockerfile',
+  'docker-compose.yml',
+  '.dockerignore',
   'start.bat',
+  'stop.bat',
   'update.bat',
   '.env.example',
   'README.md',

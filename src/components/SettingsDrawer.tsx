@@ -1,19 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Eye,
   EyeOff,
   FileJson,
+  HelpCircle,
   Loader2,
   PlugZap,
   RotateCcw,
   Save,
   X,
-  AlertCircle,
 } from 'lucide-react';
 import { apiClient } from '../api/client';
-import type { AppSettings, ReverseImageProvider } from '../types';
+import type { AiProvider, AppSettings } from '../types';
 
 interface SettingsDrawerProps {
   isOpen: boolean;
@@ -24,7 +27,7 @@ interface SettingsDrawerProps {
   onSaved: (updated: AppSettings) => void;
 }
 
-type TestTarget = 'youtube' | 'gemini' | 'serpapi' | 'vision' | 'oauth';
+type TestTarget = 'youtube' | 'gemini' | 'ollama' | 'oauth';
 
 interface TestStatus {
   loading?: boolean;
@@ -32,11 +35,39 @@ interface TestStatus {
   message?: string;
 }
 
+const InlineGuide: React.FC<{ title: string; children: React.ReactNode }> = ({
+  title,
+  children,
+}) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-2 rounded-md border border-canvas-border bg-white/80">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between px-3 py-1.5 text-left text-[11px] font-semibold text-brand-700 hover:text-brand-800"
+      >
+        <span className="inline-flex items-center gap-1.5">
+          <HelpCircle className="h-3.5 w-3.5" />
+          <span>{title}</span>
+        </span>
+        {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+      </button>
+      {open && (
+        <div className="border-t border-canvas-border px-3 py-2.5 text-[11px] leading-relaxed text-ink-secondary space-y-1">
+          {children}
+        </div>
+      )}
+    </div>
+  );
+};
+
 interface SecretInputProps {
   id: string;
   label: string;
   value: string;
   placeholder: string;
+  isConfigured?: boolean;
   onChange: (val: string) => void;
   onTest?: () => void;
   testStatus?: TestStatus;
@@ -48,6 +79,7 @@ const SecretKeyField: React.FC<SecretInputProps> = ({
   label,
   value,
   placeholder,
+  isConfigured,
   onChange,
   onTest,
   testStatus,
@@ -58,9 +90,20 @@ const SecretKeyField: React.FC<SecretInputProps> = ({
   return (
     <div className="rounded-lg border border-canvas-border bg-canvas/40 p-3.5">
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-        <label htmlFor={id} className="text-xs font-semibold text-ink">
-          {label}
-        </label>
+        <div className="flex items-center gap-2">
+          <label htmlFor={id} className="text-xs font-semibold text-ink">
+            {label}
+          </label>
+          <span
+            className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+              isConfigured
+                ? 'bg-brand-50 text-brand-700 border border-brand-200'
+                : 'bg-canvas-subtle text-ink-muted'
+            }`}
+          >
+            {isConfigured ? 'Настроено' : 'Не настроено'}
+          </span>
+        </div>
         {onTest && (
           <button
             id={`test-${id}`}
@@ -124,13 +167,13 @@ const SecretKeyField: React.FC<SecretInputProps> = ({
 
 const EMPTY_SETTINGS: AppSettings = {
   youtubeApiKey: '',
+  aiProvider: 'gemini',
   geminiApiKey: '',
-  reverseImageProvider: 'serpapi',
-  serpApiKey: '',
-  googleVisionApiKey: '',
+  geminiModel: 'gemini-2.5-flash',
+  ollamaUrl: 'http://localhost:11434',
+  ollamaModel: 'qwen2.5:7b',
   googleClientId: '',
   googleClientSecret: '',
-  geminiModel: 'gemini-2.5-flash',
   aiPromptTemplate: '',
   defaultGoogleDocId: '',
   port: 3000,
@@ -244,14 +287,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
       aria-labelledby="settings-drawer-title"
     >
       <div className="flex h-full w-full max-w-2xl flex-col bg-white shadow-elevated">
-        {/* Drawer Header */}
         <div className="flex items-center justify-between border-b border-canvas-border px-5 py-4">
           <div>
             <h2 id="settings-drawer-title" className="text-base font-bold text-ink">
-              Настройки приложения
+              Настройки (только бесплатные сервисы)
             </h2>
             <p className="text-xs text-ink-muted">
-              Все ключи надёжно сохраняются локально на вашем компьютере в папке data/config.json
+              Все ключи необязательны для старта и сохраняются локально в data/config.json
             </p>
           </div>
           <button
@@ -265,7 +307,6 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           </button>
         </div>
 
-        {/* Scrollable Form Body */}
         <form onSubmit={handleSave} className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
             {banner && (
@@ -286,91 +327,128 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               </div>
             )}
 
-            {/* Section 1: API Keys */}
-            <div className="space-y-3">
+            {/* 1. YouTube Data API v3 */}
+            <div className="space-y-2.5">
               <h3 className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
-                1. Ключи API и поиск первоисточников
+                1. YouTube Data API v3 (бесплатно, по желанию)
               </h3>
 
               <SecretKeyField
                 id="input-youtube-key"
                 label="YouTube Data API Key (v3)"
                 value={form.youtubeApiKey}
-                placeholder="AIzaSy..."
+                placeholder="AIzaSy... (если пусто — работает бесплатный oEmbed)"
+                isConfigured={Boolean(form.youtubeApiKey)}
                 onChange={(val) => updateField('youtubeApiKey', val)}
                 onTest={() => handleTest('youtube')}
                 testStatus={testStatuses.youtube}
-                helperText="Нужен для получения числа подписчиков, точного @никнейма и HD-метаданных YouTube-каналов."
+                helperText="Без ключа видео всё равно открывается, но без числа подписчиков и расширенного поиска."
               />
 
-              <SecretKeyField
-                id="input-gemini-key"
-                label="Google Gemini API Key"
-                value={form.geminiApiKey}
-                placeholder="AIzaSy..."
-                onChange={(val) => updateField('geminiApiKey', val)}
-                onTest={() => handleTest('gemini')}
-                testStatus={testStatuses.gemini}
-                helperText="Бесплатно создаётся в Google AI Studio (aistudio.google.com) для генерации описаний."
-              />
-
-              {/* Reverse Image Search Provider Selector */}
-              <div className="rounded-lg border border-canvas-border bg-canvas/40 p-3.5 space-y-3">
-                <div>
-                  <label htmlFor="select-reverse-provider" className="text-xs font-semibold text-ink block mb-1.5">
-                    Провайдер обратного поиска по картинке
-                  </label>
-                  <select
-                    id="select-reverse-provider"
-                    value={form.reverseImageProvider}
-                    onChange={(e) =>
-                      updateField(
-                        'reverseImageProvider',
-                        e.target.value as ReverseImageProvider
-                      )
-                    }
-                    className="vt-input text-xs font-medium"
-                  >
-                    <option value="serpapi">SerpApi (Google Lens API — рекомендуется)</option>
-                    <option value="vision">Google Cloud Vision (Web Detection API)</option>
-                  </select>
-                </div>
-
-                {form.reverseImageProvider === 'serpapi' ? (
-                  <SecretKeyField
-                    id="input-serpapi-key"
-                    label="SerpApi API Key"
-                    value={form.serpApiKey}
-                    placeholder="Введите ключ с serpapi.com..."
-                    onChange={(val) => updateField('serpApiKey', val)}
-                    onTest={() => handleTest('serpapi')}
-                    testStatus={testStatuses.serpapi}
-                    helperText="Использует Google Lens для точного поиска официальных каналов брендов."
-                  />
-                ) : (
-                  <SecretKeyField
-                    id="input-vision-key"
-                    label="Google Cloud Vision API Key"
-                    value={form.googleVisionApiKey}
-                    placeholder="AIzaSy..."
-                    onChange={(val) => updateField('googleVisionApiKey', val)}
-                    onTest={() => handleTest('vision')}
-                    testStatus={testStatuses.vision}
-                    helperText="Работает напрямую с локальными скриншотами через Cloud Vision Web Detection."
-                  />
-                )}
-              </div>
+              <InlineGuide title="Как получить бесплатный YouTube Data API Key за 1 минуту">
+                <p>1. Откройте <strong>console.cloud.google.com</strong> и создайте любой проект (привязка карты не нужна).</p>
+                <p>2. В <strong>APIs &amp; Services → Library</strong> найдите <strong>YouTube Data API v3</strong> и нажмите <em>Enable</em>.</p>
+                <p>3. Перейдите в <strong>Credentials → + Create Credentials → API key</strong>, скопируйте ключ и вставьте выше.</p>
+              </InlineGuide>
             </div>
 
-            {/* Section 2: Google OAuth 2.0 */}
+            {/* 2. Free AI Description Provider */}
+            <div className="space-y-3 border-t border-canvas-border pt-5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
+                2. Генерация описаний ИИ (полностью бесплатно)
+              </h3>
+
+              <div>
+                <label htmlFor="select-ai-provider" className="vt-label">
+                  Режим генерации текста
+                </label>
+                <select
+                  id="select-ai-provider"
+                  value={form.aiProvider}
+                  onChange={(e) => updateField('aiProvider', e.target.value as AiProvider)}
+                  className="vt-input text-xs font-medium"
+                >
+                  <option value="gemini">Google Gemini (бесплатный тариф AI Studio — рекомендуется)</option>
+                  <option value="ollama">Локальная Ollama (100% офлайн на вашем ПК, бесплатно)</option>
+                  <option value="builtin">Встроенный шаблон (без ключей и интернета)</option>
+                </select>
+              </div>
+
+              {form.aiProvider === 'gemini' && (
+                <>
+                  <SecretKeyField
+                    id="input-gemini-key"
+                    label="Google Gemini API Key"
+                    value={form.geminiApiKey}
+                    placeholder="AIzaSy... (если пусто — сработает встроенный шаблон)"
+                    isConfigured={Boolean(form.geminiApiKey)}
+                    onChange={(val) => updateField('geminiApiKey', val)}
+                    onTest={() => handleTest('gemini')}
+                    testStatus={testStatuses.gemini}
+                    helperText="Бесплатно в Google AI Studio (aistudio.google.com), карта не требуется."
+                  />
+
+                  <InlineGuide title="Как бесплатно получить Gemini API Key (без карты)">
+                    <p>1. Откройте <strong>aistudio.google.com/apikey</strong> и войдите в обычный Gmail.</p>
+                    <p>2. Нажмите <strong>Create API key</strong>, выберите проект и скопируйте ключ в поле выше.</p>
+                  </InlineGuide>
+                </>
+              )}
+
+              {form.aiProvider === 'ollama' && (
+                <div className="rounded-lg border border-canvas-border bg-canvas/40 p-3.5 space-y-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="input-ollama-url" className="vt-label">
+                        Адрес Ollama
+                      </label>
+                      <input
+                        id="input-ollama-url"
+                        type="text"
+                        value={form.ollamaUrl}
+                        onChange={(e) => updateField('ollamaUrl', e.target.value)}
+                        placeholder="http://host.docker.internal:11434"
+                        className="vt-input font-mono text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="input-ollama-model" className="vt-label">
+                        Модель Ollama
+                      </label>
+                      <input
+                        id="input-ollama-model"
+                        type="text"
+                        value={form.ollamaModel}
+                        onChange={(e) => updateField('ollamaModel', e.target.value)}
+                        placeholder="qwen2.5:7b"
+                        className="vt-input font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleTest('ollama')}
+                    className="vt-btn-secondary py-1.5 text-xs"
+                  >
+                    <PlugZap className="h-3.5 w-3.5 text-brand-600" />
+                    <span>Проверить подключение к Ollama</span>
+                  </button>
+                  {testStatuses.ollama?.message && (
+                    <p className="text-xs text-ink-secondary">{testStatuses.ollama.message}</p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* 3. Google OAuth 2.0 */}
             <div className="space-y-3 border-t border-canvas-border pt-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
-                    2. Авторизация Google OAuth 2.0 (экспорт в Google Docs)
+                    3. Google Docs OAuth 2.0 (по желанию)
                   </h3>
                   <p className="text-xs text-ink-muted">
-                    Загрузите скачанный из Google Cloud файл credentials.json — поля заполнятся автоматически
+                    Нужен только для прямой отправки в Google Docs (можно копировать текст и без него)
                   </p>
                 </div>
 
@@ -401,7 +479,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               {oauthRedirectUri && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-canvas-border bg-canvas-subtle/60 px-3 py-2 text-xs">
                   <div className="min-w-0">
-                    <span className="text-ink-secondary">Authorized redirect URI для Google Cloud: </span>
+                    <span className="text-ink-secondary">Redirect URI: </span>
                     <code className="font-mono text-[11px] font-semibold text-ink break-all">
                       {oauthRedirectUri}
                     </code>
@@ -437,17 +515,25 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   label="Google OAuth Client Secret"
                   value={form.googleClientSecret}
                   placeholder="GOCSPX-..."
+                  isConfigured={Boolean(form.googleClientId && form.googleClientSecret)}
                   onChange={(val) => updateField('googleClientSecret', val)}
                   onTest={() => handleTest('oauth')}
                   testStatus={testStatuses.oauth}
                 />
               </div>
+
+              <InlineGuide title="Пошаговая инструкция: Google OAuth и ошибка 403 (прямо здесь)">
+                <p>1. В <strong>console.cloud.google.com → APIs &amp; Services → Library</strong> включите <strong>Google Docs API</strong> и <strong>Google Drive API</strong>.</p>
+                <p>2. В <strong>OAuth consent screen → External</strong> заполните имя приложения и <strong>ОБЯЗАТЕЛЬНО добавьте свой Gmail в «Test users»</strong> (без этого будет ошибка 403 Access blocked).</p>
+                <p>3. В <strong>Credentials → + Create Credentials → OAuth client ID → Web application</strong> добавьте Redirect URI (скопируйте его выше) и нажмите <strong>Download JSON</strong>.</p>
+                <p>4. Нажмите кнопку <strong>«Загрузить credentials.json»</strong> выше, сохраните настройки и нажмите <strong>«Подключить Google»</strong> в шапке.</p>
+              </InlineGuide>
             </div>
 
-            {/* Section 3: AI & App Preferences */}
+            {/* 4. AI Prompt & App Preferences */}
             <div className="space-y-3.5 border-t border-canvas-border pt-5">
               <h3 className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
-                3. Параметры ИИ и поведение приложения
+                4. Параметры ИИ и порт сервера
               </h3>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -527,13 +613,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             </div>
           </div>
 
-          {/* Drawer Footer */}
           <div className="flex items-center justify-end gap-2.5 border-t border-canvas-border bg-canvas/60 px-5 py-3.5">
-            <button
-              type="button"
-              onClick={onClose}
-              className="vt-btn-secondary"
-            >
+            <button type="button" onClick={onClose} className="vt-btn-secondary">
               Закрыть
             </button>
             <button

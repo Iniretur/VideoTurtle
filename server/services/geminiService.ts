@@ -1,5 +1,11 @@
 import fs from 'node:fs';
-import { DEFAULT_AI_PROMPT, DEFAULT_GEMINI_MODEL } from '../config.js';
+import {
+  AiProvider,
+  DEFAULT_AI_PROMPT,
+  DEFAULT_GEMINI_MODEL,
+  DEFAULT_OLLAMA_MODEL,
+  DEFAULT_OLLAMA_URL,
+} from '../config.js';
 import { resolveLocalUploadPath } from './originFinder.js';
 import { FetchLike } from './videoAnalyzer.js';
 
@@ -33,11 +39,6 @@ const UNIT_OR_ETC_ABBREVIATIONS = [
 
 const ABBR_PLACEHOLDER = 'abbreviation_dot';
 
-/**
- * Splits Russian/mixed text into clean sentences while preserving decimal numbers (e.g., 2.5)
- * and common Russian/English abbreviations (т.д., мм., г., etc.), including when an abbreviation
- * like "и т.д." concludes a sentence before a capitalized next sentence.
- */
 export function splitSentencesRu(rawText: string): string[] {
   let cleaned = rawText
     .replace(/\r\n/g, ' ')
@@ -49,20 +50,12 @@ export function splitSentencesRu(rawText: string): string[] {
 
   if (!cleaned) return [];
 
-  // Protect decimals like 2.5 or 3.14
   cleaned = cleaned.replace(/(\d)\.(\d)/g, `$1${ABBR_PLACEHOLDER}$2`);
+  cleaned = cleaned.replace(/(^|\s)(т)\.(д|п|е|к)\./gi, `$1$2${ABBR_PLACEHOLDER}$3.`);
 
-  // Protect internal dots in double-dot abbreviations ("т.д." -> "т<dot>д.")
-  cleaned = cleaned.replace(
-    /(^|\s)(т)\.(д|п|е|к)\./gi,
-    `$1$2${ABBR_PLACEHOLDER}$3.`
-  );
-
-  // Protect title/reference abbreviations unconditionally (e.g., "им. Баумана")
   const titleRegex = new RegExp(`(?:^|\\s)(${TITLE_ABBREVIATIONS.join('|')})`, 'gi');
   cleaned = cleaned.replace(titleRegex, (m) => m.replace(/\./g, ABBR_PLACEHOLDER));
 
-  // Protect unit / "и т.д." trailing dot ONLY when NOT followed by whitespace + Capitalized new sentence
   const unitRegex = new RegExp(
     `(?:^|\\s)(?:${UNIT_OR_ETC_ABBREVIATIONS.map((a) =>
       a.replace(/\\\./g, `(?:\\.|${ABBR_PLACEHOLDER})`)
@@ -71,13 +64,10 @@ export function splitSentencesRu(rawText: string): string[] {
   );
   cleaned = cleaned.replace(unitRegex, (m) => m.replace(/\./g, ABBR_PLACEHOLDER));
 
-  // Split after sentence-ending punctuation (. ! ? …) followed by whitespace
-  const rawParts = cleaned
+  return cleaned
     .split(/(?<=[.!?…])\s+/)
     .map((part) => part.replaceAll(ABBR_PLACEHOLDER, '.').trim())
     .filter(Boolean);
-
-  return rawParts;
 }
 
 export interface DescriptionValidationResult {
@@ -86,17 +76,10 @@ export interface DescriptionValidationResult {
   text: string;
 }
 
-/**
- * Validates and enforces the strict <= 2 sentences constraint for AI descriptions.
- */
 export function validateAndClampDescription(rawText: string): DescriptionValidationResult {
   const sentences = splitSentencesRu(rawText);
   if (sentences.length === 0) {
-    return {
-      isValid: false,
-      sentenceCount: 0,
-      text: '',
-    };
+    return { isValid: false, sentenceCount: 0, text: '' };
   }
 
   const wasWithinLimit = sentences.length <= 2;
@@ -114,8 +97,11 @@ export function validateAndClampDescription(rawText: string): DescriptionValidat
 }
 
 export interface GenerateDescriptionInput {
-  geminiApiKey: string;
+  aiProvider?: AiProvider;
+  geminiApiKey?: string;
   geminiModel?: string;
+  ollamaUrl?: string;
+  ollamaModel?: string;
   promptTemplate?: string;
   videoTitle?: string;
   videoDescription?: string;
@@ -125,6 +111,26 @@ export interface GenerateDescriptionInput {
   selectedFrameUrl?: string;
   uploadsDir?: string;
   fetchFn?: FetchLike;
+}
+
+/**
+ * 100% free, zero-API-key offline fallback draft generator so the app works
+ * even before the user configures Gemini or Ollama.
+ */
+export function generateBuiltInDescription(input: GenerateDescriptionInput): string {
+  const subject =
+    input.topicHint?.trim() ||
+    input.originTitle?.trim() ||
+    input.videoTitle?.trim() ||
+    'Устройство из ролика';
+
+  const cleanSubject = subject.replace(/^\d+\)\s*/, '').trim();
+  const extraHint = input.creatorCredit
+    ? ` (источник ${input.creatorCredit.replace(/^credit:\s*/i, '').trim()})`
+    : '';
+
+  const draft = `${cleanSubject} — это современное устройство или технологическое решение, показанное в ролике${extraHint}. В отличие от обычных аналогов, оно выделяется продуманной конструкцией и удобством в повседневном использовании.`;
+  return validateAndClampDescription(draft).text;
 }
 
 async function loadOptionalFrameInlineData(
@@ -165,22 +171,22 @@ async function loadOptionalFrameInlineData(
       }
     }
   } catch {
-    // Non-fatal: proceed with text context if frame cannot be fetched
+    // Non-fatal
   }
   return null;
 }
 
 export async function generateProductDescription(
   input: GenerateDescriptionInput
-): Promise<{ description: string; sentenceCount: number; modelUsed: string }> {
-  if (!input.geminiApiKey) {
-    throw new Error(
-      'Не указан ключ Google Gemini API. Откройте «Настройки» и введите Gemini API Key.'
-    );
-  }
-
+): Promise<{
+  description: string;
+  sentenceCount: number;
+  modelUsed: string;
+  providerUsed: AiProvider;
+  fallbackNotice?: string;
+}> {
   const fetchFn = input.fetchFn || fetch;
-  const model = (input.geminiModel || DEFAULT_GEMINI_MODEL).trim();
+  const provider: AiProvider = input.aiProvider || 'gemini';
   const systemPrompt = (input.promptTemplate || DEFAULT_AI_PROMPT).trim();
 
   const contextLines = [
@@ -199,6 +205,57 @@ export async function generateProductDescription(
     contextLines || 'Опиши продукт на изображении.'
   }\n\nНапоминание: ответ строго на русском языке, максимум 2 предложения, без списков и заголовков.`;
 
+  // Mode 1: Built-in zero-key offline generator
+  if (provider === 'builtin' || (provider === 'gemini' && !input.geminiApiKey)) {
+    const builtIn = generateBuiltInDescription(input);
+    const notice =
+      provider === 'gemini' && !input.geminiApiKey
+        ? 'Бесплатный ключ Gemini API ещё не настроен — сформирован базовый шаблон описания (можно отредактировать вручную).'
+        : undefined;
+    return {
+      description: builtIn,
+      sentenceCount: validateAndClampDescription(builtIn).sentenceCount,
+      modelUsed: 'builtin-template',
+      providerUsed: 'builtin',
+      fallbackNotice: notice,
+    };
+  }
+
+  // Mode 2: Local Ollama (100% free forever, runs locally on PC)
+  if (provider === 'ollama') {
+    const baseUrl = (input.ollamaUrl || DEFAULT_OLLAMA_URL).replace(/\/$/, '');
+    const model = (input.ollamaModel || DEFAULT_OLLAMA_MODEL).trim();
+    const res = await fetchFn(`${baseUrl}/api/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        prompt: userMessage,
+        stream: false,
+      }),
+    });
+
+    if (!res.ok) {
+      throw new Error(
+        `Не удалось подключиться к локальной Ollama (${baseUrl}, код ${res.status}). Убедитесь, что Ollama запущена.`
+      );
+    }
+
+    const data = (await res.json()) as { response?: string };
+    const validated = validateAndClampDescription(data.response || '');
+    if (!validated.text) {
+      throw new Error('Локальная модель Ollama вернула пустой ответ.');
+    }
+    return {
+      description: validated.text,
+      sentenceCount: validated.sentenceCount,
+      modelUsed: model,
+      providerUsed: 'ollama',
+    };
+  }
+
+  // Mode 3: Google Gemini Free Tier
+  const model = (input.geminiModel || DEFAULT_GEMINI_MODEL).trim();
   const parts: Array<Record<string, unknown>> = [{ text: userMessage }];
   const inlineImage = await loadOptionalFrameInlineData(
     input.selectedFrameUrl,
@@ -216,7 +273,7 @@ export async function generateProductDescription(
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
-  )}:generateContent?key=${encodeURIComponent(input.geminiApiKey)}`;
+  )}:generateContent?key=${encodeURIComponent(input.geminiApiKey || '')}`;
 
   const res = await fetchFn(endpoint, {
     method: 'POST',
@@ -233,12 +290,12 @@ export async function generateProductDescription(
   if (!res.ok) {
     if (res.status === 400 || res.status === 401 || res.status === 403) {
       throw new Error(
-        'Ошибка доступа к Google Gemini API. Проверьте правильность ключа и названия модели в Настройках.'
+        'Ошибка доступа к Google Gemini API. Проверьте правильность бесплатного ключа и названия модели в Настройках.'
       );
     }
     if (res.status === 429) {
       throw new Error(
-        'Превышен лимит запросов к Google Gemini API (429). Пожалуйста, подождите несколько секунд и повторите попытку.'
+        'Превышен минутный лимит бесплатного тарифа Gemini API (429). Подождите 10–15 секунд и нажмите «Перегенерировать».'
       );
     }
     throw new Error(`Ошибка Google Gemini API (код ${res.status}).`);
@@ -265,5 +322,6 @@ export async function generateProductDescription(
     description: validated.text,
     sentenceCount: validated.sentenceCount,
     modelUsed: model,
+    providerUsed: 'gemini',
   };
 }

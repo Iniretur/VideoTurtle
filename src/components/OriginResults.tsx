@@ -4,13 +4,15 @@ import {
   CheckCircle2,
   ExternalLink,
   Globe,
+  Image as ImageIcon,
   Loader2,
   Users,
 } from 'lucide-react';
-import type { RankedOriginSource } from '../types';
+import type { FreeReverseSearchLink, RankedOriginSource } from '../types';
 
 interface OriginResultsProps {
   sources: RankedOriginSource[];
+  freeVisualLinks: FreeReverseSearchLink[];
   isSearching: boolean;
   hasSearched: boolean;
   activeSourceUrl?: string;
@@ -19,6 +21,7 @@ interface OriginResultsProps {
 
 export const OriginResults: React.FC<OriginResultsProps> = ({
   sources,
+  freeVisualLinks,
   isSearching,
   hasSearched,
   activeSourceUrl,
@@ -26,13 +29,13 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
 }) => {
   return (
     <section className="vt-panel p-4 sm:p-5" aria-label="Результаты поиска первоисточника">
-      <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-bold text-ink">
-            2. Поиск первоисточника (защита авторских прав)
+            2. Поиск первоисточника (бесплатно, без платных API)
           </h2>
           <p className="text-xs text-ink-muted">
-            Официальные YouTube-каналы брендов, Instagram и TikTok автоматически поднимаются выше перезаливов
+            Проверяем ссылки из описания, официальный поиск YouTube и открытые источники
           </p>
         </div>
         {sources.length > 0 && (
@@ -45,16 +48,16 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
       {isSearching ? (
         <div className="flex items-center justify-center gap-2.5 rounded-lg border border-canvas-border bg-canvas/50 py-8 text-sm text-ink-secondary">
           <Loader2 className="h-4 w-4 animate-spin text-brand-600" />
-          <span>Проверяем совпадения по изображению и официальные каналы...</span>
+          <span>Ищем официальный канал бренда и первоисточник...</span>
         </div>
       ) : sources.length === 0 ? (
         <div className="rounded-lg border border-dashed border-canvas-border bg-canvas/40 px-4 py-6 text-center text-xs text-ink-muted">
           {hasSearched
-            ? 'По выбранному кадру точных совпадений не найдено. Попробуйте выбрать другой кадр или загрузить более крупный скриншот продукта.'
+            ? 'Автоматически точные первоисточники не найдены. Воспользуйтесь бесплатным визуальным поиском ниже (Google Lens / Яндекс Картинки) или вставьте данные вручную.'
             : 'Выберите кадр выше и нажмите «Найти первоисточник», чтобы определить оригинальный канал бренда или автора.'}
         </div>
       ) : (
-        <div className="max-h-[420px] space-y-2.5 overflow-y-auto pr-1">
+        <div className="max-h-[400px] space-y-2.5 overflow-y-auto pr-1">
           {sources.map((src) => {
             const isApplied = activeSourceUrl === src.url;
             const isWarningBadge = src.badgeRu === 'Возможный перезалив';
@@ -109,6 +112,12 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
                           {src.subscribersFormatted}
                         </span>
                       )}
+
+                      {src.foundVia && (
+                        <span className="text-[10px] text-ink-muted">
+                          • {src.foundVia}
+                        </span>
+                      )}
                     </div>
 
                     <a
@@ -149,6 +158,28 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Free 1-Click Visual Reverse Image Search Links */}
+      {freeVisualLinks.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-canvas-border pt-3">
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-secondary">
+            <ImageIcon className="h-3.5 w-3.5 text-brand-600" />
+            <span>Визуально по кадру (бесплатно в браузере):</span>
+          </span>
+          {freeVisualLinks.map((lnk) => (
+            <a
+              key={lnk.url}
+              href={lnk.url}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 rounded-md border border-canvas-border bg-canvas/70 px-2.5 py-1 text-[11px] font-medium text-ink transition-colors hover:border-brand-600 hover:text-brand-700"
+            >
+              <span>{lnk.label}</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          ))}
         </div>
       )}
     </section>

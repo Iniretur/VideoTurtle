@@ -7,7 +7,7 @@ import { ConfigManager } from '../../server/config.js';
 import { createApp } from '../../server/app.js';
 import { GoogleAuthService } from '../../server/services/googleAuth.js';
 
-describe('Mocked Express API Routes (/api/analyze, /api/find-origin, /api/generate-description, /api/export-doc)', () => {
+describe('Mocked Express API Routes (/api/health, /api/analyze, /api/find-origin, /api/generate-description, /api/export-doc)', () => {
   let tmpDir: string;
   let configManager: ConfigManager;
 
@@ -16,9 +16,8 @@ describe('Mocked Express API Routes (/api/analyze, /api/find-origin, /api/genera
     configManager = new ConfigManager(tmpDir);
     configManager.updateSettings({
       youtubeApiKey: 'test-yt-key',
+      aiProvider: 'gemini',
       geminiApiKey: 'test-gemini-key',
-      reverseImageProvider: 'serpapi',
-      serpApiKey: 'test-serp-key',
       googleClientId: '123-client.apps.googleusercontent.com',
       googleClientSecret: 'GOCSPX-secret',
     });
@@ -110,22 +109,19 @@ describe('Mocked Express API Routes (/api/analyze, /api/find-origin, /api/genera
     expect(res.body.frames).toHaveLength(4);
   });
 
-  it('POST /api/find-origin queries SerpApi, prioritizes official YouTube source, and enriches subscribers', async () => {
+  it('POST /api/find-origin uses free description extraction + YouTube Search + DuckDuckGo and returns free visual links', async () => {
     const mockFetch = vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
-      if (url.includes('serpapi.com/search.json')) {
+      if (url.includes('youtube/v3/search')) {
         return new Response(
           JSON.stringify({
-            visual_matches: [
+            items: [
               {
-                title: 'Cool Gadgets Compilation Top 10',
-                link: 'https://www.pinterest.com/pin/999/',
-                source: 'Pinterest',
-              },
-              {
-                title: 'Ember Mug 2 Official Product Video',
-                link: 'https://www.youtube.com/watch?v=emberVid123',
-                source: 'Ember',
+                id: { videoId: 'emberVid123' },
+                snippet: {
+                  title: 'Ember Mug 2 Official Product Video',
+                  channelTitle: 'Ember',
+                },
               },
             ],
           }),
@@ -157,6 +153,15 @@ describe('Mocked Express API Routes (/api/analyze, /api/find-origin, /api/genera
           { status: 200 }
         );
       }
+      if (url.includes('api.duckduckgo.com')) {
+        return new Response(
+          JSON.stringify({
+            Heading: 'Ember Technologies',
+            AbstractURL: 'https://ember.com/',
+          }),
+          { status: 200 }
+        );
+      }
       return new Response('{}', { status: 200 });
     });
 
@@ -169,16 +174,19 @@ describe('Mocked Express API Routes (/api/analyze, /api/find-origin, /api/genera
     const res = await request(app).post('/api/find-origin').send({
       imageUrl: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
       hintQuery: 'Ember Mug',
+      videoDescription: 'Check out Pinterest: https://www.pinterest.com/pin/999/',
     });
 
     expect(res.status).toBe(200);
-    expect(res.body.sources.length).toBe(2);
+    expect(res.body.provider).toBe('free-builtin');
+    expect(res.body.sources.length).toBeGreaterThanOrEqual(2);
     expect(res.body.sources[0].credit).toBe('@ember / YouTube');
     expect(res.body.sources[0].subscribersFormatted).toBe('48K подписчиков');
     expect(res.body.sources[0].isOfficial).toBe(true);
+    expect(res.body.freeVisualLinks.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('POST /api/generate-description calls Gemini and enforces <= 2 Russian sentences', async () => {
+  it('POST /api/generate-description calls Gemini and enforces <= 2 Russian sentences, and falls back gracefully without key', async () => {
     const mockFetch = vi.fn(async (input: string | URL | Request) => {
       const url = String(input);
       if (url.includes('generativelanguage.googleapis.com')) {
@@ -215,10 +223,19 @@ describe('Mocked Express API Routes (/api/analyze, /api/find-origin, /api/genera
     expect(res.status).toBe(200);
     expect(res.body.sentenceCount).toBe(2);
     expect(res.body.description).not.toContain('Третье лишнее');
+
+    // Verify zero-key fallback works without failing when Gemini key is empty
+    configManager.updateSettings({ geminiApiKey: '' });
+    const fallbackRes = await request(app).post('/api/generate-description').send({
+      videoTitle: 'Умная кружка Ember',
+    });
+    expect(fallbackRes.status).toBe(200);
+    expect(fallbackRes.body.providerUsed).toBe('builtin');
+    expect(fallbackRes.body.sentenceCount).toBe(2);
+    expect(fallbackRes.body.fallbackNotice).toBeTruthy();
   });
 
   it('POST /api/export-doc exports entry and remembers last used Google Doc ID', async () => {
-    // Seed local OAuth token so googleAuth.isConnected() is true
     const authService = new GoogleAuthService(configManager);
     authService.saveTokens({ refresh_token: 'mock-refresh-token' });
 

@@ -8,12 +8,15 @@ on:
 
 jobs:
   test-and-build:
-    name: Typecheck, Autotests & Production Build
+    name: Typecheck, Autotests, Build & Docker Check
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -32,3 +35,6 @@ jobs:
 
       - name: Verify Production Build
         run: npm run build
+
+      - name: Verify Docker Image Build
+        run: docker build -t videoturtle:ci .

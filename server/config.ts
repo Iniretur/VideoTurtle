@@ -4,23 +4,25 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
-export type ReverseImageProvider = 'serpapi' | 'vision';
+export type AiProvider = 'gemini' | 'ollama' | 'builtin';
 
 export interface AppSettings {
   youtubeApiKey: string;
+  aiProvider: AiProvider;
   geminiApiKey: string;
-  reverseImageProvider: ReverseImageProvider;
-  serpApiKey: string;
-  googleVisionApiKey: string;
+  geminiModel: string;
+  ollamaUrl: string;
+  ollamaModel: string;
   googleClientId: string;
   googleClientSecret: string;
-  geminiModel: string;
   aiPromptTemplate: string;
   defaultGoogleDocId: string;
   port: number;
 }
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_OLLAMA_URL = 'http://localhost:11434';
+export const DEFAULT_OLLAMA_MODEL = 'qwen2.5:7b';
 
 export const DEFAULT_AI_PROMPT = `Ты — опытный редактор технологических и продуктовых обзоров для YouTube.
 Напиши краткое описание показанного устройства или продукта простым, живым русским языком СТРОГО не более чем в 2 предложениях.
@@ -56,7 +58,7 @@ export function parseGoogleCredentialsJson(rawJson: string | Record<string, unkn
   const clientSecret =
     typeof container?.client_secret === 'string' ? container.client_secret.trim() : '';
   const redirectUris = Array.isArray(container?.redirect_uris)
-    ? (container.redirect_uris.filter((u): u is string => typeof u === 'string'))
+    ? container.redirect_uris.filter((u): u is string => typeof u === 'string')
     : undefined;
 
   if (!clientId || !clientSecret) {
@@ -66,6 +68,16 @@ export function parseGoogleCredentialsJson(rawJson: string | Record<string, unkn
   }
 
   return { clientId, clientSecret, redirectUris };
+}
+
+export function extractGoogleDocId(input: string): string {
+  const trimmed = input.trim();
+  if (!trimmed) return '';
+  const match = trimmed.match(/\/document\/d\/([a-zA-Z0-9_-]+)/);
+  if (match?.[1]) {
+    return match[1];
+  }
+  return trimmed;
 }
 
 export class ConfigManager {
@@ -107,12 +119,9 @@ export class ConfigManager {
     const envPort = Number(process.env.PORT);
     const fallbackPort = Number.isFinite(envPort) && envPort > 0 ? envPort : 3000;
 
-    const providerRaw =
-      saved.reverseImageProvider ||
-      (process.env.REVERSE_IMAGE_PROVIDER as ReverseImageProvider | undefined) ||
-      'serpapi';
-    const reverseImageProvider: ReverseImageProvider =
-      providerRaw === 'vision' ? 'vision' : 'serpapi';
+    const rawProvider = saved.aiProvider || (process.env.AI_PROVIDER as AiProvider | undefined) || 'gemini';
+    const aiProvider: AiProvider =
+      rawProvider === 'ollama' || rawProvider === 'builtin' ? rawProvider : 'gemini';
 
     const port =
       typeof saved.port === 'number' && saved.port >= 1024 && saved.port <= 65535
@@ -121,18 +130,23 @@ export class ConfigManager {
 
     return {
       youtubeApiKey: saved.youtubeApiKey ?? process.env.YOUTUBE_API_KEY ?? '',
+      aiProvider,
       geminiApiKey: saved.geminiApiKey ?? process.env.GEMINI_API_KEY ?? '',
-      reverseImageProvider,
-      serpApiKey: saved.serpApiKey ?? process.env.SERPAPI_KEY ?? '',
-      googleVisionApiKey:
-        saved.googleVisionApiKey ?? process.env.GOOGLE_VISION_API_KEY ?? '',
-      googleClientId: saved.googleClientId ?? process.env.GOOGLE_CLIENT_ID ?? '',
-      googleClientSecret:
-        saved.googleClientSecret ?? process.env.GOOGLE_CLIENT_SECRET ?? '',
       geminiModel:
         (saved.geminiModel && saved.geminiModel.trim()) ||
         process.env.GEMINI_MODEL ||
         DEFAULT_GEMINI_MODEL,
+      ollamaUrl:
+        (saved.ollamaUrl && saved.ollamaUrl.trim()) ||
+        process.env.OLLAMA_URL ||
+        DEFAULT_OLLAMA_URL,
+      ollamaModel:
+        (saved.ollamaModel && saved.ollamaModel.trim()) ||
+        process.env.OLLAMA_MODEL ||
+        DEFAULT_OLLAMA_MODEL,
+      googleClientId: saved.googleClientId ?? process.env.GOOGLE_CLIENT_ID ?? '',
+      googleClientSecret:
+        saved.googleClientSecret ?? process.env.GOOGLE_CLIENT_SECRET ?? '',
       aiPromptTemplate:
         (saved.aiPromptTemplate && saved.aiPromptTemplate.trim()) || DEFAULT_AI_PROMPT,
       defaultGoogleDocId:
@@ -146,27 +160,35 @@ export class ConfigManager {
     const currentFile = this.readRawFileConfig();
     const currentEffective = this.getSettings();
 
+    const nextProvider: AiProvider =
+      patch.aiProvider === 'gemini' ||
+      patch.aiProvider === 'ollama' ||
+      patch.aiProvider === 'builtin'
+        ? patch.aiProvider
+        : currentEffective.aiProvider;
+
     const next: AppSettings = {
       youtubeApiKey:
         patch.youtubeApiKey !== undefined
           ? String(patch.youtubeApiKey).trim()
           : (currentFile.youtubeApiKey ?? currentEffective.youtubeApiKey),
+      aiProvider: nextProvider,
       geminiApiKey:
         patch.geminiApiKey !== undefined
           ? String(patch.geminiApiKey).trim()
           : (currentFile.geminiApiKey ?? currentEffective.geminiApiKey),
-      reverseImageProvider:
-        patch.reverseImageProvider === 'vision' || patch.reverseImageProvider === 'serpapi'
-          ? patch.reverseImageProvider
-          : currentEffective.reverseImageProvider,
-      serpApiKey:
-        patch.serpApiKey !== undefined
-          ? String(patch.serpApiKey).trim()
-          : (currentFile.serpApiKey ?? currentEffective.serpApiKey),
-      googleVisionApiKey:
-        patch.googleVisionApiKey !== undefined
-          ? String(patch.googleVisionApiKey).trim()
-          : (currentFile.googleVisionApiKey ?? currentEffective.googleVisionApiKey),
+      geminiModel:
+        patch.geminiModel !== undefined && String(patch.geminiModel).trim()
+          ? String(patch.geminiModel).trim()
+          : currentEffective.geminiModel,
+      ollamaUrl:
+        patch.ollamaUrl !== undefined && String(patch.ollamaUrl).trim()
+          ? String(patch.ollamaUrl).trim().replace(/\/$/, '')
+          : currentEffective.ollamaUrl,
+      ollamaModel:
+        patch.ollamaModel !== undefined && String(patch.ollamaModel).trim()
+          ? String(patch.ollamaModel).trim()
+          : currentEffective.ollamaModel,
       googleClientId:
         patch.googleClientId !== undefined
           ? String(patch.googleClientId).trim()
@@ -175,10 +197,6 @@ export class ConfigManager {
         patch.googleClientSecret !== undefined
           ? String(patch.googleClientSecret).trim()
           : (currentFile.googleClientSecret ?? currentEffective.googleClientSecret),
-      geminiModel:
-        patch.geminiModel !== undefined && String(patch.geminiModel).trim()
-          ? String(patch.geminiModel).trim()
-          : currentEffective.geminiModel,
       aiPromptTemplate:
         patch.aiPromptTemplate !== undefined && String(patch.aiPromptTemplate).trim()
           ? String(patch.aiPromptTemplate).trim()
@@ -198,14 +216,4 @@ export class ConfigManager {
     fs.renameSync(tempPath, this.configPath);
     return this.getSettings();
   }
-}
-
-export function extractGoogleDocId(input: string): string {
-  const trimmed = input.trim();
-  if (!trimmed) return '';
-  const match = trimmed.match(/\/document\/d\/([a-zA-Z0-9_-]+)/);
-  if (match?.[1]) {
-    return match[1];
-  }
-  return trimmed;
 }

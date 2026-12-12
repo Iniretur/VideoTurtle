@@ -23,8 +23,7 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
             googleConnected: true,
             configuredKeys: {
               youtube: true,
-              gemini: true,
-              reverseImage: true,
+              ai: true,
               googleOAuth: true,
             },
           }),
@@ -37,13 +36,13 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
           JSON.stringify({
             settings: {
               youtubeApiKey: 'yt-key',
+              aiProvider: 'gemini',
               geminiApiKey: 'gem-key',
-              reverseImageProvider: 'serpapi',
-              serpApiKey: 'serp-key',
-              googleVisionApiKey: '',
+              geminiModel: 'gemini-2.5-flash',
+              ollamaUrl: 'http://localhost:11434',
+              ollamaModel: 'qwen2.5:7b',
               googleClientId: '123.apps.googleusercontent.com',
               googleClientSecret: 'secret',
-              geminiModel: 'gemini-2.5-flash',
               aiPromptTemplate: 'Тестовый промпт',
               defaultGoogleDocId: 'doc-default-1',
               port: 3000,
@@ -229,7 +228,7 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     await user.click(screen.getByRole('button', { name: /Настройки/i }));
 
     expect(
-      await screen.findByRole('heading', { name: /Настройки приложения/i })
+      await screen.findByRole('heading', { name: /Настройки \(только бесплатные сервисы\)/i })
     ).toBeInTheDocument();
 
     const ytKeyInput = screen.getByLabelText(/YouTube Data API Key/i);

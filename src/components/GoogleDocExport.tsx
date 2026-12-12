@@ -1,6 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
+  Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Copy,
   ExternalLink,
   FilePlus2,
   Loader2,
@@ -10,37 +14,79 @@ import {
 interface GoogleDocExportProps {
   docIdOrUrl: string;
   googleConnected: boolean;
+  oauthConfigured: boolean;
   isCreatingDoc: boolean;
   isExporting: boolean;
   canExport: boolean;
+  itemTitle: string;
+  description: string;
+  videoUrl: string;
+  isOriginalSource: boolean;
+  credit: string;
+  subscribers: string;
   lastExportedDocUrl: string;
   lastExportedMessage: string;
   onDocIdChange: (val: string) => void;
   onCreateNewDoc: () => void;
   onExport: () => void;
   onConnectGoogle: () => void;
+  onOpenSettings: () => void;
 }
 
 export const GoogleDocExport: React.FC<GoogleDocExportProps> = ({
   docIdOrUrl,
   googleConnected,
+  oauthConfigured,
   isCreatingDoc,
   isExporting,
   canExport,
+  itemTitle,
+  description,
+  videoUrl,
+  isOriginalSource,
+  credit,
+  subscribers,
   lastExportedDocUrl,
   lastExportedMessage,
   onDocIdChange,
   onCreateNewDoc,
   onExport,
   onConnectGoogle,
+  onOpenSettings,
 }) => {
+  const [copiedBlock, setCopiedBlock] = useState(false);
+  const [showInlineGuide, setShowInlineGuide] = useState(false);
+
+  const handleCopyForDocs = async () => {
+    const cleanUrl = videoUrl.trim().replace(/\s+-\s*ориг\.?$/i, '');
+    const suffix = isOriginalSource ? ' - ориг' : '';
+    const cleanCredit = credit.trim().replace(/^credit:\s*/i, '') || '@unknown';
+    const textBlock = [
+      itemTitle.trim() || '1) Название пункта',
+      description.trim() || '(описание)',
+      `${cleanUrl}${suffix}`,
+      `credit: ${cleanCredit}`,
+      subscribers.trim() || '—',
+    ].join('\n');
+
+    try {
+      await navigator.clipboard.writeText(textBlock);
+      setCopiedBlock(true);
+      setTimeout(() => setCopiedBlock(false), 2000);
+    } catch {
+      // Clipboard blocked
+    }
+  };
+
   return (
     <section className="vt-panel p-4 sm:p-5" aria-label="Экспорт в Google Docs">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-bold text-ink">4. Экспорт в Google Docs</h2>
           <p className="text-xs text-ink-muted">
-            Вставьте ссылку или ID документа (запоминается автоматически) либо создайте новый
+            {googleConnected
+              ? 'Вставьте ссылку на документ или создайте новый — запись добавится автоматически'
+              : 'Google не подключен: можно скопировать текст вручную или подключить автоэкспорт'}
           </p>
         </div>
 
@@ -48,8 +94,13 @@ export const GoogleDocExport: React.FC<GoogleDocExportProps> = ({
           id="btn-create-new-doc"
           type="button"
           onClick={onCreateNewDoc}
-          disabled={isCreatingDoc || isExporting}
+          disabled={!googleConnected || isCreatingDoc || isExporting}
           className="vt-btn-secondary py-1.5 px-3 text-xs"
+          title={
+            googleConnected
+              ? 'Создать новый документ в Google Диске'
+              : 'Сначала подключите аккаунт Google'
+          }
         >
           {isCreatingDoc ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -76,39 +127,107 @@ export const GoogleDocExport: React.FC<GoogleDocExportProps> = ({
         </div>
 
         {!googleConnected && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-            <span>
-              Для записи в Google Docs подключите свой аккаунт Google (требуется один раз).
-            </span>
-            <button
-              type="button"
-              onClick={onConnectGoogle}
-              className="font-semibold text-amber-950 underline hover:no-underline"
-            >
-              Подключить Google
-            </button>
+          <div className="rounded-lg border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-950">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium">
+                {oauthConfigured
+                  ? 'Статус: Google-аккаунт не подключен (ключи OAuth уже сохранены).'
+                  : 'Статус: автоэкспорт в Google Docs пока не настроен.'}
+              </span>
+              <div className="flex items-center gap-2">
+                {oauthConfigured ? (
+                  <button
+                    type="button"
+                    onClick={onConnectGoogle}
+                    className="rounded-md bg-amber-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-950"
+                  >
+                    Подключить Google
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={onOpenSettings}
+                    className="rounded-md bg-amber-900 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-amber-950"
+                  >
+                    Настроить в 1 клик
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowInlineGuide((v) => !v)}
+                  className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-amber-900 underline"
+                >
+                  <span>Инструкция</span>
+                  {showInlineGuide ? (
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {showInlineGuide && (
+              <ol className="mt-2.5 list-decimal space-y-1 border-t border-amber-200/80 pt-2 pl-4 text-[11px] leading-relaxed text-amber-900">
+                <li>
+                  Откройте <strong>console.cloud.google.com</strong> → создайте бесплатный проект → включите <strong>Google Docs API</strong> и <strong>Google Drive API</strong>.
+                </li>
+                <li>
+                  В <strong>OAuth consent screen</strong> выберите <em>External</em> и <strong>добавьте свой Gmail в «Test users»</strong>.
+                </li>
+                <li>
+                  В <strong>Credentials → Create OAuth client ID (Web application)</strong> добавьте Redirect URI: <code>http://localhost:3000/api/auth/google/callback</code> и скачайте JSON.
+                </li>
+                <li>
+                  Нажмите <strong>«Настроить в 1 клик»</strong> → <strong>«Загрузить credentials.json»</strong>, затем нажмите <strong>«Подключить Google»</strong>.
+                </li>
+              </ol>
+            )}
           </div>
         )}
 
-        <button
-          id="btn-export-google-doc"
-          type="button"
-          onClick={onExport}
-          disabled={isExporting || !canExport}
-          className="vt-btn-primary w-full py-3 text-sm font-semibold"
-        >
-          {isExporting ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Добавляем запись и скриншот в Google Doc...</span>
-            </>
-          ) : (
-            <>
-              <Send className="h-4 w-4" />
-              <span>Добавить в Google Doc</span>
-            </>
-          )}
-        </button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button
+            id="btn-export-google-doc"
+            type="button"
+            onClick={onExport}
+            disabled={isExporting || !canExport}
+            className="vt-btn-primary flex-1 py-2.5 text-sm font-semibold"
+          >
+            {isExporting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Добавляем в Google Doc...</span>
+              </>
+            ) : (
+              <>
+                <Send className="h-4 w-4" />
+                <span>Добавить в Google Doc</span>
+              </>
+            )}
+          </button>
+
+          <button
+            id="btn-copy-entry-text"
+            type="button"
+            onClick={handleCopyForDocs}
+            disabled={!canExport}
+            className="vt-btn-secondary py-2.5 px-3.5 text-xs"
+            title="Скопировать отформатированный текст для ручной вставки"
+          >
+            {copiedBlock ? (
+              <>
+                <Check className="h-4 w-4 text-brand-600" />
+                <span>Скопировано!</span>
+              </>
+            ) : (
+              <>
+                <Copy className="h-4 w-4 text-ink-secondary" />
+                <span>Копировать текст</span>
+              </>
+            )}
+          </button>
+        </div>
 
         {lastExportedDocUrl && (
           <div

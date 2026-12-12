@@ -12,6 +12,7 @@ import { HelpModal, HelpTab } from './components/HelpModal';
 import type {
   AppSettings,
   CandidateFrame,
+  FreeReverseSearchLink,
   HealthResponse,
   RankedOriginSource,
   VideoAnalysisResult,
@@ -23,7 +24,6 @@ interface ToastNotice {
 }
 
 export const App: React.FC = () => {
-  // App & Settings state
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const [defaultPrompt, setDefaultPrompt] = useState('');
@@ -33,7 +33,6 @@ export const App: React.FC = () => {
   const [helpTab, setHelpTab] = useState<HelpTab>('quickstart');
   const [notice, setNotice] = useState<ToastNotice | null>(null);
 
-  // Step 1: Analyze Input & Candidate Frames
   const [inputUrl, setInputUrl] = useState('');
   const [topicOrTimestamp, setTopicOrTimestamp] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -42,14 +41,13 @@ export const App: React.FC = () => {
   const [selectedFrameUrl, setSelectedFrameUrl] = useState('');
   const [isUploadingFrame, setIsUploadingFrame] = useState(false);
 
-  // Step 2: Origin Tracing
   const [originSources, setOriginSources] = useState<RankedOriginSource[]>([]);
+  const [freeVisualLinks, setFreeVisualLinks] = useState<FreeReverseSearchLink[]>([]);
   const [isSearchingOrigin, setIsSearchingOrigin] = useState(false);
   const [hasSearchedOrigin, setHasSearchedOrigin] = useState(false);
   const [activeOriginUrl, setActiveOriginUrl] = useState('');
   const [activeOriginTitle, setActiveOriginTitle] = useState('');
 
-  // Step 3: Direct Editable Fields
   const [nextItemNumber, setNextItemNumber] = useState(1);
   const [itemTitle, setItemTitle] = useState('1) ');
   const [description, setDescription] = useState('');
@@ -59,7 +57,6 @@ export const App: React.FC = () => {
   const [subscribers, setSubscribers] = useState('');
   const [isGeneratingDesc, setIsGeneratingDesc] = useState(false);
 
-  // Step 4: Google Docs Target & Export
   const [targetDocId, setTargetDocId] = useState('');
   const [isCreatingDoc, setIsCreatingDoc] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -93,7 +90,6 @@ export const App: React.FC = () => {
   useEffect(() => {
     loadBootstrapData();
 
-    // Check OAuth callback query parameters
     const params = new URLSearchParams(window.location.search);
     const authResult = params.get('googleAuth');
     if (authResult === 'success') {
@@ -147,6 +143,7 @@ export const App: React.FC = () => {
     setIsAnalyzing(true);
     setNotice(null);
     setOriginSources([]);
+    setFreeVisualLinks([]);
     setHasSearchedOrigin(false);
     setActiveOriginUrl('');
     setActiveOriginTitle('');
@@ -221,8 +218,13 @@ export const App: React.FC = () => {
     try {
       const hint =
         analysis?.parsed.topicHint || topicOrTimestamp || analysis?.title || itemTitle;
-      const res = await apiClient.findOrigin(selectedFrameUrl, hint);
+      const res = await apiClient.findOrigin(
+        selectedFrameUrl,
+        hint,
+        analysis?.description
+      );
       setOriginSources(res.sources);
+      setFreeVisualLinks(res.freeVisualLinks || []);
       setHasSearchedOrigin(true);
     } catch (err) {
       setNotice({
@@ -265,13 +267,16 @@ export const App: React.FC = () => {
         selectedFrameUrl: selectedFrameUrl || undefined,
       });
       setDescription(res.description);
+      if (res.fallbackNotice) {
+        setNotice({ type: 'warning', text: res.fallbackNotice });
+      }
     } catch (err) {
       setNotice({
         type: 'error',
         text:
           err instanceof Error
             ? err.message
-            : 'Не удалось сгенерировать описание через Gemini.',
+            : 'Не удалось сгенерировать описание.',
       });
     } finally {
       setIsGeneratingDesc(false);
@@ -310,7 +315,7 @@ export const App: React.FC = () => {
     if (!health?.googleConnected) {
       setNotice({
         type: 'warning',
-        text: 'Подключите аккаунт Google перед экспортом в Google Docs.',
+        text: 'Google не подключен — используйте кнопку «Копировать текст» справа или подключите Google в Настройках.',
       });
       return;
     }
@@ -348,11 +353,14 @@ export const App: React.FC = () => {
     }
   };
 
-  const missingEssentialKeys =
-    health &&
-    (!health.configuredKeys.gemini ||
-      !health.configuredKeys.youtube ||
-      !health.configuredKeys.reverseImage);
+  const statusChips = health
+    ? [
+        { label: 'YouTube API', ok: health.configuredKeys.youtube },
+        { label: 'ИИ-описания', ok: health.configuredKeys.ai },
+        { label: 'Google Docs', ok: health.googleConnected },
+      ]
+    : [];
+  const hasUnconfigured = statusChips.some((c) => !c.ok);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -368,38 +376,37 @@ export const App: React.FC = () => {
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 py-5 sm:px-6">
-        {/* Subtle First-Run Setup Prompt if API keys aren't filled yet */}
-        {missingEssentialKeys && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-canvas-border bg-white px-4 py-3 text-xs text-ink-secondary shadow-sm">
-            <div className="flex items-center gap-2">
+        {/* Non-blocking status bar showing which optional free integrations are configured */}
+        {hasUnconfigured && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-canvas-border bg-white px-4 py-2.5 text-xs text-ink-secondary shadow-sm">
+            <div className="flex flex-wrap items-center gap-2">
               <Info className="h-4 w-4 shrink-0 text-brand-600" />
-              <span>
-                Некоторые ключи API ещё не указаны. Откройте <strong>«Настройки»</strong>, чтобы подключить Gemini, YouTube Data API и поиск первоисточника без ручного редактирования файлов.
+              <span className="font-medium text-ink">
+                Приложение готово к работе! Статус модулей:
               </span>
+              {statusChips.map((chip) => (
+                <span
+                  key={chip.label}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                    chip.ok
+                      ? 'bg-brand-50 text-brand-700 border border-brand-200'
+                      : 'bg-canvas-subtle text-ink-muted border border-canvas-border'
+                  }`}
+                >
+                  {chip.label}: {chip.ok ? 'настроено' : 'не настроено'}
+                </span>
+              ))}
             </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setHelpTab('setup');
-                  setIsHelpOpen(true);
-                }}
-                className="text-xs font-medium text-ink-secondary underline hover:text-ink"
-              >
-                Где взять ключи?
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsSettingsOpen(true)}
-                className="vt-btn-primary py-1.5 px-3 text-xs"
-              >
-                Открыть Настройки
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setIsSettingsOpen(true)}
+              className="vt-btn-secondary py-1 px-3 text-xs font-semibold"
+            >
+              Настроить (инструкция внутри)
+            </button>
           </div>
         )}
 
-        {/* Global Notification Banner */}
         {notice && (
           <div
             role="status"
@@ -434,7 +441,6 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {/* Top URL + Topic/Timestamp Bar */}
         <AnalyzeBar
           url={inputUrl}
           topicOrTimestamp={topicOrTimestamp}
@@ -444,9 +450,7 @@ export const App: React.FC = () => {
           onAnalyze={handleAnalyze}
         />
 
-        {/* Two-Column Human-in-the-Loop Research Workspace */}
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
-          {/* Left Column: Visual Frame Selection + Origin Tracing */}
           <div className="space-y-4 lg:col-span-7">
             <FrameSelector
               frames={frames}
@@ -462,6 +466,7 @@ export const App: React.FC = () => {
 
             <OriginResults
               sources={originSources}
+              freeVisualLinks={freeVisualLinks}
               isSearching={isSearchingOrigin}
               hasSearched={hasSearchedOrigin}
               activeSourceUrl={activeOriginUrl}
@@ -469,7 +474,6 @@ export const App: React.FC = () => {
             />
           </div>
 
-          {/* Right Column: Inline Entry Editor + Google Docs Export */}
           <div className="space-y-4 lg:col-span-5">
             <EntryEditor
               itemTitle={itemTitle}
@@ -492,15 +496,23 @@ export const App: React.FC = () => {
             <GoogleDocExport
               docIdOrUrl={targetDocId}
               googleConnected={Boolean(health?.googleConnected)}
+              oauthConfigured={Boolean(health?.configuredKeys.googleOAuth)}
               isCreatingDoc={isCreatingDoc}
               isExporting={isExporting}
               canExport={Boolean(itemTitle.trim() && videoUrl.trim())}
+              itemTitle={itemTitle}
+              description={description}
+              videoUrl={videoUrl}
+              isOriginalSource={isOriginalSource}
+              credit={credit}
+              subscribers={subscribers}
               lastExportedDocUrl={lastExportedDocUrl}
               lastExportedMessage={lastExportedMessage}
               onDocIdChange={setTargetDocId}
               onCreateNewDoc={handleCreateNewDoc}
               onExport={handleExportToGoogleDoc}
               onConnectGoogle={handleConnectGoogle}
+              onOpenSettings={() => setIsSettingsOpen(true)}
             />
           </div>
         </div>

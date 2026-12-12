@@ -1,7 +1,9 @@
 import type {
+  AiProvider,
   AppSettings,
   CandidateFrame,
   ExportDocResponse,
+  FreeReverseSearchLink,
   HealthResponse,
   RankedOriginSource,
   SettingsResponse,
@@ -20,7 +22,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     });
   } catch {
     throw new Error(
-      'Нет связи с локальным сервером VideoTurtle. Убедитесь, что приложение запущено.'
+      'Нет связи с локальным сервером VideoTurtle. Убедитесь, что контейнер или сервер запущен.'
     );
   }
 
@@ -69,7 +71,7 @@ export const apiClient = {
     }),
 
   testConnection: (
-    target: 'youtube' | 'gemini' | 'serpapi' | 'vision' | 'oauth',
+    target: 'youtube' | 'gemini' | 'ollama' | 'oauth',
     draft?: Partial<AppSettings>
   ) =>
     requestJson<{ ok: boolean; message: string }>('/api/settings/test-connection', {
@@ -97,14 +99,15 @@ export const apiClient = {
       body: JSON.stringify({ filename, dataUrl }),
     }),
 
-  findOrigin: (imageUrl: string, hintQuery?: string) =>
-    requestJson<{ provider: string; sources: RankedOriginSource[] }>(
-      '/api/find-origin',
-      {
-        method: 'POST',
-        body: JSON.stringify({ imageUrl, hintQuery }),
-      }
-    ),
+  findOrigin: (imageUrl: string, hintQuery?: string, videoDescription?: string) =>
+    requestJson<{
+      provider: string;
+      sources: RankedOriginSource[];
+      freeVisualLinks: FreeReverseSearchLink[];
+    }>('/api/find-origin', {
+      method: 'POST',
+      body: JSON.stringify({ imageUrl, hintQuery, videoDescription }),
+    }),
 
   generateDescription: (payload: {
     videoTitle?: string;
@@ -118,6 +121,8 @@ export const apiClient = {
       description: string;
       sentenceCount: number;
       modelUsed: string;
+      providerUsed: AiProvider;
+      fallbackNotice?: string;
     }>('/api/generate-description', {
       method: 'POST',
       body: JSON.stringify(payload),

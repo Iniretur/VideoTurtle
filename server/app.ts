@@ -9,6 +9,8 @@ import {
   ConfigManager,
   DEFAULT_AI_PROMPT,
   DEFAULT_GEMINI_MODEL,
+  DEFAULT_OLLAMA_MODEL,
+  DEFAULT_OLLAMA_URL,
   parseGoogleCredentialsJson,
 } from './config.js';
 import { analyzeVideo, FetchLike } from './services/videoAnalyzer.js';
@@ -19,7 +21,6 @@ import {
   createNewGoogleDoc,
   exportEntryToGoogleDoc,
   ExportToGoogleDocInput,
-  uploadTemporaryPublicDriveImage,
 } from './services/googleDocs.js';
 import { checkGitHubLatestRelease, getLocalAppVersion } from './utils/version.js';
 
@@ -30,10 +31,6 @@ export interface CreateAppOptions {
   exportDocOverride?: typeof exportEntryToGoogleDoc;
   createDocOverride?: typeof createNewGoogleDoc;
 }
-
-// Minimal 1x1 transparent PNG in base64 for testing Google Cloud Vision API key connectivity
-const TINY_1X1_PNG_BASE64 =
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
 
 function getRequestBaseUrl(req: Request, fallbackPort: number): string {
   const host = req.get('host');
@@ -107,11 +104,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
         googleConnected: googleAuth.isConnected(),
         configuredKeys: {
           youtube: Boolean(settings.youtubeApiKey),
-          gemini: Boolean(settings.geminiApiKey),
-          reverseImage:
-            settings.reverseImageProvider === 'vision'
-              ? Boolean(settings.googleVisionApiKey)
-              : Boolean(settings.serpApiKey),
+          ai:
+            settings.aiProvider === 'builtin'
+              ? true
+              : settings.aiProvider === 'ollama'
+                ? Boolean(settings.ollamaUrl)
+                : Boolean(settings.geminiApiKey),
           googleOAuth: Boolean(settings.googleClientId && settings.googleClientSecret),
         },
       });
@@ -188,7 +186,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     async (req: Request, res: Response) => {
       try {
         const { target, draft } = (req.body || {}) as {
-          target?: 'youtube' | 'gemini' | 'serpapi' | 'vision' | 'oauth';
+          target?: 'youtube' | 'gemini' | 'ollama' | 'oauth';
           draft?: Partial<AppSettings>;
         };
         const current = configManager.getSettings();
@@ -216,7 +214,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
         if (target === 'gemini') {
           if (!effective.geminiApiKey) {
-            res.status(400).json({ ok: false, error: 'Введите Google Gemini API Key.' });
+            res.status(400).json({ ok: false, error: 'Введите бесплатный Google Gemini API Key.' });
             return;
           }
           const model = effective.geminiModel || DEFAULT_GEMINI_MODEL;
@@ -238,67 +236,20 @@ export function createApp(options: CreateAppOptions = {}): Express {
           return;
         }
 
-        if (target === 'serpapi') {
-          if (!effective.serpApiKey) {
-            res.status(400).json({ ok: false, error: 'Введите SerpApi API Key.' });
-            return;
-          }
-          const url = `https://serpapi.com/account.json?api_key=${encodeURIComponent(
-            effective.serpApiKey
-          )}`;
-          const r = await fetchFn(url);
+        if (target === 'ollama') {
+          const baseUrl = (effective.ollamaUrl || DEFAULT_OLLAMA_URL).replace(/\/$/, '');
+          const model = effective.ollamaModel || DEFAULT_OLLAMA_MODEL;
+          const r = await fetchFn(`${baseUrl}/api/tags`);
           if (!r.ok) {
             res.status(400).json({
               ok: false,
-              error: `SerpApi отклонил ключ (код ${r.status}). Проверьте правильность ключа.`,
-            });
-            return;
-          }
-          const acc = (await r.json()) as { plan_searches_left?: number; account_email?: string };
-          const extra =
-            typeof acc.plan_searches_left === 'number'
-              ? ` Осталось запросов по тарифу: ${acc.plan_searches_left}.`
-              : '';
-          res.json({
-            ok: true,
-            message: `Подключение к SerpApi успешно!${extra}`,
-          });
-          return;
-        }
-
-        if (target === 'vision') {
-          if (!effective.googleVisionApiKey) {
-            res.status(400).json({
-              ok: false,
-              error: 'Введите Google Cloud Vision API Key.',
-            });
-            return;
-          }
-          const url = `https://vision.googleapis.com/v1/images:annotate?key=${encodeURIComponent(
-            effective.googleVisionApiKey
-          )}`;
-          const r = await fetchFn(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              requests: [
-                {
-                  image: { content: TINY_1X1_PNG_BASE64 },
-                  features: [{ type: 'WEB_DETECTION', maxResults: 1 }],
-                },
-              ],
-            }),
-          });
-          if (!r.ok) {
-            res.status(400).json({
-              ok: false,
-              error: `Google Cloud Vision API вернул ошибку (код ${r.status}). Проверьте ключ и включение Cloud Vision API.`,
+              error: `Локальный сервер Ollama по адресу ${baseUrl} недоступен (код ${r.status}).`,
             });
             return;
           }
           res.json({
             ok: true,
-            message: 'Подключение к Google Cloud Vision API успешно проверено!',
+            message: `Ollama доступна по адресу ${baseUrl}! Модель по умолчанию: ${model}.`,
           });
           return;
         }
@@ -487,12 +438,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
     }
   });
 
-  // 5. Reverse Image Search (Origin Finder)
+  // 5. Free Built-In Origin Finder (Description Links + YouTube Free Search + Open Web + Free Visual Links)
   app.post('/api/find-origin', async (req: Request, res: Response) => {
     try {
-      const { imageUrl, hintQuery } = (req.body || {}) as {
+      const { imageUrl, hintQuery, videoDescription } = (req.body || {}) as {
         imageUrl?: string;
         hintQuery?: string;
+        videoDescription?: string;
       };
       if (!imageUrl || !imageUrl.trim()) {
         res.status(400).json({
@@ -502,44 +454,26 @@ export function createApp(options: CreateAppOptions = {}): Express {
       }
 
       const settings = configManager.getSettings();
-      const baseUrl = getRequestBaseUrl(req, settings.port);
-
-      const sources = await findImageOrigin({
+      const result = await findImageOrigin({
         imageUrl: imageUrl.trim(),
         uploadsDir: configManager.uploadsDir,
-        provider: settings.reverseImageProvider,
-        serpApiKey: settings.serpApiKey,
-        googleVisionApiKey: settings.googleVisionApiKey,
         youtubeApiKey: settings.youtubeApiKey,
         hintQuery,
+        videoDescription,
         fetchFn,
-        uploadTempPublicUrl: async (localFilePath: string) => {
-          if (!googleAuth.isConnected()) {
-            return null;
-          }
-          const client = googleAuth.getAuthorizedClient(baseUrl);
-          const buf = fs.readFileSync(localFilePath);
-          const mimeType = localFilePath.toLowerCase().endsWith('.png')
-            ? 'image/png'
-            : 'image/jpeg';
-          const uploaded = await uploadTemporaryPublicDriveImage(client, buf, mimeType);
-          return {
-            publicUrl: uploaded.publicUrl,
-            cleanup: uploaded.cleanup,
-          };
-        },
       });
 
       res.json({
-        provider: settings.reverseImageProvider,
-        sources,
+        provider: 'free-builtin',
+        sources: result.sources,
+        freeVisualLinks: result.freeVisualLinks,
       });
     } catch (err) {
       res.status(400).json({ error: translateUnexpectedErrorRu(err) });
     }
   });
 
-  // 6. AI Description Generation (Gemini)
+  // 6. AI Description Generation (Gemini Free / Ollama / Built-in zero-key fallback)
   app.post('/api/generate-description', async (req: Request, res: Response) => {
     try {
       const {
@@ -560,8 +494,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
       const settings = configManager.getSettings();
       const result = await generateProductDescription({
+        aiProvider: settings.aiProvider,
         geminiApiKey: settings.geminiApiKey,
         geminiModel: settings.geminiModel,
+        ollamaUrl: settings.ollamaUrl,
+        ollamaModel: settings.ollamaModel,
         promptTemplate: settings.aiPromptTemplate,
         videoTitle,
         videoDescription,
