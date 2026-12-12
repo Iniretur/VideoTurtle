@@ -16,6 +16,7 @@ interface HeaderProps {
   historyCount: number;
   onOpenSettings: () => void;
   onOpenHistory: () => void;
+  onOpenPatchNotes: () => void;
   onOpenHelp: (initialTab?: 'quickstart' | 'setup' | 'update' | 'troubleshooting') => void;
   onConnectGoogle: () => void;
   onDisconnectGoogle: () => void;
@@ -27,12 +28,13 @@ export const Header: React.FC<HeaderProps> = ({
   historyCount,
   onOpenSettings,
   onOpenHistory,
+  onOpenPatchNotes,
   onOpenHelp,
   onConnectGoogle,
   onDisconnectGoogle,
   onStopApp,
 }) => {
-  const versionLabel = health?.version ? `v${health.version}` : 'v1.0.4';
+  const versionLabel = health?.version ? `v${health.version}` : 'v1.0.7';
   const googleConnected = Boolean(health?.googleConnected);
 
   return (
@@ -64,13 +66,15 @@ export const Header: React.FC<HeaderProps> = ({
               <h1 className="text-base font-bold tracking-tight text-ink sm:text-lg">
                 VideoTurtle
               </h1>
-              <span
+              <button
                 id="app-version-badge"
-                className="inline-flex items-center rounded-md border border-canvas-border bg-canvas-subtle px-2 py-0.5 font-mono text-xs font-medium text-ink-secondary"
-                title="Текущая установленная версия приложения"
+                type="button"
+                onClick={onOpenPatchNotes}
+                className="inline-flex items-center rounded-md border border-canvas-border bg-canvas-subtle px-2 py-0.5 font-mono text-xs font-medium text-ink-secondary transition-colors hover:border-brand-600 hover:text-brand-700"
+                title="Посмотреть список изменений (Что нового)"
               >
                 {versionLabel}
-              </span>
+              </button>
 
               {health?.updateAvailable && health.latestVersion && (
                 <div className="flex items-center gap-1.5">

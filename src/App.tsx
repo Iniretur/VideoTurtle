@@ -10,6 +10,7 @@ import { GoogleDocExport } from './components/GoogleDocExport';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { HistoryDrawer } from './components/HistoryDrawer';
 import { HelpModal, HelpTab } from './components/HelpModal';
+import { PatchNotesModal } from './components/PatchNotesModal';
 import type {
   AppSettings,
   CandidateFrame,
@@ -33,6 +34,7 @@ export const App: React.FC = () => {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isPatchNotesOpen, setIsPatchNotesOpen] = useState(false);
   const [helpTab, setHelpTab] = useState<HelpTab>('quickstart');
   const [notice, setNotice] = useState<ToastNotice | null>(null);
   const [isStopped, setIsStopped] = useState(false);
@@ -80,6 +82,16 @@ export const App: React.FC = () => {
         apiClient.getHistory().catch(() => ({ items: [] as HistoryItem[] })),
       ]);
       setHealth(healthRes);
+      try {
+        const seen = window.localStorage.getItem('videoturtle_seen_version');
+        if (seen && seen !== healthRes.version) {
+          setIsPatchNotesOpen(true);
+        } else if (!seen) {
+          window.localStorage.setItem('videoturtle_seen_version', healthRes.version);
+        }
+      } catch {
+        // localStorage unavailable
+      }
       setSettings(settingsRes.settings);
       setDefaultPrompt(settingsRes.defaults.aiPromptTemplate);
       setOauthRedirectUri(settingsRes.oauthRedirectUri);
@@ -567,6 +579,7 @@ export const App: React.FC = () => {
         historyCount={historyItems.length}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onOpenHistory={() => setIsHistoryOpen(true)}
+        onOpenPatchNotes={() => setIsPatchNotesOpen(true)}
         onOpenHelp={(tab = 'quickstart') => {
           setHelpTab(tab);
           setIsHelpOpen(true);
@@ -753,6 +766,21 @@ export const App: React.FC = () => {
         initialTab={helpTab}
         onClose={() => setIsHelpOpen(false)}
         onOpenSettings={() => setIsSettingsOpen(true)}
+      />
+
+      <PatchNotesModal
+        isOpen={isPatchNotesOpen}
+        currentVersion={health?.version || '1.0.7'}
+        onClose={() => {
+          setIsPatchNotesOpen(false);
+          if (health?.version) {
+            try {
+              window.localStorage.setItem('videoturtle_seen_version', health.version);
+            } catch {
+              // ignore
+            }
+          }
+        }}
       />
     </div>
   );

@@ -46,7 +46,7 @@ describe('Mocked Express API Routes (/api/health, /api/analyze, /api/find-origin
 
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
-    expect(res.body.version).toBe('1.0.6');
+    expect(res.body.version).toBe('1.0.7');
     expect(res.body.latestVersion).toBe('1.4.0');
     expect(res.body.updateAvailable).toBe(true);
   });

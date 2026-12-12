@@ -8,6 +8,7 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
   const fetchMock = vi.fn();
 
   beforeEach(() => {
+    window.localStorage.clear();
     vi.stubGlobal('fetch', fetchMock);
     fetchMock.mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
       const url = String(input);
@@ -266,5 +267,18 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     expect(JSON.parse(String(postCall![1].body)).youtubeApiKey).toBe(
       'NEW-YT-API-KEY-999'
     );
+  });
+
+  it('shows short Russian Patch Notes modal automatically when app version updated', async () => {
+    window.localStorage.setItem('videoturtle_seen_version', '0.9.9');
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(
+      await screen.findByRole('heading', { name: /Что нового в VideoTurtle v1\.0\.0/i })
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Понятно/i }));
+    expect(window.localStorage.getItem('videoturtle_seen_version')).toBe('1.0.0');
   });
 });
