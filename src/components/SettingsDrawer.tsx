@@ -425,14 +425,27 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       />
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleTest('ollama')}
-                    className="vt-btn-secondary py-1.5 text-xs"
-                  >
-                    <PlugZap className="h-3.5 w-3.5 text-brand-600" />
-                    <span>Проверить подключение к Ollama</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleTest('ollama')}
+                      className="vt-btn-secondary py-1.5 text-xs"
+                    >
+                      <PlugZap className="h-3.5 w-3.5 text-brand-600" />
+                      <span>Проверить подключение к Ollama</span>
+                    </button>
+                    <a
+                      href="http://localhost:3001"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="vt-btn-secondary py-1.5 text-xs text-brand-700"
+                    >
+                      Открыть базовый UI Ollama (порт 3001)
+                    </a>
+                  </div>
+                  <p className="text-[11px] text-ink-muted">
+                    При запуске через Docker Compose используйте адрес <code>http://ollama:11434</code> (или <code>http://host.docker.internal:11434</code> для Ollama на хосте).
+                  </p>
                   {testStatuses.ollama?.message && (
                     <p className="text-xs text-ink-secondary">{testStatuses.ollama.message}</p>
                   )}

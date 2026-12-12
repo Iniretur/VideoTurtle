@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-echo Ostanavlivaem konteiner VideoTurtle...
-docker compose down
-echo Gotovo! Vashi nastroiki v papke data\ sohraneny.
+echo Ostanavlivaem konteinery VideoTurtle i Ollama...
+docker compose --profile ollama down
+echo Gotovo! Vashi nastroiki v %USERPROFILE%\.videoturtle sohraneny.
 pause

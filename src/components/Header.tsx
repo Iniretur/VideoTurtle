@@ -3,7 +3,9 @@ import {
   ArrowUpCircle,
   CheckCircle2,
   HelpCircle,
+  History,
   Link2Off,
+  Power,
   Settings,
   ShieldAlert,
 } from 'lucide-react';
@@ -11,26 +13,31 @@ import type { HealthResponse } from '../types';
 
 interface HeaderProps {
   health: HealthResponse | null;
+  historyCount: number;
   onOpenSettings: () => void;
+  onOpenHistory: () => void;
   onOpenHelp: (initialTab?: 'quickstart' | 'setup' | 'update' | 'troubleshooting') => void;
   onConnectGoogle: () => void;
   onDisconnectGoogle: () => void;
+  onStopApp: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   health,
+  historyCount,
   onOpenSettings,
+  onOpenHistory,
   onOpenHelp,
   onConnectGoogle,
   onDisconnectGoogle,
+  onStopApp,
 }) => {
-  const versionLabel = health?.version ? `v${health.version}` : 'v1.0.0';
+  const versionLabel = health?.version ? `v${health.version}` : 'v1.0.4';
   const googleConnected = Boolean(health?.googleConnected);
 
   return (
     <header className="sticky top-0 z-30 border-b border-canvas-border bg-canvas-surface/95 backdrop-blur-sm">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        {/* Brand + Version + Update Indicator */}
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white shadow-sm">
             <svg
@@ -94,8 +101,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Status Pills & Action Buttons */}
-        <div className="flex items-center gap-2 sm:gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {googleConnected ? (
             <div className="inline-flex items-center rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1.5 text-xs font-medium text-brand-800">
               <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-brand-600" />
@@ -125,6 +131,22 @@ export const Header: React.FC<HeaderProps> = ({
           )}
 
           <button
+            id="btn-open-history"
+            type="button"
+            onClick={onOpenHistory}
+            className="vt-btn-secondary py-1.5 px-3 text-xs"
+            title="История поисков и автосохранённые черновики"
+          >
+            <History className="h-4 w-4 text-ink-secondary" />
+            <span>История</span>
+            {historyCount > 0 && (
+              <span className="rounded-full bg-canvas-subtle px-1.5 py-0.2 text-[10px] font-bold text-ink">
+                {historyCount}
+              </span>
+            )}
+          </button>
+
+          <button
             id="btn-open-help"
             type="button"
             onClick={() => onOpenHelp('quickstart')}
@@ -144,6 +166,17 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Settings className="h-4 w-4 text-ink-secondary" />
             <span>Настройки</span>
+          </button>
+
+          <button
+            id="btn-stop-app"
+            type="button"
+            onClick={onStopApp}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100"
+            title="Остановить приложение и Docker-контейнер"
+          >
+            <Power className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Остановить</span>
           </button>
         </div>
       </div>

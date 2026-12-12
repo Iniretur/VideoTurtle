@@ -22,6 +22,7 @@ import {
   exportEntryToGoogleDoc,
   ExportToGoogleDocInput,
 } from './services/googleDocs.js';
+import { HistoryService } from './services/historyService.js';
 import { checkGitHubLatestRelease, getLocalAppVersion } from './utils/version.js';
 
 export interface CreateAppOptions {
@@ -30,6 +31,7 @@ export interface CreateAppOptions {
   disableRateLimit?: boolean;
   exportDocOverride?: typeof exportEntryToGoogleDoc;
   createDocOverride?: typeof createNewGoogleDoc;
+  onShutdown?: () => void;
 }
 
 function getRequestBaseUrl(req: Request, fallbackPort: number): string {
@@ -60,6 +62,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const configManager = options.configManager || new ConfigManager();
   const fetchFn = options.fetchFn || fetch;
   const googleAuth = new GoogleAuthService(configManager);
+  const historyService = new HistoryService(configManager);
   const exportDocFn = options.exportDocOverride || exportEntryToGoogleDoc;
   const createDocFn = options.createDocOverride || createNewGoogleDoc;
 
@@ -604,7 +607,42 @@ export function createApp(options: CreateAppOptions = {}): Express {
     }
   });
 
-  // 8. Serve built frontend static bundle in production
+  // 8. History & Draft Persistence
+  app.get('/api/history', (_req: Request, res: Response) => {
+    res.json({ items: historyService.list() });
+  });
+
+  app.post('/api/history', (req: Request, res: Response) => {
+    try {
+      const item = historyService.upsert(req.body || {});
+      res.json({ ok: true, item });
+    } catch (err) {
+      res.status(400).json({ error: translateUnexpectedErrorRu(err) });
+    }
+  });
+
+  app.delete('/api/history/:id', (req: Request, res: Response) => {
+    const removed = historyService.remove(req.params.id);
+    res.json({ ok: removed });
+  });
+
+  app.delete('/api/history', (_req: Request, res: Response) => {
+    historyService.clear();
+    res.json({ ok: true });
+  });
+
+  // 9. Graceful Stop (stops local server / Docker container from UI)
+  app.post('/api/system/shutdown', (_req: Request, res: Response) => {
+    res.json({
+      ok: true,
+      message: 'VideoTurtle остановлен. Можно закрыть вкладку браузера.',
+    });
+    if (options.onShutdown) {
+      setTimeout(() => options.onShutdown!(), 250);
+    }
+  });
+
+  // 10. Serve built frontend static bundle in production
   const clientDistDir = path.resolve(process.cwd(), 'dist', 'client');
   if (fs.existsSync(clientDistDir)) {
     app.use(express.static(clientDistDir));

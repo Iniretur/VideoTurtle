@@ -46,12 +46,12 @@ describe('Mocked Express API Routes (/api/health, /api/analyze, /api/find-origin
 
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
-    expect(res.body.version).toBe('1.0.4');
+    expect(res.body.version).toBe('1.0.5');
     expect(res.body.latestVersion).toBe('1.4.0');
     expect(res.body.updateAvailable).toBe(true);
   });
 
-  it('POST /api/analyze fetches YouTube Data API metadata, channel subscriber count, and 4 candidate frames', async () => {
+  it('POST /api/analyze fetches YouTube Data API metadata, channel subscriber count, and candidate frames', async () => {
     const mockFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = String(input);
       if (init?.method === 'HEAD') {
@@ -106,7 +106,7 @@ describe('Mocked Express API Routes (/api/health, /api/analyze, /api/find-origin
     expect(res.body.credit).toBe('@mkbhd / YouTube');
     expect(res.body.subscribersFormatted).toBe('20M подписчиков');
     expect(res.body.parsed.timestampedUrl).toBe('https://youtu.be/dQw4w9WgXcQ?t=70');
-    expect(res.body.frames).toHaveLength(4);
+    expect(res.body.frames.length).toBeGreaterThanOrEqual(5);
   });
 
   it('POST /api/find-origin uses free description extraction + YouTube Search + DuckDuckGo and returns free visual links', async () => {
@@ -304,5 +304,43 @@ describe('Mocked Express API Routes (/api/health, /api/analyze, /api/find-origin
     expect(res.body.documentId).toBe('doc-xyz-999');
     expect(res.body.nextSuggestedNumber).toBe(2);
     expect(configManager.getSettings().defaultGoogleDocId).toBe('doc-xyz-999');
+  });
+
+  it('persists, lists, and deletes workspace drafts via /api/history and triggers onShutdown via /api/system/shutdown', async () => {
+    const onShutdown = vi.fn();
+    const app = createApp({
+      configManager,
+      disableRateLimit: true,
+      onShutdown,
+    });
+
+    const saveRes = await request(app).post('/api/history').send({
+      inputUrl: 'https://youtu.be/test123?t=30',
+      topicOrTimestamp: '0:30',
+      itemTitle: '1) Умный гаджет',
+      description: 'Краткое описание.',
+      videoUrl: 'https://youtu.be/test123?t=30',
+      isOriginalSource: false,
+      credit: '@brand / YouTube',
+      subscribers: '10K подписчиков',
+      selectedFrameUrl: '',
+      frames: [],
+    });
+
+    expect(saveRes.status).toBe(200);
+    const savedId = saveRes.body.item.id;
+
+    const listRes = await request(app).get('/api/history');
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.items).toHaveLength(1);
+    expect(listRes.body.items[0].itemTitle).toBe('1) Умный гаджет');
+
+    const delRes = await request(app).delete(`/api/history/${savedId}`);
+    expect(delRes.status).toBe(200);
+    expect(delRes.body.ok).toBe(true);
+
+    const stopRes = await request(app).post('/api/system/shutdown');
+    expect(stopRes.status).toBe(200);
+    expect(stopRes.body.ok).toBe(true);
   });
 });

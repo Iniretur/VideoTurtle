@@ -38,6 +38,7 @@ archive.pipe(output);
 archive.directory(path.join(rootDir, 'dist'), 'dist');
 archive.directory(path.join(rootDir, 'src'), 'src');
 archive.directory(path.join(rootDir, 'server'), 'server');
+archive.directory(path.join(rootDir, 'ollama-ui'), 'ollama-ui');
 
 // Root files (explicitly EXCLUDING data/config.json, data/tokens.json, data/uploads, and .env)
 const plainFiles = [
@@ -55,6 +56,7 @@ const plainFiles = [
   'docker-compose.yml',
   '.dockerignore',
   'start.bat',
+  'start-ollama.bat',
   'stop.bat',
   'update.bat',
   '.env.example',

@@ -5,6 +5,7 @@ import type {
   ExportDocResponse,
   FreeReverseSearchLink,
   HealthResponse,
+  HistoryItem,
   RankedOriginSource,
   SettingsResponse,
   VideoAnalysisResult,
@@ -153,5 +154,28 @@ export const apiClient = {
     requestJson<ExportDocResponse>('/api/export-doc', {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+
+  getHistory: () => requestJson<{ items: HistoryItem[] }>('/api/history'),
+
+  saveHistory: (
+    payload: Omit<HistoryItem, 'id' | 'updatedAt'> & { id?: string }
+  ) =>
+    requestJson<{ ok: boolean; item: HistoryItem }>('/api/history', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  deleteHistoryItem: (id: string) =>
+    requestJson<{ ok: boolean }>(`/api/history/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+
+  clearHistory: () =>
+    requestJson<{ ok: boolean }>('/api/history', { method: 'DELETE' }),
+
+  shutdownApp: () =>
+    requestJson<{ ok: boolean; message: string }>('/api/system/shutdown', {
+      method: 'POST',
     }),
 };

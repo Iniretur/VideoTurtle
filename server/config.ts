@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import dotenv from 'dotenv';
 
@@ -22,7 +23,7 @@ export interface AppSettings {
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const DEFAULT_OLLAMA_URL = 'http://localhost:11434';
-export const DEFAULT_OLLAMA_MODEL = 'qwen2.5:7b';
+export const DEFAULT_OLLAMA_MODEL = 'qwen2.5:3b';
 
 export const DEFAULT_AI_PROMPT = `Ты — опытный редактор технологических и продуктовых обзоров для YouTube.
 Напиши краткое описание показанного устройства или продукта простым, живым русским языком СТРОГО не более чем в 2 предложениях.
@@ -80,26 +81,60 @@ export function extractGoogleDocId(input: string): string {
   return trimmed;
 }
 
+/**
+ * Resolves a safe, persistent data directory outside the application folder
+ * (e.g. ~/.videoturtle or %USERPROFILE%\.videoturtle) so updates never reset config.
+ */
+export function resolveDefaultDataDir(): string {
+  if (process.env.VIDEOTURTLE_DATA_DIR) {
+    return path.resolve(process.env.VIDEOTURTLE_DATA_DIR);
+  }
+  return path.join(os.homedir(), '.videoturtle');
+}
+
 export class ConfigManager {
   public readonly dataDir: string;
   public readonly uploadsDir: string;
   public readonly configPath: string;
   public readonly tokensPath: string;
+  public readonly historyPath: string;
 
   constructor(customDataDir?: string) {
-    this.dataDir =
-      customDataDir ||
-      process.env.VIDEOTURTLE_DATA_DIR ||
-      path.resolve(process.cwd(), 'data');
+    this.dataDir = customDataDir || resolveDefaultDataDir();
     this.uploadsDir = path.join(this.dataDir, 'uploads');
     this.configPath = path.join(this.dataDir, 'config.json');
     this.tokensPath = path.join(this.dataDir, 'tokens.json');
+    this.historyPath = path.join(this.dataDir, 'history.json');
     this.ensureDirectories();
+    if (!customDataDir) {
+      this.migrateLegacyLocalData();
+    }
   }
 
   public ensureDirectories(): void {
     fs.mkdirSync(this.dataDir, { recursive: true });
     fs.mkdirSync(this.uploadsDir, { recursive: true });
+  }
+
+  /**
+   * One-time migration from legacy ./data/ inside the app folder to the safe external directory.
+   */
+  private migrateLegacyLocalData(): void {
+    const legacyDir = path.resolve(process.cwd(), 'data');
+    if (legacyDir === this.dataDir || !fs.existsSync(legacyDir)) {
+      return;
+    }
+    for (const filename of ['config.json', 'tokens.json', 'history.json']) {
+      const src = path.join(legacyDir, filename);
+      const dst = path.join(this.dataDir, filename);
+      if (fs.existsSync(src) && !fs.existsSync(dst)) {
+        try {
+          fs.copyFileSync(src, dst);
+        } catch {
+          // Best-effort migration
+        }
+      }
+    }
   }
 
   private readRawFileConfig(): Partial<AppSettings> {

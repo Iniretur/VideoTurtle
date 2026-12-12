@@ -58,6 +58,24 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
         );
       }
 
+      if (url === '/api/history' && (!init?.method || init.method === 'GET')) {
+        return new Response(JSON.stringify({ items: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      if (url === '/api/history' && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body || '{}'));
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            item: { id: 'draft-1', updatedAt: new Date().toISOString(), ...body },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
       if (url === '/api/settings' && init?.method === 'POST') {
         const body = JSON.parse(String(init.body || '{}'));
         return new Response(

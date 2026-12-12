@@ -104,3 +104,19 @@ export interface ExportDocResponse {
   nextSuggestedNumber: number;
   message: string;
 }
+
+export interface HistoryItem {
+  id: string;
+  updatedAt: string;
+  inputUrl: string;
+  topicOrTimestamp: string;
+  itemTitle: string;
+  description: string;
+  videoUrl: string;
+  isOriginalSource: boolean;
+  credit: string;
+  subscribers: string;
+  selectedFrameUrl: string;
+  frames: CandidateFrame[];
+  exportedDocUrl?: string;
+}

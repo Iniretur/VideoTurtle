@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Info, Power, X } from 'lucide-react';
 import { apiClient } from './api/client';
 import { Header } from './components/Header';
 import { AnalyzeBar } from './components/AnalyzeBar';
@@ -8,12 +8,14 @@ import { OriginResults } from './components/OriginResults';
 import { EntryEditor } from './components/EntryEditor';
 import { GoogleDocExport } from './components/GoogleDocExport';
 import { SettingsDrawer } from './components/SettingsDrawer';
+import { HistoryDrawer } from './components/HistoryDrawer';
 import { HelpModal, HelpTab } from './components/HelpModal';
 import type {
   AppSettings,
   CandidateFrame,
   FreeReverseSearchLink,
   HealthResponse,
+  HistoryItem,
   RankedOriginSource,
   VideoAnalysisResult,
 } from './types';
@@ -29,9 +31,16 @@ export const App: React.FC = () => {
   const [defaultPrompt, setDefaultPrompt] = useState('');
   const [oauthRedirectUri, setOauthRedirectUri] = useState('');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [helpTab, setHelpTab] = useState<HelpTab>('quickstart');
   const [notice, setNotice] = useState<ToastNotice | null>(null);
+  const [isStopped, setIsStopped] = useState(false);
+
+  // History & active draft tracking
+  const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
+  const [activeHistoryId, setActiveHistoryId] = useState<string | undefined>(undefined);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [inputUrl, setInputUrl] = useState('');
   const [topicOrTimestamp, setTopicOrTimestamp] = useState('');
@@ -65,14 +74,16 @@ export const App: React.FC = () => {
 
   const loadBootstrapData = useCallback(async () => {
     try {
-      const [healthRes, settingsRes] = await Promise.all([
+      const [healthRes, settingsRes, historyRes] = await Promise.all([
         apiClient.getHealth(),
         apiClient.getSettings(),
+        apiClient.getHistory().catch(() => ({ items: [] as HistoryItem[] })),
       ]);
       setHealth(healthRes);
       setSettings(settingsRes.settings);
       setDefaultPrompt(settingsRes.defaults.aiPromptTemplate);
       setOauthRedirectUri(settingsRes.oauthRedirectUri);
+      setHistoryItems(historyRes.items || []);
       if (settingsRes.settings.defaultGoogleDocId) {
         setTargetDocId((prev) => prev || settingsRes.settings.defaultGoogleDocId);
       }
@@ -106,6 +117,130 @@ export const App: React.FC = () => {
       window.history.replaceState({}, '', window.location.pathname);
     }
   }, [loadBootstrapData]);
+
+  // Persist current draft to history (debounced) whenever meaningful research data exists
+  const persistCurrentDraft = useCallback(
+    async (override?: Partial<HistoryItem>) => {
+      const urlVal = override?.inputUrl ?? inputUrl;
+      const vidUrlVal = override?.videoUrl ?? videoUrl;
+      const descVal = override?.description ?? description;
+      if (!urlVal.trim() && !vidUrlVal.trim() && !descVal.trim()) {
+        return;
+      }
+      try {
+        const res = await apiClient.saveHistory({
+          id: activeHistoryId,
+          inputUrl: urlVal,
+          topicOrTimestamp: override?.topicOrTimestamp ?? topicOrTimestamp,
+          itemTitle: override?.itemTitle ?? itemTitle,
+          description: descVal,
+          videoUrl: vidUrlVal,
+          isOriginalSource: override?.isOriginalSource ?? isOriginalSource,
+          credit: override?.credit ?? credit,
+          subscribers: override?.subscribers ?? subscribers,
+          selectedFrameUrl: override?.selectedFrameUrl ?? selectedFrameUrl,
+          frames: override?.frames ?? frames,
+          exportedDocUrl: override?.exportedDocUrl,
+        });
+        setActiveHistoryId(res.item.id);
+        setHistoryItems((prev) => [
+          res.item,
+          ...prev.filter((i) => i.id !== res.item.id),
+        ]);
+      } catch {
+        // Non-blocking auto-save
+      }
+    },
+    [
+      activeHistoryId,
+      inputUrl,
+      topicOrTimestamp,
+      itemTitle,
+      description,
+      videoUrl,
+      isOriginalSource,
+      credit,
+      subscribers,
+      selectedFrameUrl,
+      frames,
+    ]
+  );
+
+  useEffect(() => {
+    if (!inputUrl.trim() && !videoUrl.trim() && !description.trim()) return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      persistCurrentDraft();
+    }, 1500);
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, [
+    inputUrl,
+    topicOrTimestamp,
+    itemTitle,
+    description,
+    videoUrl,
+    isOriginalSource,
+    credit,
+    subscribers,
+    selectedFrameUrl,
+    frames,
+    persistCurrentDraft,
+  ]);
+
+  const handleRestoreHistoryItem = (item: HistoryItem) => {
+    setActiveHistoryId(item.id);
+    setInputUrl(item.inputUrl);
+    setTopicOrTimestamp(item.topicOrTimestamp);
+    setItemTitle(item.itemTitle);
+    setDescription(item.description);
+    setVideoUrl(item.videoUrl);
+    setIsOriginalSource(item.isOriginalSource);
+    setCredit(item.credit);
+    setSubscribers(item.subscribers);
+    setFrames(item.frames || []);
+    setSelectedFrameUrl(item.selectedFrameUrl || item.frames?.[0]?.url || '');
+    if (item.exportedDocUrl) {
+      setLastExportedDocUrl(item.exportedDocUrl);
+    }
+    setNotice({
+      type: 'success',
+      text: 'Черновик восстановлен из истории.',
+    });
+  };
+
+  const handleDeleteHistoryItem = async (id: string) => {
+    try {
+      await apiClient.deleteHistoryItem(id);
+      setHistoryItems((prev) => prev.filter((i) => i.id !== id));
+      if (activeHistoryId === id) {
+        setActiveHistoryId(undefined);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleClearHistory = async () => {
+    try {
+      await apiClient.clearHistory();
+      setHistoryItems([]);
+      setActiveHistoryId(undefined);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleStopApp = async () => {
+    await persistCurrentDraft();
+    try {
+      await apiClient.shutdownApp();
+    } catch {
+      // Server may close connection immediately
+    }
+    setIsStopped(true);
+  };
 
   const handleConnectGoogle = async () => {
     try {
@@ -148,6 +283,7 @@ export const App: React.FC = () => {
     setActiveOriginUrl('');
     setActiveOriginTitle('');
     setLastExportedMessage('');
+    setActiveHistoryId(undefined);
 
     try {
       const res = await apiClient.analyzeVideo(inputUrl.trim(), topicOrTimestamp.trim());
@@ -156,8 +292,16 @@ export const App: React.FC = () => {
       const firstFrame = res.frames[0]?.url || '';
       setSelectedFrameUrl(firstFrame);
 
+      // Automatically surface URL-extracted timecode in the topic/timecode field if empty
+      const effectiveTopicOrTimecode =
+        topicOrTimestamp.trim() || res.parsed.formattedTimestamp || '';
+      if (!topicOrTimestamp.trim() && res.parsed.formattedTimestamp) {
+        setTopicOrTimestamp(res.parsed.formattedTimestamp);
+      }
+
       const cleanTitle = res.parsed.topicHint || res.title || 'Новый продукт';
-      setItemTitle(`${nextItemNumber}) ${cleanTitle}`);
+      const nextTitle = `${nextItemNumber}) ${cleanTitle}`;
+      setItemTitle(nextTitle);
       setVideoUrl(res.parsed.timestampedUrl);
       setIsOriginalSource(false);
       setCredit(res.credit);
@@ -165,6 +309,27 @@ export const App: React.FC = () => {
 
       if (res.warnings.length > 0) {
         setNotice({ type: 'warning', text: res.warnings[0] });
+      }
+
+      // Save immediately to history
+      const saved = await apiClient.saveHistory({
+        inputUrl: inputUrl.trim(),
+        topicOrTimestamp: effectiveTopicOrTimecode,
+        itemTitle: nextTitle,
+        description,
+        videoUrl: res.parsed.timestampedUrl,
+        isOriginalSource: false,
+        credit: res.credit,
+        subscribers: res.subscribersFormatted || '',
+        selectedFrameUrl: firstFrame,
+        frames: res.frames,
+      }).catch(() => null);
+      if (saved?.item) {
+        setActiveHistoryId(saved.item.id);
+        setHistoryItems((prev) => [
+          saved.item,
+          ...prev.filter((i) => i.id !== saved.item.id),
+        ]);
       }
     } catch (err) {
       setNotice({
@@ -176,33 +341,49 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleUploadFrameFile = useCallback(async (file: File) => {
+  const handleCaptureDataUrl = useCallback(async (filename: string, dataUrl: string) => {
     setIsUploadingFrame(true);
     setNotice(null);
     try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => reject(new Error('Не удалось прочитать выбранный файл.'));
-        reader.readAsDataURL(file);
-      });
-
-      const res = await apiClient.uploadCustomFrame(file.name, dataUrl);
+      const res = await apiClient.uploadCustomFrame(filename, dataUrl);
       setFrames((prev) => [res.frame, ...prev]);
       setSelectedFrameUrl(res.frame.url);
       setNotice({
         type: 'success',
-        text: 'Свой скриншот загружен и выбран активным кадром.',
+        text: 'Кадр захвачен и выбран активным.',
       });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Ошибка загрузки скриншота.',
+        text: err instanceof Error ? err.message : 'Ошибка загрузки кадра.',
       });
     } finally {
       setIsUploadingFrame(false);
     }
   }, []);
+
+  const handleUploadFrameFile = useCallback(
+    async (file: File) => {
+      setIsUploadingFrame(true);
+      setNotice(null);
+      try {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('Не удалось прочитать выбранный файл.'));
+          reader.readAsDataURL(file);
+        });
+        await handleCaptureDataUrl(file.name, dataUrl);
+      } catch (err) {
+        setNotice({
+          type: 'error',
+          text: err instanceof Error ? err.message : 'Ошибка загрузки скриншота.',
+        });
+        setIsUploadingFrame(false);
+      }
+    },
+    [handleCaptureDataUrl]
+  );
 
   const handleFindOrigin = async () => {
     if (!selectedFrameUrl) {
@@ -334,6 +515,7 @@ export const App: React.FC = () => {
         selectedFrameUrl: selectedFrameUrl || undefined,
       });
 
+      await persistCurrentDraft({ exportedDocUrl: res.documentUrl });
       setTargetDocId(res.documentUrl);
       setLastExportedDocUrl(res.documentUrl);
       setLastExportedMessage(res.message);
@@ -353,6 +535,22 @@ export const App: React.FC = () => {
     }
   };
 
+  if (isStopped) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-canvas p-6">
+        <div className="vt-panel max-w-md p-8 text-center space-y-3">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-50 text-red-600">
+            <Power className="h-6 w-6" />
+          </div>
+          <h1 className="text-lg font-bold text-ink">VideoTurtle остановлен</h1>
+          <p className="text-xs leading-relaxed text-ink-secondary">
+            Сервер и контейнер корректно завершили работу, а последний черновик сохранён в истории. Вы можете закрыть эту вкладку.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   const statusChips = health
     ? [
         { label: 'YouTube API', ok: health.configuredKeys.youtube },
@@ -366,17 +564,19 @@ export const App: React.FC = () => {
     <div className="min-h-screen flex flex-col">
       <Header
         health={health}
+        historyCount={historyItems.length}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenHistory={() => setIsHistoryOpen(true)}
         onOpenHelp={(tab = 'quickstart') => {
           setHelpTab(tab);
           setIsHelpOpen(true);
         }}
         onConnectGoogle={handleConnectGoogle}
         onDisconnectGoogle={handleDisconnectGoogle}
+        onStopApp={handleStopApp}
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 py-5 sm:px-6">
-        {/* Non-blocking status bar showing which optional free integrations are configured */}
         {hasUnconfigured && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-canvas-border bg-white px-4 py-2.5 text-xs text-ink-secondary shadow-sm">
             <div className="flex flex-wrap items-center gap-2">
@@ -455,11 +655,17 @@ export const App: React.FC = () => {
             <FrameSelector
               frames={frames}
               selectedFrameUrl={selectedFrameUrl}
+              youtubeVideoId={
+                analysis?.parsed.platform === 'youtube' ? analysis.parsed.videoId : undefined
+              }
+              urlTimestampSeconds={analysis?.parsed.timestampSeconds}
+              urlFormattedTimestamp={analysis?.parsed.formattedTimestamp}
               isUploading={isUploadingFrame}
               isSearchingOrigin={isSearchingOrigin}
               isGeneratingDesc={isGeneratingDesc}
               onSelectFrame={setSelectedFrameUrl}
               onUploadFile={handleUploadFrameFile}
+              onCaptureDataUrl={handleCaptureDataUrl}
               onFindOrigin={handleFindOrigin}
               onGenerateDescription={handleGenerateDescription}
             />
@@ -517,6 +723,15 @@ export const App: React.FC = () => {
           </div>
         </div>
       </main>
+
+      <HistoryDrawer
+        isOpen={isHistoryOpen}
+        items={historyItems}
+        onClose={() => setIsHistoryOpen(false)}
+        onRestore={handleRestoreHistoryItem}
+        onDelete={handleDeleteHistoryItem}
+        onClearAll={handleClearHistory}
+      />
 
       <SettingsDrawer
         isOpen={isSettingsOpen}

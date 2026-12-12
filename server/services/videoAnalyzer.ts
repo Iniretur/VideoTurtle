@@ -63,17 +63,38 @@ async function buildYouTubeFrames(
   fetchFn: FetchLike
 ): Promise<CandidateFrame[]> {
   const maxResUrl = `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
+  const sdResUrl = `https://i.ytimg.com/vi/${videoId}/sddefault.jpg`;
   const hqDefaultUrl = apiThumbUrl || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
 
-  const hasMaxRes = await checkImageExists(maxResUrl, fetchFn);
-  const primaryUrl = hasMaxRes ? maxResUrl : hqDefaultUrl;
+  const [hasMaxRes, hasSdRes] = await Promise.all([
+    checkImageExists(maxResUrl, fetchFn),
+    checkImageExists(sdResUrl, fetchFn),
+  ]);
 
-  return [
-    {
-      id: `yt-${videoId}-cover`,
-      url: primaryUrl,
-      label: hasMaxRes ? 'Обложка (HD)' : 'Обложка видео',
-    },
+  const candidates: CandidateFrame[] = [];
+  if (hasMaxRes) {
+    candidates.push({
+      id: `yt-${videoId}-maxres`,
+      url: maxResUrl,
+      label: 'Обложка (HD 1280p)',
+    });
+  }
+  if (hasSdRes) {
+    candidates.push({
+      id: `yt-${videoId}-sd`,
+      url: sdResUrl,
+      label: 'Обложка (SD 640p)',
+    });
+  }
+  if (!hasMaxRes && !hasSdRes) {
+    candidates.push({
+      id: `yt-${videoId}-hq`,
+      url: hqDefaultUrl,
+      label: 'Обложка видео',
+    });
+  }
+
+  candidates.push(
     {
       id: `yt-${videoId}-frame1`,
       url: `https://i.ytimg.com/vi/${videoId}/hq1.jpg`,
@@ -88,8 +109,18 @@ async function buildYouTubeFrames(
       id: `yt-${videoId}-frame3`,
       url: `https://i.ytimg.com/vi/${videoId}/hq3.jpg`,
       label: 'Кадр 3 (финал)',
-    },
-  ];
+    }
+  );
+
+  if (hasMaxRes || hasSdRes) {
+    candidates.push({
+      id: `yt-${videoId}-frame0`,
+      url: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      label: 'Кадр 4 (общий)',
+    });
+  }
+
+  return candidates;
 }
 
 export async function fetchYouTubeChannelInfo(
