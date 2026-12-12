@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-echo Останавливаем контейнер VideoTurtle...
+echo Ostanavlivaem konteiner VideoTurtle...
 docker compose down
-echo Готово! Ваши настройки в папке data\ сохранены.
+echo Gotovo! Vashi nastroiki v papke data\ sohraneny.
 pause

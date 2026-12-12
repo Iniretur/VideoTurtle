@@ -65,7 +65,12 @@ const plainFiles = [
 for (const file of plainFiles) {
   const full = path.join(rootDir, file);
   if (fs.existsSync(full)) {
-    archive.file(full, { name: file });
+    if (file.endsWith('.bat')) {
+      const content = fs.readFileSync(full, 'utf-8').replace(/\r?\n/g, '\r\n');
+      archive.append(Buffer.from(content, 'utf-8'), { name: file });
+    } else {
+      archive.file(full, { name: file });
+    }
   }
 }
 
