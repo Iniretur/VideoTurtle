@@ -6,7 +6,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-COPY tsconfig.json tsconfig.client.json tsconfig.server.json vite.config.ts tailwind.config.js postcss.config.js index.html ./
+COPY tsconfig.json tsconfig.client.json tsconfig.server.json tsconfig.test.json vite.config.ts tailwind.config.js postcss.config.js index.html ./
 COPY src ./src
 COPY server ./server
 

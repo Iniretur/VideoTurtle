@@ -46,6 +46,7 @@ const plainFiles = [
   'tsconfig.json',
   'tsconfig.client.json',
   'tsconfig.server.json',
+  'tsconfig.test.json',
   'vite.config.ts',
   'tailwind.config.js',
   'postcss.config.js',
