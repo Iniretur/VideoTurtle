@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --canvas-bg: #f6f5f0;
+    --surface-bg: #ffffff;
+    --surface-subtle: #efece6;
+    --border-subtle: #e2dfd7;
+    --border-strong: #cbc6ba;
+    --ink-primary: #16181a;
+    --ink-secondary: #4a4f55;
+    --ink-muted: #73787e;
+    --brand-primary: #146c54;
+    --brand-hover: #0f5441;
+  }
+
+  body {
+    background-color: var(--canvas-bg);
+    color: var(--ink-primary);
+    font-family: 'Golos Text', Inter, system-ui, -apple-system, sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+}
+
+@layer components {
+  .vt-panel {
+    @apply bg-canvas-surface border border-canvas-border rounded-xl shadow-panel;
+  }
+
+  .vt-input {
+    @apply w-full rounded-lg border border-canvas-border bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-muted transition-colors duration-150 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/15 disabled:bg-canvas-subtle disabled:text-ink-muted;
+  }
+
+  .vt-label {
+    @apply block text-xs font-semibold uppercase tracking-wider text-ink-secondary mb-1.5;
+  }
+
+  .vt-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm transition-all duration-150 hover:bg-brand-700 active:translate-y-[0.5px] focus:outline-none focus:ring-2 focus:ring-brand-600/30 disabled:cursor-not-allowed disabled:opacity-55;
+  }
+
+  .vt-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-canvas-border bg-white px-3.5 py-2 text-sm font-medium text-ink transition-all duration-150 hover:bg-canvas-subtle hover:border-canvas-borderStrong active:translate-y-[0.5px] focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:cursor-not-allowed disabled:opacity-55;
+  }
+
+  .vt-btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-secondary transition-colors duration-150 hover:bg-canvas-subtle hover:text-ink;
+  }
+}

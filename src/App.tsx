@@ -1,0 +1,534 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
+import { apiClient } from './api/client';
+import { Header } from './components/Header';
+import { AnalyzeBar } from './components/AnalyzeBar';
+import { FrameSelector } from './components/FrameSelector';
+import { OriginResults } from './components/OriginResults';
+import { EntryEditor } from './components/EntryEditor';
+import { GoogleDocExport } from './components/GoogleDocExport';
+import { SettingsDrawer } from './components/SettingsDrawer';
+import { HelpModal, HelpTab } from './components/HelpModal';
+import type {
+  AppSettings,
+  CandidateFrame,
+  HealthResponse,
+  RankedOriginSource,
+  VideoAnalysisResult,
+} from './types';
+
+interface ToastNotice {
+  type: 'success' | 'error' | 'warning';
+  text: string;
+}
+
+export const App: React.FC = () => {
+  // App & Settings state
+  const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [defaultPrompt, setDefaultPrompt] = useState('');
+  const [oauthRedirectUri, setOauthRedirectUri] = useState('');
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [helpTab, setHelpTab] = useState<HelpTab>('quickstart');
+  const [notice, setNotice] = useState<ToastNotice | null>(null);
+
+  // Step 1: Analyze Input & Candidate Frames
+  const [inputUrl, setInputUrl] = useState('');
+  const [topicOrTimestamp, setTopicOrTimestamp] = useState('');
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysis, setAnalysis] = useState<VideoAnalysisResult | null>(null);
+  const [frames, setFrames] = useState<CandidateFrame[]>([]);
+  const [selectedFrameUrl, setSelectedFrameUrl] = useState('');
+  const [isUploadingFrame, setIsUploadingFrame] = useState(false);
+
+  // Step 2: Origin Tracing
+  const [originSources, setOriginSources] = useState<RankedOriginSource[]>([]);
+  const [isSearchingOrigin, setIsSearchingOrigin] = useState(false);
+  const [hasSearchedOrigin, setHasSearchedOrigin] = useState(false);
+  const [activeOriginUrl, setActiveOriginUrl] = useState('');
+  const [activeOriginTitle, setActiveOriginTitle] = useState('');
+
+  // Step 3: Direct Editable Fields
+  const [nextItemNumber, setNextItemNumber] = useState(1);
+  const [itemTitle, setItemTitle] = useState('1) ');
+  const [description, setDescription] = useState('');
+  const [videoUrl, setVideoUrl] = useState('');
+  const [isOriginalSource, setIsOriginalSource] = useState(false);
+  const [credit, setCredit] = useState('');
+  const [subscribers, setSubscribers] = useState('');
+  const [isGeneratingDesc, setIsGeneratingDesc] = useState(false);
+
+  // Step 4: Google Docs Target & Export
+  const [targetDocId, setTargetDocId] = useState('');
+  const [isCreatingDoc, setIsCreatingDoc] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [lastExportedDocUrl, setLastExportedDocUrl] = useState('');
+  const [lastExportedMessage, setLastExportedMessage] = useState('');
+
+  const loadBootstrapData = useCallback(async () => {
+    try {
+      const [healthRes, settingsRes] = await Promise.all([
+        apiClient.getHealth(),
+        apiClient.getSettings(),
+      ]);
+      setHealth(healthRes);
+      setSettings(settingsRes.settings);
+      setDefaultPrompt(settingsRes.defaults.aiPromptTemplate);
+      setOauthRedirectUri(settingsRes.oauthRedirectUri);
+      if (settingsRes.settings.defaultGoogleDocId) {
+        setTargetDocId((prev) => prev || settingsRes.settings.defaultGoogleDocId);
+      }
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Не удалось загрузить конфигурацию приложения.',
+      });
+    }
+  }, []);
+
+  useEffect(() => {
+    loadBootstrapData();
+
+    // Check OAuth callback query parameters
+    const params = new URLSearchParams(window.location.search);
+    const authResult = params.get('googleAuth');
+    if (authResult === 'success') {
+      setNotice({
+        type: 'success',
+        text: 'Аккаунт Google успешно подключён! Теперь вы можете экспортировать записи напрямую в Google Docs.',
+      });
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (authResult === 'error') {
+      const msg =
+        params.get('message') ||
+        'Не удалось завершить авторизацию Google. Проверьте настройки OAuth.';
+      setNotice({ type: 'error', text: msg });
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, [loadBootstrapData]);
+
+  const handleConnectGoogle = async () => {
+    try {
+      const { authUrl } = await apiClient.getGoogleAuthUrl();
+      window.location.href = authUrl;
+    } catch (err) {
+      setNotice({
+        type: 'warning',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Сначала укажите Google OAuth Client ID и Secret в Настройках.',
+      });
+      setIsSettingsOpen(true);
+    }
+  };
+
+  const handleDisconnectGoogle = async () => {
+    try {
+      const res = await apiClient.logoutGoogle();
+      setHealth((prev) => (prev ? { ...prev, googleConnected: false } : prev));
+      setNotice({ type: 'success', text: res.message });
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Ошибка отключения аккаунта Google.',
+      });
+    }
+  };
+
+  const handleAnalyze = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inputUrl.trim()) return;
+
+    setIsAnalyzing(true);
+    setNotice(null);
+    setOriginSources([]);
+    setHasSearchedOrigin(false);
+    setActiveOriginUrl('');
+    setActiveOriginTitle('');
+    setLastExportedMessage('');
+
+    try {
+      const res = await apiClient.analyzeVideo(inputUrl.trim(), topicOrTimestamp.trim());
+      setAnalysis(res);
+      setFrames(res.frames);
+      const firstFrame = res.frames[0]?.url || '';
+      setSelectedFrameUrl(firstFrame);
+
+      const cleanTitle = res.parsed.topicHint || res.title || 'Новый продукт';
+      setItemTitle(`${nextItemNumber}) ${cleanTitle}`);
+      setVideoUrl(res.parsed.timestampedUrl);
+      setIsOriginalSource(false);
+      setCredit(res.credit);
+      setSubscribers(res.subscribersFormatted || '');
+
+      if (res.warnings.length > 0) {
+        setNotice({ type: 'warning', text: res.warnings[0] });
+      }
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Не удалось проанализировать ссылку.',
+      });
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  const handleUploadFrameFile = useCallback(async (file: File) => {
+    setIsUploadingFrame(true);
+    setNotice(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Не удалось прочитать выбранный файл.'));
+        reader.readAsDataURL(file);
+      });
+
+      const res = await apiClient.uploadCustomFrame(file.name, dataUrl);
+      setFrames((prev) => [res.frame, ...prev]);
+      setSelectedFrameUrl(res.frame.url);
+      setNotice({
+        type: 'success',
+        text: 'Свой скриншот загружен и выбран активным кадром.',
+      });
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Ошибка загрузки скриншота.',
+      });
+    } finally {
+      setIsUploadingFrame(false);
+    }
+  }, []);
+
+  const handleFindOrigin = async () => {
+    if (!selectedFrameUrl) {
+      setNotice({
+        type: 'warning',
+        text: 'Сначала выберите кадр или загрузите свой скриншот.',
+      });
+      return;
+    }
+
+    setIsSearchingOrigin(true);
+    setNotice(null);
+    try {
+      const hint =
+        analysis?.parsed.topicHint || topicOrTimestamp || analysis?.title || itemTitle;
+      const res = await apiClient.findOrigin(selectedFrameUrl, hint);
+      setOriginSources(res.sources);
+      setHasSearchedOrigin(true);
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Не удалось выполнить поиск первоисточника.',
+      });
+    } finally {
+      setIsSearchingOrigin(false);
+    }
+  };
+
+  const handleUseOriginSource = (source: RankedOriginSource) => {
+    setActiveOriginUrl(source.url);
+    setActiveOriginTitle(source.title);
+    setVideoUrl(source.url);
+    setIsOriginalSource(true);
+    setCredit(source.credit);
+    if (source.subscribersFormatted) {
+      setSubscribers(source.subscribersFormatted);
+    }
+    setNotice({
+      type: 'success',
+      text: `Выбран источник ${source.credit} — поля ссылки (с пометкой «- ориг») и автора обновлены.`,
+    });
+  };
+
+  const handleGenerateDescription = async () => {
+    setIsGeneratingDesc(true);
+    setNotice(null);
+    try {
+      const res = await apiClient.generateDescription({
+        videoTitle: analysis?.title || itemTitle,
+        videoDescription: analysis?.description,
+        topicHint: analysis?.parsed.topicHint || topicOrTimestamp,
+        originTitle: activeOriginTitle,
+        creatorCredit: credit,
+        selectedFrameUrl: selectedFrameUrl || undefined,
+      });
+      setDescription(res.description);
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Не удалось сгенерировать описание через Gemini.',
+      });
+    } finally {
+      setIsGeneratingDesc(false);
+    }
+  };
+
+  const handleCreateNewDoc = async () => {
+    if (!health?.googleConnected) {
+      setNotice({
+        type: 'warning',
+        text: 'Сначала подключите аккаунт Google кнопкой «Подключить Google» в верхней панели.',
+      });
+      return;
+    }
+
+    setIsCreatingDoc(true);
+    setNotice(null);
+    try {
+      const res = await apiClient.createGoogleDoc();
+      setTargetDocId(res.documentUrl);
+      setLastExportedDocUrl(res.documentUrl);
+      setLastExportedMessage(res.message);
+      setNotice({ type: 'success', text: res.message });
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text:
+          err instanceof Error ? err.message : 'Не удалось создать Google Документ.',
+      });
+    } finally {
+      setIsCreatingDoc(false);
+    }
+  };
+
+  const handleExportToGoogleDoc = async () => {
+    if (!health?.googleConnected) {
+      setNotice({
+        type: 'warning',
+        text: 'Подключите аккаунт Google перед экспортом в Google Docs.',
+      });
+      return;
+    }
+
+    setIsExporting(true);
+    setNotice(null);
+    try {
+      const res = await apiClient.exportToGoogleDoc({
+        docIdOrUrl: targetDocId.trim() || undefined,
+        itemTitle,
+        description,
+        videoUrl,
+        isOriginalSource,
+        credit,
+        subscribers,
+        selectedFrameUrl: selectedFrameUrl || undefined,
+      });
+
+      setTargetDocId(res.documentUrl);
+      setLastExportedDocUrl(res.documentUrl);
+      setLastExportedMessage(res.message);
+      setNextItemNumber(res.nextSuggestedNumber);
+      setItemTitle(`${res.nextSuggestedNumber}) `);
+      setNotice({ type: 'success', text: res.message });
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Не удалось добавить запись в Google Документ.',
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const missingEssentialKeys =
+    health &&
+    (!health.configuredKeys.gemini ||
+      !health.configuredKeys.youtube ||
+      !health.configuredKeys.reverseImage);
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header
+        health={health}
+        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenHelp={(tab = 'quickstart') => {
+          setHelpTab(tab);
+          setIsHelpOpen(true);
+        }}
+        onConnectGoogle={handleConnectGoogle}
+        onDisconnectGoogle={handleDisconnectGoogle}
+      />
+
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 py-5 sm:px-6">
+        {/* Subtle First-Run Setup Prompt if API keys aren't filled yet */}
+        {missingEssentialKeys && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-canvas-border bg-white px-4 py-3 text-xs text-ink-secondary shadow-sm">
+            <div className="flex items-center gap-2">
+              <Info className="h-4 w-4 shrink-0 text-brand-600" />
+              <span>
+                Некоторые ключи API ещё не указаны. Откройте <strong>«Настройки»</strong>, чтобы подключить Gemini, YouTube Data API и поиск первоисточника без ручного редактирования файлов.
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setHelpTab('setup');
+                  setIsHelpOpen(true);
+                }}
+                className="text-xs font-medium text-ink-secondary underline hover:text-ink"
+              >
+                Где взять ключи?
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsSettingsOpen(true)}
+                className="vt-btn-primary py-1.5 px-3 text-xs"
+              >
+                Открыть Настройки
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Global Notification Banner */}
+        {notice && (
+          <div
+            role="status"
+            className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-medium shadow-sm ${
+              notice.type === 'success'
+                ? 'border-brand-200 bg-brand-50 text-brand-900'
+                : notice.type === 'warning'
+                  ? 'border-amber-200 bg-amber-50 text-amber-900'
+                  : 'border-red-200 bg-red-50 text-red-900'
+            }`}
+          >
+            <div className="flex items-start gap-2">
+              {notice.type === 'success' ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
+              ) : (
+                <AlertTriangle
+                  className={`mt-0.5 h-4 w-4 shrink-0 ${
+                    notice.type === 'warning' ? 'text-amber-600' : 'text-red-600'
+                  }`}
+                />
+              )}
+              <span>{notice.text}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className="rounded p-0.5 opacity-70 hover:opacity-100"
+              aria-label="Скрыть уведомление"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {/* Top URL + Topic/Timestamp Bar */}
+        <AnalyzeBar
+          url={inputUrl}
+          topicOrTimestamp={topicOrTimestamp}
+          isAnalyzing={isAnalyzing}
+          onUrlChange={setInputUrl}
+          onTopicChange={setTopicOrTimestamp}
+          onAnalyze={handleAnalyze}
+        />
+
+        {/* Two-Column Human-in-the-Loop Research Workspace */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+          {/* Left Column: Visual Frame Selection + Origin Tracing */}
+          <div className="space-y-4 lg:col-span-7">
+            <FrameSelector
+              frames={frames}
+              selectedFrameUrl={selectedFrameUrl}
+              isUploading={isUploadingFrame}
+              isSearchingOrigin={isSearchingOrigin}
+              isGeneratingDesc={isGeneratingDesc}
+              onSelectFrame={setSelectedFrameUrl}
+              onUploadFile={handleUploadFrameFile}
+              onFindOrigin={handleFindOrigin}
+              onGenerateDescription={handleGenerateDescription}
+            />
+
+            <OriginResults
+              sources={originSources}
+              isSearching={isSearchingOrigin}
+              hasSearched={hasSearchedOrigin}
+              activeSourceUrl={activeOriginUrl}
+              onUseSource={handleUseOriginSource}
+            />
+          </div>
+
+          {/* Right Column: Inline Entry Editor + Google Docs Export */}
+          <div className="space-y-4 lg:col-span-5">
+            <EntryEditor
+              itemTitle={itemTitle}
+              description={description}
+              videoUrl={videoUrl}
+              isOriginalSource={isOriginalSource}
+              credit={credit}
+              subscribers={subscribers}
+              selectedFrameUrl={selectedFrameUrl}
+              isGeneratingDesc={isGeneratingDesc}
+              onItemTitleChange={setItemTitle}
+              onDescriptionChange={setDescription}
+              onVideoUrlChange={setVideoUrl}
+              onIsOriginalChange={setIsOriginalSource}
+              onCreditChange={setCredit}
+              onSubscribersChange={setSubscribers}
+              onRegenerateDescription={handleGenerateDescription}
+            />
+
+            <GoogleDocExport
+              docIdOrUrl={targetDocId}
+              googleConnected={Boolean(health?.googleConnected)}
+              isCreatingDoc={isCreatingDoc}
+              isExporting={isExporting}
+              canExport={Boolean(itemTitle.trim() && videoUrl.trim())}
+              lastExportedDocUrl={lastExportedDocUrl}
+              lastExportedMessage={lastExportedMessage}
+              onDocIdChange={setTargetDocId}
+              onCreateNewDoc={handleCreateNewDoc}
+              onExport={handleExportToGoogleDoc}
+              onConnectGoogle={handleConnectGoogle}
+            />
+          </div>
+        </div>
+      </main>
+
+      <SettingsDrawer
+        isOpen={isSettingsOpen}
+        initialSettings={settings}
+        defaultPrompt={defaultPrompt}
+        oauthRedirectUri={oauthRedirectUri}
+        onClose={() => setIsSettingsOpen(false)}
+        onSaved={(updated) => {
+          setSettings(updated);
+          if (updated.defaultGoogleDocId && !targetDocId) {
+            setTargetDocId(updated.defaultGoogleDocId);
+          }
+          loadBootstrapData();
+        }}
+      />
+
+      <HelpModal
+        isOpen={isHelpOpen}
+        initialTab={helpTab}
+        onClose={() => setIsHelpOpen(false)}
+        onOpenSettings={() => setIsSettingsOpen(true)}
+      />
+    </div>
+  );
+};
+
+export default App;

@@ -1,0 +1,253 @@
+import React from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../src/App';
+
+describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+
+      if (url === '/api/health') {
+        return new Response(
+          JSON.stringify({
+            status: 'ok',
+            version: '1.0.0',
+            latestVersion: '1.2.0',
+            updateAvailable: true,
+            releaseUrl: 'https://github.com/Iniretur/VideoTurtle/releases/tag/v1.2.0',
+            googleConnected: true,
+            configuredKeys: {
+              youtube: true,
+              gemini: true,
+              reverseImage: true,
+              googleOAuth: true,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (url === '/api/settings' && (!init?.method || init.method === 'GET')) {
+        return new Response(
+          JSON.stringify({
+            settings: {
+              youtubeApiKey: 'yt-key',
+              geminiApiKey: 'gem-key',
+              reverseImageProvider: 'serpapi',
+              serpApiKey: 'serp-key',
+              googleVisionApiKey: '',
+              googleClientId: '123.apps.googleusercontent.com',
+              googleClientSecret: 'secret',
+              geminiModel: 'gemini-2.5-flash',
+              aiPromptTemplate: 'Тестовый промпт',
+              defaultGoogleDocId: 'doc-default-1',
+              port: 3000,
+            },
+            defaults: {
+              geminiModel: 'gemini-2.5-flash',
+              aiPromptTemplate: 'Промпт по умолчанию',
+            },
+            googleConnected: true,
+            oauthRedirectUri: 'http://localhost:3000/api/auth/google/callback',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (url === '/api/settings' && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body || '{}'));
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            message: 'Настройки успешно сохранены.',
+            settings: body,
+            googleConnected: true,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (url === '/api/analyze' && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            parsed: {
+              originalUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+              normalizedUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+              timestampedUrl: 'https://youtu.be/dQw4w9WgXcQ?t=84',
+              platform: 'youtube',
+              platformLabel: 'YouTube',
+              videoId: 'dQw4w9WgXcQ',
+              timestampSeconds: 84,
+            },
+            title: 'Обзор Ember Mug 2',
+            description: 'Тест кружки',
+            channelTitle: 'TechReviewer',
+            channelHandle: '@techreviewer',
+            subscribersFormatted: '320K подписчиков',
+            credit: '@techreviewer / YouTube',
+            frames: [
+              {
+                id: 'frame-1',
+                url: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
+                label: 'Обложка (HD)',
+              },
+              {
+                id: 'frame-2',
+                url: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hq1.jpg',
+                label: 'Кадр 1 (начало)',
+              },
+            ],
+            warnings: [],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (url === '/api/find-origin' && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            provider: 'serpapi',
+            sources: [
+              {
+                id: 'src-1',
+                title: 'Ember Mug 2 — Official Trailer',
+                url: 'https://www.youtube.com/watch?v=emberOfficial',
+                domain: 'youtube.com',
+                platform: 'YouTube',
+                channelOrAuthor: 'Ember',
+                handle: '@ember',
+                credit: '@ember / YouTube',
+                subscribersFormatted: '55K подписчиков',
+                isOfficial: true,
+                badgeRu: 'Официальный YouTube',
+                score: 120,
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (url === '/api/generate-description' && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            description:
+              'Ember Mug 2 — умная кружка с подогревом напитка до точного градуса. Отличается от термокружек встроенным аккумулятором и управлением со смартфона.',
+            sentenceCount: 2,
+            modelUsed: 'gemini-2.5-flash',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (url === '/api/export-doc' && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            documentId: 'doc-default-1',
+            documentUrl: 'https://docs.google.com/document/d/doc-default-1/edit',
+            documentTitle: 'Подборка гаджетов',
+            itemTitleUsed: '1) Умная кружка Ember',
+            nextSuggestedNumber: 2,
+            message: 'Пункт «1) Умная кружка Ember» успешно добавлен в Google Документ!',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      return new Response('{}', { status: 200 });
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('renders 100% Russian header, version badge, update banner, and executes full research & export flow', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    // Verify Russian UI controls & version/update indicators
+    expect(await screen.findByText('Google подключен')).toBeInTheDocument();
+    expect(screen.getByText('v1.0.0')).toBeInTheDocument();
+    expect(screen.getByText('Доступно обновление v1.2.0')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Настройки/i })).toBeInTheDocument();
+
+    // 1. Analyze Video URL
+    const urlInput = screen.getByLabelText(/Ссылка на видео/i);
+    await user.type(urlInput, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    await user.click(screen.getByRole('button', { name: /Анализировать/i }));
+
+    // 2. Select Second Candidate Frame
+    const secondFrameBtn = await screen.findByRole('button', {
+      name: /Кадр 1 \(начало\)/i,
+    });
+    await user.click(secondFrameBtn);
+
+    // 3. Find Origin & Apply Official Source
+    await user.click(screen.getByRole('button', { name: /Найти первоисточник/i }));
+    const useSourceBtn = await screen.findByRole('button', {
+      name: /Использовать как источник/i,
+    });
+    await user.click(useSourceBtn);
+
+    expect(screen.getByLabelText(/Автор \/ Источник/i)).toHaveValue('@ember / YouTube');
+    expect(screen.getByLabelText(/Подписчики/i)).toHaveValue('55K подписчиков');
+    expect(screen.getByLabelText(/Добавить суффикс «- ориг»/i)).toBeChecked();
+
+    // 4. Generate AI Description & Inline Edit Title
+    await user.click(screen.getByRole('button', { name: /Перегенерировать/i }));
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Описание \(макс\. 2 предложения\)/i)).toHaveValue(
+        'Ember Mug 2 — умная кружка с подогревом напитка до точного градуса. Отличается от термокружек встроенным аккумулятором и управлением со смартфона.'
+      );
+    });
+
+    const titleField = screen.getByLabelText(/Номер и название пункта/i);
+    await user.clear(titleField);
+    await user.type(titleField, '1) Умная кружка Ember');
+
+    // 5. Export to Google Doc
+    await user.click(screen.getByRole('button', { name: /Добавить в Google Doc/i }));
+    expect(
+      await screen.findByText(/Открыть обновлённый Google Документ/i)
+    ).toBeInTheDocument();
+    // Auto-incremented next item prefix
+    expect(titleField).toHaveValue('2) ');
+  });
+
+  it('opens Russian Settings drawer, edits API keys, and saves configuration', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByText('Google подключен');
+    await user.click(screen.getByRole('button', { name: /Настройки/i }));
+
+    expect(
+      await screen.findByRole('heading', { name: /Настройки приложения/i })
+    ).toBeInTheDocument();
+
+    const ytKeyInput = screen.getByLabelText(/YouTube Data API Key/i);
+    await user.clear(ytKeyInput);
+    await user.type(ytKeyInput, 'NEW-YT-API-KEY-999');
+
+    await user.click(screen.getByRole('button', { name: /Сохранить настройки/i }));
+
+    expect(
+      await screen.findByText('Настройки успешно сохранены.')
+    ).toBeInTheDocument();
+
+    const postCall = fetchMock.mock.calls.find(
+      ([u, init]) => u === '/api/settings' && init?.method === 'POST'
+    );
+    expect(postCall).toBeDefined();
+    expect(JSON.parse(String(postCall![1].body)).youtubeApiKey).toBe(
+      'NEW-YT-API-KEY-999'
+    );
+  });
+});

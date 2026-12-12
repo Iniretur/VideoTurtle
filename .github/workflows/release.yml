@@ -1,0 +1,66 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Test, Package & Publish GitHub Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run TypeScript check
+        run: npm run typecheck
+
+      - name: Execute full Backend & Frontend Test Suite
+        run: npm test
+
+      - name: Build Production Bundle
+        run: npm run build
+
+      - name: Package Release Archive (excluding data/ and .env)
+        env:
+          RELEASE_VERSION: ${{ github.ref_name }}
+        run: npm run package:release
+
+      - name: Verify archive excludes sensitive user data
+        run: |
+          if unzip -l release/VideoTurtle-${{ github.ref_name }}.zip | grep -E "data/(config|tokens)\.json|(^|/)\.env$"; then
+            echo "Error: Release archive must not contain user config, tokens, or .env!"
+            exit 1
+          fi
+
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/VideoTurtle-${{ github.ref_name }}.zip
+          generate_release_notes: true
+          body: |
+            ## 🐢 VideoTurtle ${{ github.ref_name }}
+
+            ### 🇷🇺 Установка / Обновление (Русский)
+            - **Новая установка:** Скачайте архив `VideoTurtle-${{ github.ref_name }}.zip` ниже, распакуйте в удобную папку и запустите `start.bat` (Windows) или `start.command` (macOS).
+            - **Безопасное обновление:** Закройте запущенный VideoTurtle и распакуйте архив поверх существующей папки (или перетащите `.zip` на `update.bat` / `update.command`). Ваши ключи API и авторизация Google в папке `data/` полностью сохранятся!
+            - Подробная инструкция и решение проблем: см. `README.ru.md`.
+
+            ### 🇬🇧 Installation / Upgrade (English)
+            - **Fresh Install:** Download `VideoTurtle-${{ github.ref_name }}.zip` below, extract it, and double-click `start.bat` (Windows) or `start.command` (macOS).
+            - **Safe Upgrade:** Close VideoTurtle and extract the new archive over your existing folder (or run `update.bat` / `update.command`). Your local `data/config.json` and Google OAuth login in `data/tokens.json` are excluded from release archives and safely preserved.
+            - Full setup & troubleshooting guide: see `README.md`.

@@ -1,0 +1,152 @@
+import type {
+  AppSettings,
+  CandidateFrame,
+  ExportDocResponse,
+  HealthResponse,
+  RankedOriginSource,
+  SettingsResponse,
+  VideoAnalysisResult,
+} from '../types';
+
+async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers || {}),
+      },
+    });
+  } catch {
+    throw new Error(
+      'Нет связи с локальным сервером VideoTurtle. Убедитесь, что приложение запущено.'
+    );
+  }
+
+  let data: unknown = null;
+  try {
+    data = await res.json();
+  } catch {
+    // Non-JSON response
+  }
+
+  if (!res.ok) {
+    const errMsg =
+      (data as { error?: string } | null)?.error ||
+      `Ошибка запроса к серверу (код ${res.status}).`;
+    throw new Error(errMsg);
+  }
+
+  return data as T;
+}
+
+export const apiClient = {
+  getHealth: () => requestJson<HealthResponse>('/api/health'),
+
+  getSettings: () => requestJson<SettingsResponse>('/api/settings'),
+
+  saveSettings: (settings: Partial<AppSettings>) =>
+    requestJson<{
+      ok: boolean;
+      message: string;
+      settings: AppSettings;
+      googleConnected: boolean;
+    }>('/api/settings', {
+      method: 'POST',
+      body: JSON.stringify(settings),
+    }),
+
+  importCredentialsJson: (rawJson: string) =>
+    requestJson<{
+      ok: boolean;
+      message: string;
+      clientId: string;
+      settings: AppSettings;
+    }>('/api/settings/import-credentials', {
+      method: 'POST',
+      body: JSON.stringify({ rawJson }),
+    }),
+
+  testConnection: (
+    target: 'youtube' | 'gemini' | 'serpapi' | 'vision' | 'oauth',
+    draft?: Partial<AppSettings>
+  ) =>
+    requestJson<{ ok: boolean; message: string }>('/api/settings/test-connection', {
+      method: 'POST',
+      body: JSON.stringify({ target, draft }),
+    }),
+
+  getGoogleAuthUrl: () =>
+    requestJson<{ authUrl: string }>('/api/auth/google?json=1'),
+
+  logoutGoogle: () =>
+    requestJson<{ ok: boolean; message: string }>('/api/auth/logout', {
+      method: 'POST',
+    }),
+
+  analyzeVideo: (url: string, topicOrTimestamp?: string) =>
+    requestJson<VideoAnalysisResult>('/api/analyze', {
+      method: 'POST',
+      body: JSON.stringify({ url, topicOrTimestamp }),
+    }),
+
+  uploadCustomFrame: (filename: string, dataUrl: string) =>
+    requestJson<{ frame: CandidateFrame }>('/api/upload-frame', {
+      method: 'POST',
+      body: JSON.stringify({ filename, dataUrl }),
+    }),
+
+  findOrigin: (imageUrl: string, hintQuery?: string) =>
+    requestJson<{ provider: string; sources: RankedOriginSource[] }>(
+      '/api/find-origin',
+      {
+        method: 'POST',
+        body: JSON.stringify({ imageUrl, hintQuery }),
+      }
+    ),
+
+  generateDescription: (payload: {
+    videoTitle?: string;
+    videoDescription?: string;
+    topicHint?: string;
+    originTitle?: string;
+    creatorCredit?: string;
+    selectedFrameUrl?: string;
+  }) =>
+    requestJson<{
+      description: string;
+      sentenceCount: number;
+      modelUsed: string;
+    }>('/api/generate-description', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  createGoogleDoc: (title?: string) =>
+    requestJson<{
+      ok: boolean;
+      documentId: string;
+      documentUrl: string;
+      title: string;
+      message: string;
+    }>('/api/docs/create', {
+      method: 'POST',
+      body: JSON.stringify({ title }),
+    }),
+
+  exportToGoogleDoc: (payload: {
+    docIdOrUrl?: string;
+    itemTitle: string;
+    description: string;
+    videoUrl: string;
+    isOriginalSource: boolean;
+    credit: string;
+    subscribers: string;
+    selectedFrameUrl?: string;
+  }) =>
+    requestJson<ExportDocResponse>('/api/export-doc', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+};

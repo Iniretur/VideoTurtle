@@ -1,0 +1,255 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import request from 'supertest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ConfigManager } from '../../server/config.js';
+import { createApp } from '../../server/app.js';
+import { GoogleAuthService } from '../../server/services/googleAuth.js';
+
+describe('Mocked Express API Routes (/api/analyze, /api/find-origin, /api/generate-description, /api/export-doc)', () => {
+  let tmpDir: string;
+  let configManager: ConfigManager;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'videoturtle-routes-'));
+    configManager = new ConfigManager(tmpDir);
+    configManager.updateSettings({
+      youtubeApiKey: 'test-yt-key',
+      geminiApiKey: 'test-gemini-key',
+      reverseImageProvider: 'serpapi',
+      serpApiKey: 'test-serp-key',
+      googleClientId: '123-client.apps.googleusercontent.com',
+      googleClientSecret: 'GOCSPX-secret',
+    });
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('GET /api/health returns app version and detects newer GitHub release non-blockingly', async () => {
+    const mockFetch = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          tag_name: 'v1.4.0',
+          html_url: 'https://github.com/Iniretur/VideoTurtle/releases/tag/v1.4.0',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+
+    const app = createApp({
+      configManager,
+      fetchFn: mockFetch as unknown as typeof fetch,
+      disableRateLimit: true,
+    });
+
+    const res = await request(app).get('/api/health');
+    expect(res.status).toBe(200);
+    expect(res.body.version).toBe('1.0.0');
+    expect(res.body.latestVersion).toBe('1.4.0');
+    expect(res.body.updateAvailable).toBe(true);
+  });
+
+  it('POST /api/analyze fetches YouTube Data API metadata, channel subscriber count, and 4 candidate frames', async () => {
+    const mockFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === 'HEAD') {
+        return new Response(null, { status: 200 });
+      }
+      if (url.includes('youtube/v3/videos')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                snippet: {
+                  title: 'Ember Mug 2 Review',
+                  description: 'Testing heated ceramic mug',
+                  channelId: 'UC_MKBHD',
+                  channelTitle: 'Marques Brownlee',
+                },
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('youtube/v3/channels')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                snippet: { title: 'Marques Brownlee', customUrl: '@mkbhd' },
+                statistics: { subscriberCount: '19600000' },
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response('{}', { status: 200 });
+    });
+
+    const app = createApp({
+      configManager,
+      fetchFn: mockFetch as unknown as typeof fetch,
+      disableRateLimit: true,
+    });
+
+    const res = await request(app).post('/api/analyze').send({
+      url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      topicOrTimestamp: '01:10',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.title).toBe('Ember Mug 2 Review');
+    expect(res.body.credit).toBe('@mkbhd / YouTube');
+    expect(res.body.subscribersFormatted).toBe('20M подписчиков');
+    expect(res.body.parsed.timestampedUrl).toBe('https://youtu.be/dQw4w9WgXcQ?t=70');
+    expect(res.body.frames).toHaveLength(4);
+  });
+
+  it('POST /api/find-origin queries SerpApi, prioritizes official YouTube source, and enriches subscribers', async () => {
+    const mockFetch = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('serpapi.com/search.json')) {
+        return new Response(
+          JSON.stringify({
+            visual_matches: [
+              {
+                title: 'Cool Gadgets Compilation Top 10',
+                link: 'https://www.pinterest.com/pin/999/',
+                source: 'Pinterest',
+              },
+              {
+                title: 'Ember Mug 2 Official Product Video',
+                link: 'https://www.youtube.com/watch?v=emberVid123',
+                source: 'Ember',
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('youtube/v3/videos')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                snippet: { channelId: 'UC_EMBER', channelTitle: 'Ember Official' },
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('youtube/v3/channels')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                snippet: { title: 'Ember', customUrl: '@ember' },
+                statistics: { subscriberCount: '48200' },
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response('{}', { status: 200 });
+    });
+
+    const app = createApp({
+      configManager,
+      fetchFn: mockFetch as unknown as typeof fetch,
+      disableRateLimit: true,
+    });
+
+    const res = await request(app).post('/api/find-origin').send({
+      imageUrl: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg',
+      hintQuery: 'Ember Mug',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.sources.length).toBe(2);
+    expect(res.body.sources[0].credit).toBe('@ember / YouTube');
+    expect(res.body.sources[0].subscribersFormatted).toBe('48K подписчиков');
+    expect(res.body.sources[0].isOfficial).toBe(true);
+  });
+
+  it('POST /api/generate-description calls Gemini and enforces <= 2 Russian sentences', async () => {
+    const mockFetch = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('generativelanguage.googleapis.com')) {
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: 'Ember Mug 2 — это умная кружка с встроенным аккумулятором, поддерживающая заданную температуру напитка. В отличие от обычных термокружек, она управляется со смартфона. Третье лишнее предложение будет отсечено.',
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response('', { status: 404 });
+    });
+
+    const app = createApp({
+      configManager,
+      fetchFn: mockFetch as unknown as typeof fetch,
+      disableRateLimit: true,
+    });
+
+    const res = await request(app).post('/api/generate-description').send({
+      videoTitle: 'Ember Mug 2',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.sentenceCount).toBe(2);
+    expect(res.body.description).not.toContain('Третье лишнее');
+  });
+
+  it('POST /api/export-doc exports entry and remembers last used Google Doc ID', async () => {
+    // Seed local OAuth token so googleAuth.isConnected() is true
+    const authService = new GoogleAuthService(configManager);
+    authService.saveTokens({ refresh_token: 'mock-refresh-token' });
+
+    const mockExportDoc = vi.fn(async () => ({
+      documentId: 'doc-xyz-999',
+      documentUrl: 'https://docs.google.com/document/d/doc-xyz-999/edit',
+      documentTitle: 'Дайджест гаджетов',
+      itemTitleUsed: '1) Умная кружка Ember Mug 2',
+      nextSuggestedNumber: 2,
+    }));
+
+    const app = createApp({
+      configManager,
+      disableRateLimit: true,
+      exportDocOverride: mockExportDoc,
+    });
+
+    const res = await request(app).post('/api/export-doc').send({
+      docIdOrUrl: 'doc-xyz-999',
+      itemTitle: '1) Умная кружка Ember Mug 2',
+      description: 'Умная кружка с подогревом.',
+      videoUrl: 'https://youtu.be/emberVid123?t=45',
+      isOriginalSource: true,
+      credit: '@ember / YouTube',
+      subscribers: '48K подписчиков',
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+    expect(res.body.documentId).toBe('doc-xyz-999');
+    expect(res.body.nextSuggestedNumber).toBe(2);
+    expect(configManager.getSettings().defaultGoogleDocId).toBe('doc-xyz-999');
+  });
+});

@@ -1,0 +1,211 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import dotenv from 'dotenv';
+
+dotenv.config();
+
+export type ReverseImageProvider = 'serpapi' | 'vision';
+
+export interface AppSettings {
+  youtubeApiKey: string;
+  geminiApiKey: string;
+  reverseImageProvider: ReverseImageProvider;
+  serpApiKey: string;
+  googleVisionApiKey: string;
+  googleClientId: string;
+  googleClientSecret: string;
+  geminiModel: string;
+  aiPromptTemplate: string;
+  defaultGoogleDocId: string;
+  port: number;
+}
+
+export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+
+export const DEFAULT_AI_PROMPT = `Ты — опытный редактор технологических и продуктовых обзоров для YouTube.
+Напиши краткое описание показанного устройства или продукта простым, живым русским языком СТРОГО не более чем в 2 предложениях.
+Обязательно отрази 4 момента:
+1) что это за устройство или продукт;
+2) какую задачу оно выполняет (что делает);
+3) в чём его главная уникальная фишка;
+4) чем оно выгодно отличается от обычных аналогов.
+Не используй списки, эмодзи, вводные штампы, рекламные клише и кавычки вокруг всего текста. Верни только готовый текст описания (максимум 2 предложения).`;
+
+export function parseGoogleCredentialsJson(rawJson: string | Record<string, unknown>): {
+  clientId: string;
+  clientSecret: string;
+  redirectUris?: string[];
+} {
+  let parsed: Record<string, unknown>;
+  if (typeof rawJson === 'string') {
+    try {
+      parsed = JSON.parse(rawJson) as Record<string, unknown>;
+    } catch {
+      throw new Error('Не удалось прочитать файл credentials.json: некорректный формат JSON.');
+    }
+  } else {
+    parsed = rawJson;
+  }
+
+  const container =
+    (parsed.web as Record<string, unknown> | undefined) ??
+    (parsed.installed as Record<string, unknown> | undefined) ??
+    parsed;
+
+  const clientId = typeof container?.client_id === 'string' ? container.client_id.trim() : '';
+  const clientSecret =
+    typeof container?.client_secret === 'string' ? container.client_secret.trim() : '';
+  const redirectUris = Array.isArray(container?.redirect_uris)
+    ? (container.redirect_uris.filter((u): u is string => typeof u === 'string'))
+    : undefined;
+
+  if (!clientId || !clientSecret) {
+    throw new Error(
+      'В файле credentials.json не найдены поля client_id и client_secret. Скачайте OAuth 2.0 Client ID из Google Cloud Console.'
+    );
+  }
+
+  return { clientId, clientSecret, redirectUris };
+}
+
+export class ConfigManager {
+  public readonly dataDir: string;
+  public readonly uploadsDir: string;
+  public readonly configPath: string;
+  public readonly tokensPath: string;
+
+  constructor(customDataDir?: string) {
+    this.dataDir =
+      customDataDir ||
+      process.env.VIDEOTURTLE_DATA_DIR ||
+      path.resolve(process.cwd(), 'data');
+    this.uploadsDir = path.join(this.dataDir, 'uploads');
+    this.configPath = path.join(this.dataDir, 'config.json');
+    this.tokensPath = path.join(this.dataDir, 'tokens.json');
+    this.ensureDirectories();
+  }
+
+  public ensureDirectories(): void {
+    fs.mkdirSync(this.dataDir, { recursive: true });
+    fs.mkdirSync(this.uploadsDir, { recursive: true });
+  }
+
+  private readRawFileConfig(): Partial<AppSettings> {
+    if (!fs.existsSync(this.configPath)) {
+      return {};
+    }
+    try {
+      const raw = fs.readFileSync(this.configPath, 'utf-8');
+      return JSON.parse(raw) as Partial<AppSettings>;
+    } catch {
+      return {};
+    }
+  }
+
+  public getSettings(): AppSettings {
+    const saved = this.readRawFileConfig();
+    const envPort = Number(process.env.PORT);
+    const fallbackPort = Number.isFinite(envPort) && envPort > 0 ? envPort : 3000;
+
+    const providerRaw =
+      saved.reverseImageProvider ||
+      (process.env.REVERSE_IMAGE_PROVIDER as ReverseImageProvider | undefined) ||
+      'serpapi';
+    const reverseImageProvider: ReverseImageProvider =
+      providerRaw === 'vision' ? 'vision' : 'serpapi';
+
+    const port =
+      typeof saved.port === 'number' && saved.port >= 1024 && saved.port <= 65535
+        ? saved.port
+        : fallbackPort;
+
+    return {
+      youtubeApiKey: saved.youtubeApiKey ?? process.env.YOUTUBE_API_KEY ?? '',
+      geminiApiKey: saved.geminiApiKey ?? process.env.GEMINI_API_KEY ?? '',
+      reverseImageProvider,
+      serpApiKey: saved.serpApiKey ?? process.env.SERPAPI_KEY ?? '',
+      googleVisionApiKey:
+        saved.googleVisionApiKey ?? process.env.GOOGLE_VISION_API_KEY ?? '',
+      googleClientId: saved.googleClientId ?? process.env.GOOGLE_CLIENT_ID ?? '',
+      googleClientSecret:
+        saved.googleClientSecret ?? process.env.GOOGLE_CLIENT_SECRET ?? '',
+      geminiModel:
+        (saved.geminiModel && saved.geminiModel.trim()) ||
+        process.env.GEMINI_MODEL ||
+        DEFAULT_GEMINI_MODEL,
+      aiPromptTemplate:
+        (saved.aiPromptTemplate && saved.aiPromptTemplate.trim()) || DEFAULT_AI_PROMPT,
+      defaultGoogleDocId:
+        saved.defaultGoogleDocId ?? process.env.DEFAULT_GOOGLE_DOC_ID ?? '',
+      port,
+    };
+  }
+
+  public updateSettings(patch: Partial<AppSettings>): AppSettings {
+    this.ensureDirectories();
+    const currentFile = this.readRawFileConfig();
+    const currentEffective = this.getSettings();
+
+    const next: AppSettings = {
+      youtubeApiKey:
+        patch.youtubeApiKey !== undefined
+          ? String(patch.youtubeApiKey).trim()
+          : (currentFile.youtubeApiKey ?? currentEffective.youtubeApiKey),
+      geminiApiKey:
+        patch.geminiApiKey !== undefined
+          ? String(patch.geminiApiKey).trim()
+          : (currentFile.geminiApiKey ?? currentEffective.geminiApiKey),
+      reverseImageProvider:
+        patch.reverseImageProvider === 'vision' || patch.reverseImageProvider === 'serpapi'
+          ? patch.reverseImageProvider
+          : currentEffective.reverseImageProvider,
+      serpApiKey:
+        patch.serpApiKey !== undefined
+          ? String(patch.serpApiKey).trim()
+          : (currentFile.serpApiKey ?? currentEffective.serpApiKey),
+      googleVisionApiKey:
+        patch.googleVisionApiKey !== undefined
+          ? String(patch.googleVisionApiKey).trim()
+          : (currentFile.googleVisionApiKey ?? currentEffective.googleVisionApiKey),
+      googleClientId:
+        patch.googleClientId !== undefined
+          ? String(patch.googleClientId).trim()
+          : (currentFile.googleClientId ?? currentEffective.googleClientId),
+      googleClientSecret:
+        patch.googleClientSecret !== undefined
+          ? String(patch.googleClientSecret).trim()
+          : (currentFile.googleClientSecret ?? currentEffective.googleClientSecret),
+      geminiModel:
+        patch.geminiModel !== undefined && String(patch.geminiModel).trim()
+          ? String(patch.geminiModel).trim()
+          : currentEffective.geminiModel,
+      aiPromptTemplate:
+        patch.aiPromptTemplate !== undefined && String(patch.aiPromptTemplate).trim()
+          ? String(patch.aiPromptTemplate).trim()
+          : currentEffective.aiPromptTemplate,
+      defaultGoogleDocId:
+        patch.defaultGoogleDocId !== undefined
+          ? extractGoogleDocId(String(patch.defaultGoogleDocId).trim())
+          : currentEffective.defaultGoogleDocId,
+      port:
+        typeof patch.port === 'number' && patch.port >= 1024 && patch.port <= 65535
+          ? Math.floor(patch.port)
+          : currentEffective.port,
+    };
+
+    const tempPath = `${this.configPath}.tmp`;
+    fs.writeFileSync(tempPath, JSON.stringify(next, null, 2), 'utf-8');
+    fs.renameSync(tempPath, this.configPath);
+    return this.getSettings();
+  }
+}
+
+export function extractGoogleDocId(input: string): string {
+  const trimmed = input.trim();
+  if (!trimmed) return '';
+  const match = trimmed.match(/\/document\/d\/([a-zA-Z0-9_-]+)/);
+  if (match?.[1]) {
+    return match[1];
+  }
+  return trimmed;
+}
