@@ -2,10 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Camera,
   Check,
-  Film,
   Loader2,
   Plus,
-  Search,
   Sparkles,
   Upload,
   X,
@@ -20,13 +18,11 @@ interface FrameSelectorProps {
   urlFormattedTimestamp?: string;
   isUploading: boolean;
   isCapturing: boolean;
-  isSearchingOrigin: boolean;
   isGeneratingDesc: boolean;
   onToggleSelectFrame: (url: string) => void;
   onRemoveFrame: (id: string) => void;
   onUploadFiles: (files: FileList) => void;
-  onCaptureCleanFrame: (localCanvasDataUrl?: string) => void;
-  onFindOrigin: () => void;
+  onCaptureCleanFrame: (pausedTimestampSeconds?: number) => void;
   onGenerateDescription: () => void;
 }
 
@@ -37,6 +33,13 @@ const SLOT_LABELS = [
   'Кадр 4 (ракурс 4)',
 ];
 
+function formatSecondsLabel(sec: number): string {
+  const s = Math.max(0, Math.floor(sec));
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${mins}:${String(rem).padStart(2, '0')}`;
+}
+
 export const FrameSelector: React.FC<FrameSelectorProps> = ({
   frames,
   selectedFrameUrls,
@@ -44,44 +47,61 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
   urlTimestampSeconds,
   isUploading,
   isCapturing,
-  isSearchingOrigin,
   isGeneratingDesc,
   onToggleSelectFrame,
   onRemoveFrame,
   onUploadFiles,
   onCaptureCleanFrame,
-  onFindOrigin,
   onGenerateDescription,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const videoFileInputRef = useRef<HTMLInputElement | null>(null);
-  const videoElemRef = useRef<HTMLVideoElement | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const ytCurrentTimeRef = useRef<number | null>(null);
+  const [trackedTimeSec, setTrackedTimeSec] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const [localVideoObjectUrl, setLocalVideoObjectUrl] = useState<string>('');
-  const [localVideoDuration, setLocalVideoDuration] = useState<number>(0);
-  const [localVideoCurrentTime, setLocalVideoCurrentTime] = useState<number>(0);
 
   const visibleFrames = frames.slice(0, 4);
+
+  useEffect(() => {
+    ytCurrentTimeRef.current =
+      typeof urlTimestampSeconds === 'number' ? urlTimestampSeconds : null;
+    setTrackedTimeSec(ytCurrentTimeRef.current);
+  }, [youtubeVideoId, urlTimestampSeconds]);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (
+        typeof event.origin === 'string' &&
+        !event.origin.includes('youtube.com') &&
+        !event.origin.includes('youtube-nocookie.com')
+      ) {
+        return;
+      }
+      if (typeof event.data !== 'string') return;
+      try {
+        const payload = JSON.parse(event.data) as {
+          event?: string;
+          info?: { currentTime?: number };
+        };
+        if (payload.info && typeof payload.info.currentTime === 'number') {
+          ytCurrentTimeRef.current = payload.info.currentTime;
+          setTrackedTimeSec(payload.info.currentTime);
+        }
+      } catch {
+        // Ignore non-JSON postMessages
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
 
   const handleFiles = useCallback(
     (files: FileList | null) => {
       if (!files || files.length === 0) return;
-      const first = files[0];
-      if (first.type.startsWith('video/')) {
-        if (localVideoObjectUrl) URL.revokeObjectURL(localVideoObjectUrl);
-        setLocalVideoObjectUrl(URL.createObjectURL(first));
-        return;
-      }
       onUploadFiles(files);
     },
-    [localVideoObjectUrl, onUploadFiles]
+    [onUploadFiles]
   );
-
-  useEffect(() => {
-    return () => {
-      if (localVideoObjectUrl) URL.revokeObjectURL(localVideoObjectUrl);
-    };
-  }, [localVideoObjectUrl]);
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
@@ -106,26 +126,22 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
   }, [onUploadFiles]);
 
   const handleCaptureClick = () => {
-    if (localVideoObjectUrl && videoElemRef.current) {
-      const video = videoElemRef.current;
-      if (video.videoWidth > 0 && video.videoHeight > 0) {
-        const canvas = document.createElement('canvas');
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          onCaptureCleanFrame(canvas.toDataURL('image/jpeg', 0.92));
-          return;
-        }
-      }
-    }
-    onCaptureCleanFrame();
+    const exactSeconds =
+      ytCurrentTimeRef.current !== null
+        ? ytCurrentTimeRef.current
+        : typeof urlTimestampSeconds === 'number'
+          ? urlTimestampSeconds
+          : 0;
+    onCaptureCleanFrame(exactSeconds);
   };
 
+  const originParam =
+    typeof window !== 'undefined' && window.location?.origin
+      ? `&origin=${encodeURIComponent(window.location.origin)}`
+      : '';
   const youtubeEmbedUrl = youtubeVideoId
-    ? `https://www.youtube-nocookie.com/embed/${youtubeVideoId}${
-        urlTimestampSeconds ? `?start=${urlTimestampSeconds}&rel=0` : '?rel=0'
+    ? `https://www.youtube-nocookie.com/embed/${youtubeVideoId}?enablejsapi=1&rel=0${originParam}${
+        urlTimestampSeconds ? `&start=${urlTimestampSeconds}` : ''
       }`
     : '';
 
@@ -135,80 +151,36 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
         <h2 className="text-sm font-bold text-ink">
           1. Визуальный кадр и мульти-ракурс (1–4 скриншота)
         </h2>
-
-        <input
-          ref={videoFileInputRef}
-          type="file"
-          accept="video/mp4,video/webm,video/quicktime,video/*"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) {
-              if (localVideoObjectUrl) URL.revokeObjectURL(localVideoObjectUrl);
-              setLocalVideoObjectUrl(URL.createObjectURL(f));
-            }
-            e.target.value = '';
-          }}
-        />
-        <button
-          id="btn-pick-local-video"
-          type="button"
-          onClick={() => videoFileInputRef.current?.click()}
-          className="vt-btn-ghost text-xs"
-          title="Открыть локальный видеофайл (MP4/WebM) для покадрового захвата"
-        >
-          <Film className="h-3.5 w-3.5 text-brand-600" />
-          <span>Открыть видеофайл</span>
-        </button>
+        {trackedTimeSec !== null && youtubeEmbedUrl && (
+          <span className="rounded-md bg-canvas-subtle px-2 py-0.5 font-mono text-[11px] font-medium text-ink-secondary">
+            Позиция: {formatSecondsLabel(trackedTimeSec)}
+          </span>
+        )}
       </div>
 
       {/* Optional Embedded Video Preview Player */}
-      {(localVideoObjectUrl || youtubeEmbedUrl) && (
-        <div className="mb-3 rounded-xl border border-canvas-border bg-canvas/45 p-2.5 space-y-2">
-          {localVideoObjectUrl ? (
-            <>
-              <video
-                ref={videoElemRef}
-                src={localVideoObjectUrl}
-                controls
-                onLoadedMetadata={(e) => {
-                  const v = e.currentTarget;
-                  setLocalVideoDuration(v.duration || 0);
-                  if (urlTimestampSeconds && urlTimestampSeconds < v.duration) {
-                    v.currentTime = urlTimestampSeconds;
-                  }
-                }}
-                onTimeUpdate={(e) => setLocalVideoCurrentTime(e.currentTarget.currentTime)}
-                className="max-h-56 w-full rounded-lg bg-black"
-              />
-              {localVideoDuration > 0 && (
-                <input
-                  type="range"
-                  min={0}
-                  max={localVideoDuration}
-                  step={0.1}
-                  value={localVideoCurrentTime}
-                  onChange={(e) => {
-                    const t = Number(e.target.value);
-                    setLocalVideoCurrentTime(t);
-                    if (videoElemRef.current) videoElemRef.current.currentTime = t;
-                  }}
-                  className="w-full accent-brand-600"
-                  aria-label="Перемотка видео к нужному кадру"
-                />
-              )}
-            </>
-          ) : (
-            <div className="aspect-video max-h-52 w-full overflow-hidden rounded-lg bg-black">
-              <iframe
-                src={youtubeEmbedUrl}
-                title="Предпросмотр видео"
-                className="h-full w-full border-0"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
-          )}
+      {youtubeEmbedUrl && (
+        <div className="mb-3 rounded-xl border border-canvas-border bg-canvas/45 p-2.5">
+          <div className="aspect-video max-h-52 w-full overflow-hidden rounded-lg bg-black">
+            <iframe
+              ref={iframeRef}
+              src={youtubeEmbedUrl}
+              title="Предпросмотр видео"
+              className="h-full w-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              onLoad={() => {
+                try {
+                  iframeRef.current?.contentWindow?.postMessage(
+                    JSON.stringify({ event: 'listening', id: 'vt-yt-player' }),
+                    '*'
+                  );
+                } catch {
+                  // Ignore cross-origin load errors
+                }
+              }}
+            />
+          </div>
         </div>
       )}
 
@@ -218,9 +190,9 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
           id="btn-capture-clean-frame"
           type="button"
           onClick={handleCaptureClick}
-          disabled={isCapturing || (!youtubeVideoId && !localVideoObjectUrl)}
+          disabled={isCapturing || !youtubeVideoId}
           className="vt-btn-secondary py-1.5 px-3 text-xs"
-          title="Захватить чистый кадр видео без элементов интерфейса плеера"
+          title="Захватить чистый кадр видео с текущей паузы без элементов интерфейса плеера"
         >
           {isCapturing ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -355,26 +327,6 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
 
       {/* Primary Action Button below the grid */}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
-          id="btn-find-origin"
-          type="button"
-          onClick={onFindOrigin}
-          disabled={isSearchingOrigin || visibleFrames.length === 0}
-          className="vt-btn-primary py-2 px-4 text-xs font-semibold"
-        >
-          {isSearchingOrigin ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              <span>Ищем первоисточник...</span>
-            </>
-          ) : (
-            <>
-              <Search className="h-3.5 w-3.5" />
-              <span>Найти первоисточник по фото и названию</span>
-            </>
-          )}
-        </button>
-
         <button
           id="btn-generate-ai-from-frame"
           type="button"

@@ -1,6 +1,8 @@
+import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import express, { Express, NextFunction, Request, Response } from 'express';
 import cors from 'cors';
 import rateLimit from 'express-rate-limit';
@@ -455,76 +457,113 @@ export function createApp(options: CreateAppOptions = {}): Express {
     }
   });
 
-  // 4b. Clean Raw Frame Capture (no player UI overlays)
+  // 4b. Clean Raw Frame Capture at exact paused timestamp (no player UI overlays, no random thumbnails)
   app.post('/api/capture-frame', async (req: Request, res: Response) => {
     try {
-      const { videoId, timestampSeconds, fallbackUrl } = (req.body || {}) as {
+      const { videoId, videoUrl, timestampSeconds } = (req.body || {}) as {
         videoId?: string;
+        videoUrl?: string;
         timestampSeconds?: number;
-        fallbackUrl?: string;
       };
 
-      const candidateUrls: string[] = [];
-      if (videoId) {
-        // Choose clean storyboard/frame URLs based on timestamp bucket when available
-        const t = typeof timestampSeconds === 'number' ? timestampSeconds : 0;
-        if (t > 120) {
-          candidateUrls.push(
-            `https://i.ytimg.com/vi/${videoId}/hq2.jpg`,
-            `https://i.ytimg.com/vi/${videoId}/hq3.jpg`,
-            `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`
-          );
-        } else if (t > 20) {
-          candidateUrls.push(
-            `https://i.ytimg.com/vi/${videoId}/hq1.jpg`,
-            `https://i.ytimg.com/vi/${videoId}/hq2.jpg`,
-            `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`
-          );
-        } else {
-          candidateUrls.push(
-            `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`,
-            `https://i.ytimg.com/vi/${videoId}/sddefault.jpg`,
-            `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
-          );
-        }
-      }
-      if (fallbackUrl) {
-        candidateUrls.push(fallbackUrl);
+      const targetUrl =
+        (videoUrl && /^https?:\/\//i.test(videoUrl.trim()) ? videoUrl.trim() : '') ||
+        (videoId ? `https://www.youtube.com/watch?v=${videoId}` : '');
+
+      if (!targetUrl) {
+        res.status(400).json({
+          error: 'Укажите корректную ссылку на видео для захвата кадра.',
+        });
+        return;
       }
 
-      for (const targetUrl of candidateUrls) {
-        try {
-          const r = await fetchFn(targetUrl);
-          if (!r.ok) continue;
-          const arr = await r.arrayBuffer();
-          if (arr.byteLength < 1000) continue;
-          const buf = Buffer.from(arr);
-          const id = `capture-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-          const savedName = `${id}.jpg`;
-          configManager.ensureDirectories();
-          fs.writeFileSync(path.join(configManager.uploadsDir, savedName), buf);
-          res.json({
-            frame: {
-              id,
-              url: `/uploads/${savedName}`,
-              label:
-                typeof timestampSeconds === 'number' && timestampSeconds > 0
-                  ? `Скриншот (${Math.floor(timestampSeconds / 60)}:${String(
-                      Math.floor(timestampSeconds % 60)
-                    ).padStart(2, '0')})`
-                  : 'Захваченный кадр',
-              isCustom: true,
-            },
-          });
-          return;
-        } catch {
-          // Try next candidate
-        }
+      const seekSec = Math.max(0, Number(timestampSeconds) || 0);
+      const execFileAsync = promisify(execFile);
+
+      // 1. Resolve direct clean video stream URL via yt-dlp (no UI, no subtitles)
+      let streamUrl = '';
+      try {
+        const { stdout } = await execFileAsync(
+          'yt-dlp',
+          [
+            '--no-playlist',
+            '--no-warnings',
+            '-g',
+            '-f',
+            'bestvideo[height<=1080][ext=mp4]/best[height<=1080][ext=mp4]/best',
+            targetUrl,
+          ],
+          { timeout: 20000 }
+        );
+        streamUrl = String(stdout || '')
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .find((s) => /^https?:\/\//i.test(s)) || '';
+      } catch (ytErr) {
+        res.status(400).json({
+          error: `Не удалось получить поток видео для точного кадра (${
+            ytErr instanceof Error ? ytErr.message : 'yt-dlp недоступен'
+          }). Вставьте скриншот через Ctrl+V или загрузите файл.`,
+        });
+        return;
       }
 
-      res.status(400).json({
-        error:
-          'Не удалось захватить чистый кадр автоматически. Используйте «Загрузить свои скриншоты» или вставьте кадр через Ctrl+V.',
+      if (!streamUrl) {
+        res.status(400).json({
+          error:
+            'Не удалось получить прямой видеопоток для точного кадра. Вставьте скриншот через Ctrl+V или загрузите файл.',
+        });
+        return;
+      }
+
+      // 2. Extract single raw frame at exact paused timestamp via ffmpeg
+      configManager.ensureDirectories();
+      const id = `capture-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+      const savedName = `${id}.jpg`;
+      const outPath = path.join(configManager.uploadsDir, savedName);
+
+      try {
+        await execFileAsync(
+          'ffmpeg',
+          [
+            '-ss',
+            seekSec.toFixed(3),
+            '-i',
+            streamUrl,
+            '-frames:v',
+            '1',
+            '-q:v',
+            '2',
+            '-y',
+            outPath,
+          ],
+          { timeout: 25000 }
+        );
+      } catch (ffErr) {
+        res.status(400).json({
+          error: `Не удалось извлечь кадр на ${Math.floor(seekSec)}с через ffmpeg (${
+            ffErr instanceof Error ? ffErr.message : 'ошибка ffmpeg'
+          }). Вставьте скриншот через Ctrl+V.`,
+        });
+        return;
+      }
+
+      if (!fs.existsSync(outPath) || fs.statSync(outPath).size < 1000) {
+        res.status(400).json({
+          error: 'Извлечённый кадр оказался пустым. Вставьте скриншот через Ctrl+V.',
+        });
+        return;
+      }
+
+      const mm = Math.floor(seekSec / 60);
+      const ss = String(Math.floor(seekSec % 60)).padStart(2, '0');
+      res.json({
+        frame: {
+          id,
+          url: `/uploads/${savedName}`,
+          label: `Кадр (${mm}:${ss})`,
+          isCustom: true,
+        },
       });
     } catch (err) {
       res.status(400).json({ error: translateUnexpectedErrorRu(err) });

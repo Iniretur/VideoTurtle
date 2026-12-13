@@ -193,7 +193,7 @@ export const EntryEditor: React.FC<EntryEditorProps> = ({
             <span>Предпросмотр блока в Google Docs</span>
           </div>
           <div className="rounded-lg border border-canvas-border bg-canvas/55 p-3.5 text-xs leading-relaxed text-ink">
-            <p className="text-sm font-bold text-ink">
+            <p className="text-sm font-normal text-ink">
               {itemTitle.trim() || '1) Название пункта'}
             </p>
             <p className="mt-1 text-ink-secondary">

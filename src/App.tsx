@@ -472,6 +472,26 @@ export const App: React.FC = () => {
           ...prev.filter((i) => i.id !== saved.item.id),
         ]);
       }
+
+      // Automatically search for original sources after video analysis
+      setIsSearchingOrigin(true);
+      apiClient
+        .findOrigin(
+          firstFrame,
+          res.parsed.topicHint || res.title,
+          res.description
+        )
+        .then((originRes) => {
+          setOriginSources(originRes.sources);
+          setFreeVisualLinks(originRes.freeVisualLinks || []);
+          setHasSearchedOrigin(true);
+        })
+        .catch(() => {
+          // Non-blocking origin search failure
+        })
+        .finally(() => {
+          setIsSearchingOrigin(false);
+        });
     } catch (err) {
       setNotice({
         type: 'error',
@@ -616,30 +636,28 @@ export const App: React.FC = () => {
   }, []);
 
   const handleCaptureCleanFrame = useCallback(
-    async (localCanvasDataUrl?: string) => {
+    async (pausedTimestampSeconds?: number) => {
       setIsCapturingFrame(true);
       setNotice(null);
       try {
-        let capturedFrame: CandidateFrame;
-        if (localCanvasDataUrl) {
-          const res = await apiClient.uploadCustomFrame('clean-frame.jpg', localCanvasDataUrl);
-          capturedFrame = res.frame;
-        } else {
-          const res = await apiClient.captureFrame({
-            videoId:
-              analysis?.parsed.platform === 'youtube' ? analysis.parsed.videoId : undefined,
-            timestampSeconds: analysis?.parsed.timestampSeconds,
-            fallbackUrl: primaryFrameUrl || undefined,
-          });
-          capturedFrame = res.frame;
-        }
+        const targetSec =
+          typeof pausedTimestampSeconds === 'number'
+            ? pausedTimestampSeconds
+            : analysis?.parsed.timestampSeconds ?? 0;
+        const res = await apiClient.captureFrame({
+          videoId:
+            analysis?.parsed.platform === 'youtube' ? analysis.parsed.videoId : undefined,
+          videoUrl: analysis?.parsed.normalizedUrl || inputUrl.trim() || undefined,
+          timestampSeconds: targetSec,
+        });
+        const capturedFrame = res.frame;
         setFrames((prev) => [capturedFrame, ...prev].slice(0, 4));
         setSelectedFrameUrls((prev) =>
           prev.length < 2 ? [...prev, capturedFrame.url] : [capturedFrame.url, prev[1]]
         );
         setNotice({
           type: 'success',
-          text: 'Чистый кадр захвачен без элементов плеера и добавлен в сетку.',
+          text: 'Чистый кадр захвачен с текущей паузы без интерфейса плеера и добавлен в сетку.',
         });
       } catch (err) {
         setNotice({
@@ -650,50 +668,10 @@ export const App: React.FC = () => {
         setIsCapturingFrame(false);
       }
     },
-    [analysis, primaryFrameUrl]
+    [analysis, inputUrl]
   );
 
-  const handleFindOrigin = async () => {
-    const hint =
-      productNameQuery.trim() ||
-      analysis?.parsed.topicHint ||
-      topicOrTimestamp ||
-      analysis?.title ||
-      itemTitle.replace(/^\d+\)\s*/, '').trim();
-
-    if (!primaryFrameUrl && !hint) {
-      setNotice({
-        type: 'warning',
-        text: 'Выберите хотя бы один скриншот или введите название продукта.',
-      });
-      return;
-    }
-
-    setIsSearchingOrigin(true);
-    setNotice(null);
-    try {
-      const res = await apiClient.findOrigin(
-        primaryFrameUrl,
-        hint,
-        analysis?.description
-      );
-      setOriginSources(res.sources);
-      setFreeVisualLinks(res.freeVisualLinks || []);
-      setHasSearchedOrigin(true);
-    } catch (err) {
-      setNotice({
-        type: 'error',
-        text:
-          err instanceof Error
-            ? err.message
-            : 'Не удалось выполнить поиск первоисточника.',
-      });
-    } finally {
-      setIsSearchingOrigin(false);
-    }
-  };
-
-  const handleUseOriginSource = (source: RankedOriginSource) => {
+  const handleUseOriginSource = async (source: RankedOriginSource) => {
     setActiveOriginUrl(source.url);
     setActiveOriginTitle(source.title);
     setVideoUrl(source.url);
@@ -702,10 +680,46 @@ export const App: React.FC = () => {
     if (source.subscribersFormatted) {
       setSubscribers(source.subscribersFormatted);
     }
-    setNotice({
-      type: 'success',
-      text: `Выбран источник ${source.credit} — поля ссылки (с пометкой «- ориг») и автора обновлены.`,
-    });
+
+    // Load selected video source into the top bar & player for frame/thumbnail selection
+    setInputUrl(source.url);
+    setSearchMode('url');
+
+    const isVideoPlatform =
+      /youtube\.com|youtu\.be|tiktok\.com|instagram\.com|vimeo\.com|facebook\.com|fb\.watch/i.test(
+        source.url
+      );
+
+    if (isVideoPlatform) {
+      setIsAnalyzing(true);
+      try {
+        const data = await apiClient.analyzeVideo(source.url);
+        setAnalysis(data);
+        setFrames(data.frames.slice(0, 4));
+        if (data.frames[0]) {
+          setSelectedFrameUrls([data.frames[0].url]);
+        }
+        if (data.subscribersFormatted && !source.subscribersFormatted) {
+          setSubscribers(data.subscribersFormatted);
+        }
+        setNotice({
+          type: 'success',
+          text: `Источник ${source.credit} выбран и загружен в плеер для выбора превью.`,
+        });
+      } catch {
+        setNotice({
+          type: 'success',
+          text: `Выбран источник ${source.credit} — поля ссылки (с пометкой «- ориг») и автора обновлены.`,
+        });
+      } finally {
+        setIsAnalyzing(false);
+      }
+    } else {
+      setNotice({
+        type: 'success',
+        text: `Выбран источник ${source.credit} — поля ссылки (с пометкой «- ориг») и автора обновлены.`,
+      });
+    }
   };
 
   const handleGenerateDescription = async () => {
@@ -948,13 +962,11 @@ export const App: React.FC = () => {
               urlFormattedTimestamp={analysis?.parsed.formattedTimestamp}
               isUploading={isUploadingFrame}
               isCapturing={isCapturingFrame}
-              isSearchingOrigin={isSearchingOrigin}
               isGeneratingDesc={isGeneratingDesc}
               onToggleSelectFrame={handleToggleSelectFrame}
               onRemoveFrame={handleRemoveFrame}
               onUploadFiles={handleUploadFiles}
               onCaptureCleanFrame={handleCaptureCleanFrame}
-              onFindOrigin={handleFindOrigin}
               onGenerateDescription={handleGenerateDescription}
             />
 

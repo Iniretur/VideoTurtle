@@ -209,14 +209,17 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     expect(screen.getByLabelText(/Таймкод \(напр\. 12:45\)/i)).toHaveValue('1:24');
     await user.click(screen.getByRole('button', { name: /Анализировать/i }));
 
+    // Removed buttons should not be present
+    expect(screen.queryByRole('button', { name: /Открыть видеофайл/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Найти первоисточник по фото и названию/i })).not.toBeInTheDocument();
+
     // 2. Select Second Candidate Frame
     const secondFrameBtn = await screen.findByRole('button', {
       name: /Кадр 1 \(начало\)/i,
     });
     await user.click(secondFrameBtn);
 
-    // 3. Find Origin & Apply Official Source
-    await user.click(screen.getByRole('button', { name: /Найти первоисточник по фото и названию/i }));
+    // 3. Apply Official Source (auto-fetched during Analyze) & verify it loads into main URL input
     const useSourceBtn = await screen.findByRole('button', {
       name: /Использовать как источник/i,
     });
@@ -225,6 +228,7 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     expect(screen.getByLabelText(/Автор \/ Источник/i)).toHaveValue('@ember / YouTube');
     expect(screen.getByLabelText(/Подписчики/i)).toHaveValue('55K подписчиков');
     expect(screen.getByLabelText(/Добавить суффикс «- ориг»/i)).toBeChecked();
+    expect(screen.getByLabelText(/Ссылка на видео/i)).toHaveValue('https://www.youtube.com/watch?v=emberOfficial');
 
     // 4. Generate AI Description & Inline Edit Title
     await user.click(screen.getByRole('button', { name: /Перегенерировать/i }));

@@ -103,8 +103,8 @@ export const apiClient = {
 
   captureFrame: (payload: {
     videoId?: string;
+    videoUrl?: string;
     timestampSeconds?: number;
-    fallbackUrl?: string;
   }) =>
     requestJson<{ frame: CandidateFrame }>('/api/capture-frame', {
       method: 'POST',

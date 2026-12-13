@@ -45,6 +45,29 @@ const PlatformBadgeIcon: React.FC<{ platform: string }> = ({ platform }) => {
   return <Globe className="h-4 w-4 shrink-0 text-brand-600" />;
 };
 
+function resolvePreviewThumb(src: RankedOriginSource): string | null {
+  if (src.thumbnailUrl) return src.thumbnailUrl;
+  try {
+    const u = new URL(src.url);
+    const host = u.hostname.replace(/^www\./, '');
+    if (host === 'youtu.be') {
+      const id = u.pathname.split('/').filter(Boolean)[0];
+      if (id) return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+    }
+    if (host.includes('youtube.com')) {
+      const v = u.searchParams.get('v');
+      if (v) return `https://i.ytimg.com/vi/${v}/hqdefault.jpg`;
+      const parts = u.pathname.split('/').filter(Boolean);
+      if ((parts[0] === 'shorts' || parts[0] === 'embed') && parts[1]) {
+        return `https://i.ytimg.com/vi/${parts[1]}/hqdefault.jpg`;
+      }
+    }
+  } catch {
+    // ignore invalid url
+  }
+  return null;
+}
+
 export const OriginResults: React.FC<OriginResultsProps> = ({
   sources,
   freeVisualLinks,
@@ -81,7 +104,7 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
         <div className="rounded-lg border border-dashed border-canvas-border bg-canvas/40 px-4 py-6 text-center text-xs text-ink-muted">
           {hasSearched
             ? 'Автоматически совпадения не найдены. Используйте бесплатный визуальный поиск ниже (Google Lens / Bing Visual Search / Яндекс Картинки).'
-            : 'Нажмите «Найти первоисточник по фото и названию», чтобы найти оригинальный канал или страницу бренда.'}
+            : 'Выполните анализ видео или поиск по названию/скриншотам выше, чтобы найти оригинальный канал или страницу бренда.'}
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -96,32 +119,52 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
             {sources.map((src) => {
               const isApplied = activeSourceUrl === src.url;
               const pct = src.confidencePercent || 85;
+              const thumbUrl = resolvePreviewThumb(src);
 
               return (
                 <div
                   key={src.id}
-                  className={`flex flex-col gap-2 px-3 py-2.5 transition-colors sm:flex-row sm:items-center sm:justify-between ${
+                  className={`flex flex-col gap-2.5 px-3 py-2.5 transition-colors sm:flex-row sm:items-center sm:justify-between ${
                     isApplied ? 'bg-brand-50/45' : 'hover:bg-canvas/40'
                   }`}
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <PlatformBadgeIcon platform={src.platform} />
-                    <span className="w-20 shrink-0 text-xs font-semibold text-ink">
-                      {src.platform}
-                    </span>
-                    <a
-                      href={src.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex min-w-0 max-w-[210px] items-center gap-1 truncate font-mono text-[11px] text-ink-secondary hover:text-brand-700 hover:underline"
-                      title={src.url}
-                    >
-                      <span className="truncate">{src.url}</span>
-                      <ExternalLink className="h-3 w-3 shrink-0" />
-                    </a>
-                    <span className="hidden min-w-0 flex-1 truncate text-xs text-ink lg:inline">
-                      {src.title}
-                    </span>
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    {thumbUrl ? (
+                      <div className="h-12 w-20 shrink-0 overflow-hidden rounded-md border border-canvas-border bg-canvas-subtle">
+                        <img
+                          src={thumbUrl}
+                          alt={src.title}
+                          className="h-full w-full object-cover"
+                          loading="lazy"
+                        />
+                      </div>
+                    ) : (
+                      <div className="flex h-12 w-20 shrink-0 items-center justify-center rounded-md border border-canvas-border bg-canvas-subtle">
+                        <PlatformBadgeIcon platform={src.platform} />
+                      </div>
+                    )}
+
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <PlatformBadgeIcon platform={src.platform} />
+                        <span className="text-xs font-semibold text-ink">
+                          {src.platform}
+                        </span>
+                        <span className="truncate text-xs text-ink-secondary">
+                          {src.title}
+                        </span>
+                      </div>
+                      <a
+                        href={src.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex max-w-full items-center gap-1 truncate font-mono text-[11px] text-ink-muted hover:text-brand-700 hover:underline"
+                        title={src.url}
+                      >
+                        <span className="truncate">{src.url}</span>
+                        <ExternalLink className="h-3 w-3 shrink-0" />
+                      </a>
+                    </div>
                   </div>
 
                   <div className="flex shrink-0 items-center justify-between gap-2.5 sm:justify-end">

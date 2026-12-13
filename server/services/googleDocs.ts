@@ -229,7 +229,7 @@ export function buildGoogleDocAppendRequests(
     },
   });
 
-  // 2. Style Heading 3 on the numbered item title
+  // 2. Style Heading 3 on the numbered item title with normal (non-bold) weight
   requests.push({
     updateParagraphStyle: {
       range: { startIndex: hStart, endIndex: hEnd },
@@ -237,6 +237,15 @@ export function buildGoogleDocAppendRequests(
       fields: 'namedStyleType',
     },
   });
+  if (hEnd - 1 > hStart) {
+    requests.push({
+      updateTextStyle: {
+        range: { startIndex: hStart, endIndex: hEnd - 1 },
+        textStyle: { bold: false },
+        fields: 'bold',
+      },
+    });
+  }
 
   // 3. Ensure body lines use NORMAL_TEXT and don't inherit Heading 3
   requests.push({

@@ -45,12 +45,17 @@ describe('Google Docs Payload Builder & Exact Element Order', () => {
     );
     expect(headingSlice).toBe('1) Умная кружка Ember Mug 2\n');
 
-    // 3. Third request sets NORMAL_TEXT on description, link, credit, and subscribers
-    const normalStyleReq = requests[2].updateParagraphStyle!;
+    // 2b. Heading 3 explicitly uses normal (non-bold) font weight
+    const headingNormalWeightReq = requests[2].updateTextStyle!;
+    expect(headingNormalWeightReq.textStyle?.bold).toBe(false);
+    expect(headingNormalWeightReq.fields).toBe('bold');
+
+    // 3. Fourth request sets NORMAL_TEXT on description, link, credit, and subscribers
+    const normalStyleReq = requests[3].updateParagraphStyle!;
     expect(normalStyleReq.paragraphStyle?.namedStyleType).toBe('NORMAL_TEXT');
 
-    // 4. Fourth request hyperlinks ONLY the URL part, leaving " - ориг" unlinked
-    const linkStyleReq = requests[3].updateTextStyle!;
+    // 4. Fifth request hyperlinks ONLY the URL part, leaving " - ориг" unlinked
+    const linkStyleReq = requests[4].updateTextStyle!;
     expect(linkStyleReq.textStyle?.link?.url).toBe(
       'https://youtu.be/emberOfficial1?t=45'
     );
@@ -60,8 +65,8 @@ describe('Google Docs Payload Builder & Exact Element Order', () => {
     );
     expect(linkedSlice).toBe('https://youtu.be/emberOfficial1?t=45');
 
-    // 5. Fifth request inserts the inline screenshot right after the subscribers line, max width 450pt
-    const imageReq = requests[4].insertInlineImage!;
+    // 5. Sixth request inserts the inline screenshot right after the subscribers line, max width 450pt
+    const imageReq = requests[5].insertInlineImage!;
     expect(imageReq).toBeDefined();
     expect(imageReq.uri).toBe('https://drive.google.com/uc?export=download&id=img123');
     expect(imageReq.objectSize?.width?.magnitude).toBeLessThanOrEqual(
