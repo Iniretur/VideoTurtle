@@ -67,7 +67,10 @@ In **Settings → 0. Appearance & Language**, you can switch at any time:
 2. **OAuth Consent Screen:** Choose *External* and **add your Gmail to Test users** (prevents Error 403). Create a *Web application* OAuth Client ID with redirect URI `http://localhost:3000/api/auth/google/callback`, download JSON, and upload via **«Загрузить credentials.json»** in Settings.
 3. **Google Gemini (`aistudio.google.com/apikey`):** Create a free API key (no credit card required).
 4. **Brave Search API (optional, free 2,000 req/month):** Create a free token at `api.search.brave.com` and paste it in Settings to search Instagram, TikTok, Facebook, Vimeo, Kickstarter, and brand websites simultaneously with YouTube.
-5. **Google Custom Search JSON API (optional, free 100 req/day):** Create a Programmable Search Engine ("Search the entire web") at `programmablesearchengine.google.com`, copy the Search Engine ID (`cx`), and paste both API Key and `cx` in Settings.
+5. **Google Custom Search JSON API (optional, free 100 req/day):**
+   - In `console.cloud.google.com`, open **APIs & Services → Library**, search for **Custom Search API**, and click **Enable**. Create an API key under **Credentials** (or reuse your YouTube API key from the same project if unrestricted / allowed for Custom Search API).
+   - Open `programmablesearchengine.google.com/controlpanel/all`, click **Add**, enter a name, select **Search the entire web** under *What to search?*, and click **Create**.
+   - Click **Customize**, copy the **Search engine ID (`cx`)** from the *Basic* section, and paste both API Key and `cx` in Settings.
 
 </details>
 

@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
 import { MascotLogo } from '../../src/components/MascotLogo';
+import { SettingsDrawer } from '../../src/components/SettingsDrawer';
 import { UpdateTurtleBanner } from '../../src/components/UpdateTurtleBanner';
 import { PatchNotesModal } from '../../src/components/PatchNotesModal';
 import { UI_STRINGS } from '../../src/i18n/translations';
@@ -436,5 +437,70 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     expect(await screen.findByText('Ау-ау!')).toBeInTheDocument();
     expect(fakeAudioCtx).toHaveBeenCalled();
     expect(startMock).toHaveBeenCalled();
+  });
+
+  it('preserves pasted API keys in SettingsDrawer even when parent re-renders with new initialSettings object', async () => {
+    const user = userEvent.setup();
+    const baseSettings = {
+      youtubeApiKey: '',
+      braveApiKey: '',
+      googleCseApiKey: '',
+      googleCseCx: '',
+      aiProvider: 'gemini' as const,
+      geminiApiKey: '',
+      geminiModel: 'gemini-3.5-flash-lite',
+      ollamaUrl: 'http://localhost:11434',
+      ollamaModel: 'qwen2.5:3b',
+      googleClientId: '',
+      googleClientSecret: '',
+      aiPromptTemplate: '',
+      defaultGoogleDocId: '',
+      port: 3000,
+    };
+
+    const { rerender } = render(
+      <SettingsDrawer
+        isOpen={true}
+        initialSettings={{ ...baseSettings }}
+        defaultPrompt=""
+        oauthRedirectUri="http://localhost:3000/api/auth/google/callback"
+        t={UI_STRINGS.ru}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /YouTube и ИИ/i }));
+    const braveInput = screen.getByLabelText(/Brave Search API Key/i) as HTMLInputElement;
+    await user.type(braveInput, 'BSA-pasted-secret-123');
+    expect(braveInput.value).toBe('BSA-pasted-secret-123');
+
+    // Simulate App re-rendering with a new initialSettings object reference before autosave finishes
+    rerender(
+      <SettingsDrawer
+        isOpen={true}
+        initialSettings={{ ...baseSettings }}
+        defaultPrompt=""
+        oauthRedirectUri="http://localhost:3000/api/auth/google/callback"
+        t={UI_STRINGS.ru}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />
+    );
+
+    expect((screen.getByLabelText(/Brave Search API Key/i) as HTMLInputElement).value).toBe(
+      'BSA-pasted-secret-123'
+    );
+
+    await waitFor(() => {
+      const saveCall = fetchMock.mock.calls.find(
+        ([u, init]) =>
+          String(u).includes('/api/settings') &&
+          !String(u).includes('test-connection') &&
+          init?.method === 'POST'
+      );
+      expect(saveCall).toBeTruthy();
+      expect(String(saveCall?.[1]?.body || '')).toContain('BSA-pasted-secret-123');
+    });
   });
 });

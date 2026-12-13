@@ -6,6 +6,14 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.1.9',
+    date: '13.12.2026',
+    changes: [
+      'Исправлен баг в Настройках, из-за которого вставленный API-ключ мог сбрасываться при автосохранении и перерисовке окна.',
+      'Добавлена подробная пошаговая инструкция по настройке Google Custom Search JSON API (включение API, ограничения ключа и получение Search Engine ID cx).',
+    ],
+  },
+  {
     version: '1.1.8',
     date: '13.12.2026',
     changes: [

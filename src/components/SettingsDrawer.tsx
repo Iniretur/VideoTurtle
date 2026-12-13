@@ -237,9 +237,14 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   const [copiedUri, setCopiedUri] = useState(false);
   const credentialsFileRef = useRef<HTMLInputElement | null>(null);
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latestFormRef = useRef<AppSettings>(initialSettings || EMPTY_SETTINGS);
+  const wasOpenRef = useRef<boolean>(false);
 
   useEffect(() => {
-    if (initialSettings) {
+    const justOpened = isOpen && !wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+    if ((justOpened || !isOpen) && initialSettings) {
+      latestFormRef.current = initialSettings;
       setForm(initialSettings);
     }
   }, [initialSettings, isOpen]);
@@ -280,15 +285,14 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   if (!isOpen) return null;
 
   const updateField = <K extends keyof AppSettings>(key: K, val: AppSettings[K]) => {
-    setForm((prev) => {
-      const next = { ...prev, [key]: val };
-      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
-      setSaveState('saving');
-      autoSaveTimerRef.current = setTimeout(() => {
-        void persistNow(next);
-      }, 300);
-      return next;
-    });
+    const next = { ...latestFormRef.current, [key]: val };
+    latestFormRef.current = next;
+    setForm(next);
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    setSaveState('saving');
+    autoSaveTimerRef.current = setTimeout(() => {
+      void persistNow(latestFormRef.current);
+    }, 450);
   };
 
   const handleTest = async (target: TestTarget) => {
@@ -316,6 +320,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     try {
       const rawJson = await file.text();
       const res = await apiClient.importCredentialsJson(rawJson);
+      latestFormRef.current = res.settings;
       setForm(res.settings);
       setSaveState('saved');
       onSaved(res.settings);
@@ -856,11 +861,15 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     />
                   </div>
                   <HowToGetKeyHint
-                    title="Где бесплатно взять Google Custom Search Key и CX?"
+                    title="Подробная пошаговая инструкция: где бесплатно взять Google Custom Search Key и CX?"
                     steps={[
-                      'В console.cloud.google.com включите «Custom Search API» (Library → Custom Search API → Enable) и создайте API Key.',
-                      'Откройте programmablesearchengine.google.com, создайте поисковую систему с опцией «Search the entire web» («Поиск по всему интернету»).',
-                      'Скопируйте «Search engine ID» (параметр cx) и вставьте в поле выше.',
+                      'Шаг 1 (Включение API): Откройте console.cloud.google.com и выберите ваш проект (например, VideoTurtle) или создайте новый.',
+                      'Шаг 2: В левом меню перейдите в «APIs & Services» → «Library», введите в поиск «Custom Search API», откройте карточку и нажмите синюю кнопку «Enable» («Включить»).',
+                      'Шаг 3 (API Key): Перейдите в «APIs & Services» → «Credentials» → «+ Create Credentials» → «API key». Скопируйте ключ (начинается с AIzaSy...) и вставьте в поле «Google Custom Search JSON API Key» выше. (Можно использовать тот же ключ, что и для YouTube API, если оба API включены в одном проекте).',
+                      'Шаг 4 (Если ключ с ограничениями): Если вы настраивали «API restrictions» у ключа, убедитесь, что в списке разрешённых API отмечен «Custom Search API».',
+                      'Шаг 5 (Создание поисковика CX): Откройте programmablesearchengine.google.com/controlpanel/all и нажмите кнопку «Add» («Добавить»).',
+                      'Шаг 6: Введите любое имя (например, VideoTurtle) и в разделе «What to search?» («Что искать?») ОБЯЗАТЕЛЬНО выберите переключатель «Search the entire web» («Поиск по всему интернету»), затем нажмите «Create».',
+                      'Шаг 7 (Копирование CX): Нажмите «Customize» (или откройте созданный поисковик), в блоке «Basic» найдите строку «Search engine ID», скопируйте ID (например, 0123456789abcdef0) и вставьте в поле «Google Search Engine ID (cx)» выше. После этого нажмите «Проверить подключение» — 100 запросов/день бесплатно, карта не нужна.',
                     ]}
                   />
                 </div>

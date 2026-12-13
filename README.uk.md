@@ -83,8 +83,11 @@
 3. **Brave Search API (безкоштовно 2 000 запитів/міс, за бажанням):**
    - Зареєструйтесь на `api.search.brave.com`, оберіть тариф **Free**, створіть токен у розділі *API Keys* і вставте в *Налаштування*. Це значно покращує пошук по Instagram, TikTok, Facebook, Vimeo, Kickstarter та офіційних сайтах брендів.
 4. **Google Custom Search JSON API (безкоштовно 100 запитів/день, за бажанням):**
-   - У `console.cloud.google.com` увімкніть **Custom Search API** та використайте ваш API-ключ.
-   - На `programmablesearchengine.google.com` створіть пошукову систему з опцією **Search the entire web** («Пошук по всьому інтернету»), скопіюйте **Search engine ID (`cx`)** та вставте обидва поля в *Налаштування*.
+   - Відкрийте `console.cloud.google.com` → оберіть ваш проєкт → **APIs & Services → Library** → знайдіть **Custom Search API** → натисніть **Enable**.
+   - Перейдіть у **Credentials → + Create Credentials → API key** і скопіюйте ключ (`AIzaSy...`). *(Можна використати той самий API Key, що й для YouTube, якщо обидва API увімкнені в одному проєкті та в обмеженнях ключа дозволено Custom Search API).*
+   - Відкрийте `programmablesearchengine.google.com/controlpanel/all` та натисніть **Add**.
+   - Вкажіть будь-яку назву та в блоці **What to search?** обов'язково оберіть **Search the entire web** («Пошук по всьому інтернету»), потім натисніть **Create**.
+   - Натисніть **Customize** (або відкрийте створену пошукову систему), у розділі **Basic** скопіюйте **Search engine ID (`cx`)** та вставте обидва поля (API Key і `cx`) в *Налаштування*, після чого натисніть **«Перевірити підключення»**.
 5. **Google OAuth 2.0 (`credentials.json`) для експорту в Google Docs:**
    - У **OAuth consent screen** оберіть *External* та **ОБОВ'ЯЗКОВО додайте свій Gmail до списку «Test users»** (інакше буде помилка 403).
    - У **Credentials → OAuth client ID (Web application)** додайте Redirect URI `http://localhost:3000/api/auth/google/callback`, завантажте JSON і натисніть **«Завантажити credentials.json»** в *Налаштуваннях*.

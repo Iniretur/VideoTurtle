@@ -165,8 +165,16 @@ export const HelpModal: React.FC<HelpModalProps> = ({
                   <p className="font-semibold text-ink">3. Многоканальный поиск первоисточника (YouTube, соцсети, веб, Kickstarter, Vimeo)</p>
                   <ul className="mt-1 list-disc space-y-1 pl-4">
                     <li>VideoTurtle автоматически ищет одновременно через все доступные каналы: YouTube Data API v3, открытый поиск Kickstarter и Vimeo, DuckDuckGo, а также через настроенные вами ключи <strong>Brave Search API</strong> и <strong>Google Custom Search JSON API</strong>.</li>
-                    <li><strong>Brave Search API (по желанию):</strong> зарегистрируйтесь на <code>api.search.brave.com</code> (бесплатный тариф — 2 000 запросов/мес), создайте токен и вставьте в Настройках.</li>
-                    <li><strong>Google Custom Search JSON API (по желанию):</strong> включите <em>Custom Search API</em> в Google Cloud (100 бесплатных запросов/день), создайте поисковую систему «Search the entire web» на <code>programmablesearchengine.google.com</code> и укажите API Key + Search Engine ID (<code>cx</code>) в Настройках.</li>
+                    <li><strong>Brave Search API (по желанию, 2 000 запросов/мес бесплатно):</strong> зарегистрируйтесь на <code>api.search.brave.com</code>, выберите тариф <em>Free</em>, создайте токен в <em>API Keys</em> и вставьте в Настройках.</li>
+                    <li>
+                      <strong>Google Custom Search JSON API (по желанию, 100 запросов/день бесплатно):</strong>
+                      <ol className="mt-1 list-decimal space-y-0.5 pl-4">
+                        <li>В <code>console.cloud.google.com</code> откройте <strong>APIs &amp; Services → Library</strong>, найдите <strong>Custom Search API</strong> и нажмите <strong>Enable</strong>.</li>
+                        <li>В <strong>Credentials → + Create Credentials → API key</strong> создайте ключ (или используйте существующий ключ из того же проекта, убедившись, что в его ограничениях разрешён <em>Custom Search API</em>).</li>
+                        <li>Откройте <code>programmablesearchengine.google.com/controlpanel/all</code> → нажмите <strong>Add</strong>, задайте любое имя и в пункте <em>What to search?</em> выберите <strong>Search the entire web</strong> («Поиск по всему интернету») → <strong>Create</strong>.</li>
+                        <li>Нажмите <strong>Customize</strong>, скопируйте <strong>Search engine ID</strong> (<code>cx</code>) и вставьте оба поля (API Key и <code>cx</code>) в Настройки VideoTurtle.</li>
+                      </ol>
+                    </li>
                   </ul>
                 </div>
               </div>

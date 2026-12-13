@@ -83,8 +83,11 @@
 3. **Brave Search API (бесплатно 2 000 запросов/мес, по желанию):**
    - Зарегистрируйтесь на `api.search.brave.com`, выберите тариф **Free**, создайте токен в разделе *API Keys* и вставьте в *Настройки*. Это существенно улучшает поиск по Instagram, TikTok, Facebook, Vimeo, Kickstarter и официальным сайтам брендов.
 4. **Google Custom Search JSON API (бесплатно 100 запросов/день, по желанию):**
-   - В `console.cloud.google.com` включите **Custom Search API** и используйте ваш API-ключ.
-   - На `programmablesearchengine.google.com` создайте поисковую систему с опцией **Search the entire web** («Поиск по всему интернету»), скопируйте **Search engine ID (`cx`)** и вставьте оба поля в *Настройки*.
+   - Откройте `console.cloud.google.com` → выберите ваш проект → **APIs & Services → Library** → найдите **Custom Search API** → нажмите **Enable**.
+   - Перейдите в **Credentials → + Create Credentials → API key** и скопируйте ключ (`AIzaSy...`). *(Можно использовать тот же API Key, что и для YouTube, если оба API включены в одном проекте и в ограничениях ключа разрешён Custom Search API).*
+   - Откройте `programmablesearchengine.google.com/controlpanel/all` и нажмите **Add**.
+   - Задайте любое название и в блоке **What to search?** обязательно выберите **Search the entire web** («Поиск по всему интернету»), затем нажмите **Create**.
+   - Нажмите **Customize** (или откройте созданную поисковую систему), в разделе **Basic** скопируйте **Search engine ID (`cx`)** и вставьте оба поля (API Key и `cx`) в *Настройки*, затем нажмите **«Проверить подключение»**.
 5. **Google OAuth 2.0 (`credentials.json`) для экспорта в Google Docs:**
    - В **OAuth consent screen** выберите *External* и **ОБЯЗАТЕЛЬНО добавьте свой Gmail в список «Test users»** (иначе будет ошибка 403).
    - В **Credentials → OAuth client ID (Web application)** добавьте Redirect URI `http://localhost:3000/api/auth/google/callback`, скачайте JSON и нажмите **«Загрузить credentials.json»** в *Настройках*.
