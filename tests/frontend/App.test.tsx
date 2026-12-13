@@ -289,4 +289,27 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     await user.click(screen.getByRole('button', { name: /Понятно/i }));
     expect(window.localStorage.getItem('videoturtle_seen_version')).toBe('1.0.0');
   });
+
+  it('switches dark theme, frog mascot, and Ukrainian language in SettingsDrawer', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByText('Google подключен');
+    await user.click(screen.getByRole('button', { name: /Настройки/i }));
+
+    const themeSelect = (await screen.findByLabelText(/Тема оформления/i)) as HTMLSelectElement;
+    const mascotSelect = screen.getByLabelText(/Персонаж \(маскот\)/i) as HTMLSelectElement;
+    const langSelect = screen.getByLabelText(/Язык интерфейса/i) as HTMLSelectElement;
+
+    expect(themeSelect).toHaveAttribute('id', 'select-app-theme');
+    expect(mascotSelect).toHaveAttribute('id', 'select-app-mascot');
+    expect(langSelect).toHaveAttribute('id', 'select-app-language');
+
+    await user.selectOptions(themeSelect, 'dark');
+    await user.selectOptions(mascotSelect, 'frog');
+    await user.selectOptions(langSelect, 'uk');
+
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(await screen.findByRole('button', { name: /Налаштування/i })).toBeInTheDocument();
+  });
 });

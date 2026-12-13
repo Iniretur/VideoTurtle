@@ -6,6 +6,9 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 export type AiProvider = 'gemini' | 'ollama' | 'builtin';
+export type AppTheme = 'light' | 'dark';
+export type AppMascot = 'turtle' | 'frog';
+export type AppLanguage = 'ru' | 'uk';
 
 export interface AppSettings {
   youtubeApiKey: string;
@@ -19,6 +22,9 @@ export interface AppSettings {
   aiPromptTemplate: string;
   defaultGoogleDocId: string;
   port: number;
+  theme: AppTheme;
+  mascot: AppMascot;
+  language: AppLanguage;
 }
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
@@ -163,6 +169,10 @@ export class ConfigManager {
         ? saved.port
         : fallbackPort;
 
+    const theme: AppTheme = saved.theme === 'dark' ? 'dark' : 'light';
+    const mascot: AppMascot = saved.mascot === 'frog' ? 'frog' : 'turtle';
+    const language: AppLanguage = saved.language === 'uk' ? 'uk' : 'ru';
+
     return {
       youtubeApiKey: saved.youtubeApiKey ?? process.env.YOUTUBE_API_KEY ?? '',
       aiProvider,
@@ -187,6 +197,9 @@ export class ConfigManager {
       defaultGoogleDocId:
         saved.defaultGoogleDocId ?? process.env.DEFAULT_GOOGLE_DOC_ID ?? '',
       port,
+      theme,
+      mascot,
+      language,
     };
   }
 
@@ -201,6 +214,21 @@ export class ConfigManager {
       patch.aiProvider === 'builtin'
         ? patch.aiProvider
         : currentEffective.aiProvider;
+
+    const nextTheme: AppTheme =
+      patch.theme === 'dark' || patch.theme === 'light'
+        ? patch.theme
+        : currentEffective.theme;
+
+    const nextMascot: AppMascot =
+      patch.mascot === 'frog' || patch.mascot === 'turtle'
+        ? patch.mascot
+        : currentEffective.mascot;
+
+    const nextLanguage: AppLanguage =
+      patch.language === 'uk' || patch.language === 'ru'
+        ? patch.language
+        : currentEffective.language;
 
     const next: AppSettings = {
       youtubeApiKey:
@@ -244,6 +272,9 @@ export class ConfigManager {
         typeof patch.port === 'number' && patch.port >= 1024 && patch.port <= 65535
           ? Math.floor(patch.port)
           : currentEffective.port,
+      theme: nextTheme,
+      mascot: nextMascot,
+      language: nextLanguage,
     };
 
     const tempPath = `${this.configPath}.tmp`;

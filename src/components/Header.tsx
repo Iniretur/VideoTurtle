@@ -13,11 +13,14 @@ import {
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
-import type { HealthResponse, HistoryItem } from '../types';
+import type { AppMascot, HealthResponse, HistoryItem } from '../types';
+import type { UiStrings } from '../i18n/translations';
 
 interface HeaderProps {
   health: HealthResponse | null;
   historyItems: HistoryItem[];
+  mascot: AppMascot;
+  t: UiStrings;
   onOpenSettings: () => void;
   onRestoreHistory: (item: HistoryItem) => void;
   onDeleteHistory: (id: string) => void;
@@ -32,6 +35,8 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   health,
   historyItems,
+  mascot,
+  t,
   onOpenSettings,
   onRestoreHistory,
   onDeleteHistory,
@@ -55,32 +60,50 @@ export const Header: React.FC<HeaderProps> = ({
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
-  const versionLabel = health?.version ? `v${health.version}` : 'v1.0.8';
+  const versionLabel = health?.version ? `v${health.version}` : 'v1.0.9';
   const googleConnected = Boolean(health?.googleConnected);
 
   return (
     <header className="sticky top-0 z-30 border-b border-canvas-border bg-canvas-surface/95 backdrop-blur-sm">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-        {/* Left: Logo + Version + Compact System Status Indicator */}
+        {/* Left: Logo (Turtle or Frog) + Version + Compact System Status Indicator */}
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white shadow-sm">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-5 w-5"
-              aria-hidden="true"
-            >
-              <path d="M12 10c-3.87 0-7 2.46-7 5.5V17h14v-1.5c0-3.04-3.13-5.5-7-5.5Z" />
-              <path d="M19 15.5c1.66 0 3-.9 3-2s-1.34-2-3-2" />
-              <path d="M5 15.5c-1.5 0-2.5-.67-3-1.5" />
-              <path d="M8 17v2" />
-              <path d="M16 17v2" />
-              <path d="M9.5 10.4A5 5 0 0 1 12 10c.9 0 1.74.19 2.5.5" />
-            </svg>
+            {mascot === 'frog' ? (
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-5 w-5"
+                aria-hidden="true"
+              >
+                <circle cx="8.5" cy="7.5" r="2" />
+                <circle cx="15.5" cy="7.5" r="2" />
+                <path d="M5 14c0-3 3.1-5 7-5s7 2 7 5c0 2.8-3.1 4.5-7 4.5S5 16.8 5 14Z" />
+                <path d="M9 14.5c1.5 1 4.5 1 6 0" />
+              </svg>
+            ) : (
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-5 w-5"
+                aria-hidden="true"
+              >
+                <path d="M12 10c-3.87 0-7 2.46-7 5.5V17h14v-1.5c0-3.04-3.13-5.5-7-5.5Z" />
+                <path d="M19 15.5c1.66 0 3-.9 3-2s-1.34-2-3-2" />
+                <path d="M5 15.5c-1.5 0-2.5-.67-3-1.5" />
+                <path d="M8 17v2" />
+                <path d="M16 17v2" />
+                <path d="M9.5 10.4A5 5 0 0 1 12 10c.9 0 1.74.19 2.5.5" />
+              </svg>
+            )}
           </div>
 
           <div>
@@ -117,7 +140,7 @@ export const Header: React.FC<HeaderProps> = ({
                   health ? 'bg-brand-500' : 'bg-amber-400'
                 }`}
               />
-              <span>Система работает штатно</span>
+              <span>{t.systemHealthy}</span>
             </div>
           </div>
         </div>
@@ -134,7 +157,7 @@ export const Header: React.FC<HeaderProps> = ({
               title="Недавние поиски и автосохранённые черновики"
             >
               <History className="h-3.5 w-3.5 text-ink-secondary" />
-              <span>История поисков</span>
+              <span>{t.searchHistory}</span>
               {historyItems.length > 0 && (
                 <span className="rounded-full bg-canvas-subtle px-1.5 text-[10px] font-bold text-ink">
                   {historyItems.length}
@@ -147,7 +170,7 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="absolute right-0 mt-1.5 w-80 sm:w-96 rounded-xl border border-canvas-border bg-white shadow-elevated z-50 overflow-hidden">
                 <div className="flex items-center justify-between border-b border-canvas-border bg-canvas/60 px-3.5 py-2.5">
                   <span className="text-xs font-bold text-ink">
-                    Недавние поиски ({historyItems.length})
+                    {t.recentSearches} ({historyItems.length})
                   </span>
                   {historyItems.length > 0 && (
                     <button
@@ -158,7 +181,7 @@ export const Header: React.FC<HeaderProps> = ({
                       }}
                       className="text-[11px] font-medium text-red-600 hover:underline"
                     >
-                      Очистить
+                      {t.clear}
                     </button>
                   )}
                 </div>
@@ -166,7 +189,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <div className="max-h-80 overflow-y-auto divide-y divide-canvas-border">
                   {historyItems.length === 0 ? (
                     <div className="p-5 text-center text-xs text-ink-muted">
-                      История поисков пока пуста
+                      {t.historyEmpty}
                     </div>
                   ) : (
                     historyItems.slice(0, 12).map((item) => {
@@ -235,7 +258,7 @@ export const Header: React.FC<HeaderProps> = ({
           {googleConnected ? (
             <div className="inline-flex items-center rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1.5 text-xs font-medium text-brand-800">
               <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-brand-600" />
-              <span id="google-status-pill">Google подключен</span>
+              <span id="google-status-pill">{t.googleConnected}</span>
               <button
                 id="btn-disconnect-google"
                 type="button"
@@ -255,7 +278,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
             >
               <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
-              <span id="google-status-pill">Подключить Google</span>
+              <span id="google-status-pill">{t.connectGoogle}</span>
             </button>
           )}
 
@@ -264,10 +287,10 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={() => onOpenHelp('quickstart')}
             className="vt-btn-secondary py-1.5 px-2.5 text-xs"
-            title="Инструкция"
+            title={t.help}
           >
             <HelpCircle className="h-4 w-4 text-ink-secondary" />
-            <span className="hidden md:inline">Инструкция</span>
+            <span className="hidden md:inline">{t.help}</span>
           </button>
 
           <button
@@ -275,10 +298,10 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={onOpenSettings}
             className="vt-btn-secondary py-1.5 px-2.5 text-xs font-semibold"
-            title="Настройки"
+            title={t.settings}
           >
             <Settings className="h-4 w-4 text-ink-secondary" />
-            <span>Настройки</span>
+            <span>{t.settings}</span>
           </button>
 
           <button
@@ -286,10 +309,10 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={onStopApp}
             className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
-            title="Остановить приложение и контейнер"
+            title={t.stop}
           >
             <Power className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Остановить</span>
+            <span className="hidden sm:inline">{t.stop}</span>
           </button>
         </div>
       </div>

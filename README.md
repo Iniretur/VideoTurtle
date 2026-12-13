@@ -1,41 +1,86 @@
 # 🐢 VideoTurtle
 
-> **Русская документация (Russian Guide):** [README.ru.md](./README.ru.md)
+> **Documentation Languages:** **English** · [Русский](./README.ru.md) · [Українська](./README.uk.md)
 
-**VideoTurtle** is a local, Human-in-the-Loop Content Research & Compilation Web Application built for YouTube content researchers. It runs inside a **single Docker Desktop container** (with automatic Node.js fallback) and uses **only 100% free-forever services and built-in tools**—no paid APIs or credit-card-gated subscriptions.
-
----
-
-## Key Highlights
-
-- **Docker Desktop Ready (Zero Dependency Hell):** Double-click `start.bat` (Windows) or `start.command` (macOS) to automatically build and start the container via `docker compose up -d --build`. All your settings and OAuth tokens stay safely in `./data/`.
-- **100% Free-Forever Architecture:**
-  - **Built-in Free Origin Finder:** Extracts creator/brand URLs from video descriptions, searches official YouTube channels via free YouTube Data API v3, queries open web directories, and provides 1-click free Google Lens / Yandex Images / TinEye links. No SerpApi or paid Cloud Vision required.
-  - **Free AI Descriptions:** Uses **Google Gemini Free Tier** (`aistudio.google.com`, no credit card), **Local Ollama** (100% offline), or a **Built-in zero-key Russian template generator** as an automatic fallback.
-- **Non-Blocking Setup with In-App Instructions:** The app works out of the box even before configuring keys. Unconfigured modules simply show `"не настроено"` with **step-by-step instructions built right into the UI** (you don't need to open this README each time!).
-- **100% Russian User Interface:** Clean, minimalist workspace with exact Google Docs export (`Heading 3` -> `<= 2 sentences` -> link + optional `- ориг` -> `credit:` -> subscribers -> resized image `<= 450pt`) and 1-click **"Копировать текст"** fallback.
+**VideoTurtle** is a local, Human-in-the-Loop Content Research & Compilation Web Application built for YouTube content researchers. It runs in a **Docker Desktop container** with a persistent `videoturtle_data` volume and uses **only 100% free-forever services**.
 
 ---
 
-## 1. Quick Installation (Windows / macOS)
+## ⚡ Quick Start (2 Steps Only!)
 
-1. Install **Docker Desktop** ([https://www.docker.com/products/docker-desktop/](https://www.docker.com/products/docker-desktop/)) and make sure it is running. *(Alternatively, Node.js 20+ works too.)*
-2. Download `VideoTurtle-vX.Y.Z.zip` from **GitHub Releases** and extract it to a folder (e.g. `Documents\VideoTurtle`).
-3. Double-click **`start.bat`** (Windows) or **`start.command`** (macOS/Linux).
-4. Your browser opens `http://localhost:3000`. Use **`stop.bat`** (or `docker compose down`) to stop the container.
+You do **not** need to install Node.js, edit `.env`, or manually download archives on every update:
 
----
+1. Install and start **[Docker Desktop](https://www.docker.com/products/docker-desktop/)**.
+2. Go to **[GitHub Releases](https://github.com/Iniretur/VideoTurtle/releases)** and download **just `start.bat`** (Windows) or **`start.command`** (macOS/Linux) — or the full `.zip` archive.
+3. Put `start.bat` in any folder and double-click it.
 
-## 2. Configuration (Inside the App UI)
-
-All setup instructions are embedded directly inside **«Настройки»** in the app:
-- **YouTube Data API v3** (Free, optional — enables subscriber counts & channel search).
-- **Google Gemini API** (Free at `aistudio.google.com/apikey`) or **Local Ollama** or **Built-in Template**.
-- **Google Docs OAuth 2.0** (Free, optional — upload `credentials.json` in **«Настройки»**; remember to add your Gmail to **Test users** on the OAuth Consent Screen to avoid Error 403).
+> 💡 **What happens automatically:** `start.bat` checks GitHub Releases for the latest version, downloads and unpacks it if needed, starts the container with the persistent `videoturtle_data` Docker volume (your keys, search history, theme, and Google login **never reset**), and opens `http://localhost:3000`.
 
 ---
 
-## 3. Safe Updates & Troubleshooting
+## 📖 Daily Workflow & Features
 
-- **Updating:** Stop VideoTurtle (`stop.bat`), run `update.bat` / `update.command` (or extract the new `.zip` over your folder), and run `start.bat` again. Your `data/` folder (`config.json`, `tokens.json`) is excluded from release archives and preserved.
-- **Troubleshooting:** Full solutions for Error 403 (`Test users`), `redirect_uri_mismatch`, expired 7-day test tokens, SmartScreen/Gatekeeper warnings, and port conflicts are available directly in the in-app **«Справка»** modal.
+<details>
+<summary><strong>1. Three Search Modes & Automatic URL Timecode Extraction</strong></summary>
+
+- **By Video URL:** Paste any YouTube, Shorts, TikTok, or Instagram link. Embedded timestamps (`?t=765`, `&t=12m45s`) automatically populate the timecode field.
+- **Search by Screenshots (1–4 photos):** Upload 1–4 angles of a product without needing a video URL.
+- **Search by Product Name:** Enter a product name directly to generate its description and trace official sources.
+
+</details>
+
+<details>
+<summary><strong>2. Multi-Angle Frame Grid (1–4 Slots) & Clean Frame Capture</strong></summary>
+
+- Open the embedded preview player at the URL timecode or load a local MP4/WebM video file and scrub to any frame.
+- Click **Capture Frame** (`Сделать скриншот кадра`) to extract a clean raw frame without player UI overlays.
+- Upload 1–4 angles via drag-and-drop, file picker, or `Ctrl+V`, and select 1 or 2 screenshots for export to Google Docs.
+
+</details>
+
+<details>
+<summary><strong>3. Multi-Platform Origin Search & Free AI Descriptions</strong></summary>
+
+- Searches **YouTube, Instagram, Facebook, TikTok, and Web** with match confidence percentages and 1-click **Google Lens / Bing Visual Search / Yandex Images** links.
+- Generates concise `<= 2 sentence` descriptions using **Google Gemini Free Tier** (`gemini-3.5-flash-lite`), **Local Ollama** (container + basic UI on port `3001`), or the **Built-in zero-key template**.
+
+</details>
+
+---
+
+## 🔑 Customization, API Keys & Troubleshooting
+
+<details>
+<summary><strong>Appearance: Dark Theme, Frog Mascot & Russian/Ukrainian UI</strong></summary>
+
+In **Settings → 0. Appearance & Language**, you can switch at any time:
+- **Theme:** Light / Dark
+- **Mascot:** Turtles / Frogs (replaces all turtles across the header and update banner with frogs!)
+- **Language:** Russian (`Русский`) / Ukrainian (`Українська`)
+
+</details>
+
+<details>
+<summary><strong>Free API Setup (Google Cloud, Gemini, OAuth credentials.json)</strong></summary>
+
+1. **Google Cloud (`console.cloud.google.com`):** Enable **YouTube Data API v3**, **Google Docs API**, and **Google Drive API**. Create an API key for YouTube.
+2. **OAuth Consent Screen:** Choose *External* and **add your Gmail to Test users** (prevents Error 403). Create a *Web application* OAuth Client ID with redirect URI `http://localhost:3000/api/auth/google/callback`, download JSON, and upload via **«Загрузить credentials.json»** in Settings.
+3. **Google Gemini (`aistudio.google.com/apikey`):** Create a free API key (no credit card required).
+
+</details>
+
+<details>
+<summary><strong>Local Ollama Container + Basic UI on Port 3001</strong></summary>
+
+Run **`start-ollama.bat`** (or `start.bat --ollama`) to start `videoturtle` (`3000`), `ollama` (`11434`), and `ollama-ui` (**port `3001`**). Open `http://localhost:3001` to pull models like `qwen2.5:3b` and select **Local Ollama** in Settings.
+
+</details>
+
+<details>
+<summary><strong>In-App Background Updates & Troubleshooting</strong></summary>
+
+- **In-App Updates:** When a new release is detected, an animated turtle (or frog) crawls in from the edge of the screen with a flag, showing Russian release notes, a **Download Update** button, and an **Install** button.
+- **Error 403 (`Access blocked`):** Add your Gmail to **Test users** on the OAuth Consent Screen.
+- **Stop Container:** Click **«Остановить» / «Зупинити»** in the header or run `stop.bat`.
+
+</details>

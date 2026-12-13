@@ -11,8 +11,12 @@ import { SettingsDrawer } from './components/SettingsDrawer';
 import { HelpModal, HelpTab } from './components/HelpModal';
 import { PatchNotesModal } from './components/PatchNotesModal';
 import { UpdateTurtleBanner } from './components/UpdateTurtleBanner';
+import { UI_STRINGS } from './i18n/translations';
 import type {
+  AppLanguage,
+  AppMascot,
   AppSettings,
+  AppTheme,
   CandidateFrame,
   FreeReverseSearchLink,
   HealthResponse,
@@ -31,6 +35,10 @@ interface ToastNotice {
 export const App: React.FC = () => {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [settings, setSettings] = useState<AppSettings | null>(null);
+  const [theme, setTheme] = useState<AppTheme>('light');
+  const [mascot, setMascot] = useState<AppMascot>('turtle');
+  const [language, setLanguage] = useState<AppLanguage>('ru');
+  const t = UI_STRINGS[language] || UI_STRINGS.ru;
   const [defaultPrompt, setDefaultPrompt] = useState('');
   const [oauthRedirectUri, setOauthRedirectUri] = useState('');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -112,6 +120,9 @@ export const App: React.FC = () => {
         // localStorage unavailable
       }
       setSettings(settingsRes.settings);
+      if (settingsRes.settings.theme) setTheme(settingsRes.settings.theme);
+      if (settingsRes.settings.mascot) setMascot(settingsRes.settings.mascot);
+      if (settingsRes.settings.language) setLanguage(settingsRes.settings.language);
       setDefaultPrompt(settingsRes.defaults.aiPromptTemplate);
       setOauthRedirectUri(settingsRes.oauthRedirectUri);
       setHistoryItems(historyRes.items || []);
@@ -128,6 +139,10 @@ export const App: React.FC = () => {
       });
     }
   }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+  }, [theme]);
 
   useEffect(() => {
     loadBootstrapData();
@@ -816,6 +831,8 @@ export const App: React.FC = () => {
       <Header
         health={health}
         historyItems={historyItems}
+        mascot={mascot}
+        t={t}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onRestoreHistory={handleRestoreHistoryItem}
         onDeleteHistory={handleDeleteHistoryItem}
@@ -900,6 +917,7 @@ export const App: React.FC = () => {
           productNameQuery={productNameQuery}
           isAnalyzing={isAnalyzing}
           hasScreenshots={frames.length > 0}
+          t={t}
           onModeChange={setSearchMode}
           onUrlChange={setInputUrl}
           onTopicChange={setTopicOrTimestamp}
@@ -991,9 +1009,18 @@ export const App: React.FC = () => {
         initialSettings={settings}
         defaultPrompt={defaultPrompt}
         oauthRedirectUri={oauthRedirectUri}
+        t={t}
         onClose={() => setIsSettingsOpen(false)}
+        onPreviewAppearance={(patch) => {
+          if (patch.theme) setTheme(patch.theme);
+          if (patch.mascot) setMascot(patch.mascot);
+          if (patch.language) setLanguage(patch.language);
+        }}
         onSaved={(updated) => {
           setSettings(updated);
+          if (updated.theme) setTheme(updated.theme);
+          if (updated.mascot) setMascot(updated.mascot);
+          if (updated.language) setLanguage(updated.language);
           if (updated.defaultGoogleDocId && !targetDocId) {
             setTargetDocId(updated.defaultGoogleDocId);
           }
@@ -1010,7 +1037,7 @@ export const App: React.FC = () => {
 
       <PatchNotesModal
         isOpen={isPatchNotesOpen}
-        currentVersion={health?.version || '1.0.9'}
+        currentVersion={health?.version || '1.1.0'}
         onClose={() => {
           setIsPatchNotesOpen(false);
           if (health?.version) {
@@ -1029,6 +1056,8 @@ export const App: React.FC = () => {
           releaseUrl={health.releaseUrl}
           releaseNotes={health.releaseNotes}
           updateStatus={updateStatus}
+          mascot={mascot}
+          t={t}
           onDownload={handleDownloadUpdate}
           onInstall={handleInstallUpdate}
           onDismiss={() => setUpdateDismissed(true)}

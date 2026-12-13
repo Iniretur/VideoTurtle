@@ -99,4 +99,27 @@ describe('Settings Persistence & credentials.json Parser', () => {
     );
     expect(importRes.body.settings.googleClientSecret).toBe('GOCSPX-imported');
   });
+
+  it('persists theme, mascot, and language settings via POST /api/settings', async () => {
+    const configManager = new ConfigManager(tmpDir);
+    const app = createApp({ configManager, disableRateLimit: true });
+
+    const saveRes = await request(app)
+      .post('/api/settings')
+      .send({
+        theme: 'dark',
+        mascot: 'frog',
+        language: 'uk',
+      });
+
+    expect(saveRes.status).toBe(200);
+    expect(saveRes.body.settings.theme).toBe('dark');
+    expect(saveRes.body.settings.mascot).toBe('frog');
+    expect(saveRes.body.settings.language).toBe('uk');
+
+    const reloaded = new ConfigManager(tmpDir).getSettings();
+    expect(reloaded.theme).toBe('dark');
+    expect(reloaded.mascot).toBe('frog');
+    expect(reloaded.language).toBe('uk');
+  });
 });

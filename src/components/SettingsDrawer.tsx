@@ -16,15 +16,28 @@ import {
   X,
 } from 'lucide-react';
 import { apiClient } from '../api/client';
-import type { AiProvider, AppSettings } from '../types';
+import type {
+  AiProvider,
+  AppLanguage,
+  AppMascot,
+  AppSettings,
+  AppTheme,
+} from '../types';
+import type { UiStrings } from '../i18n/translations';
 
 interface SettingsDrawerProps {
   isOpen: boolean;
   initialSettings: AppSettings | null;
   defaultPrompt: string;
   oauthRedirectUri: string;
+  t: UiStrings;
   onClose: () => void;
   onSaved: (updated: AppSettings) => void;
+  onPreviewAppearance?: (patch: {
+    theme?: AppTheme;
+    mascot?: AppMascot;
+    language?: AppLanguage;
+  }) => void;
 }
 
 type TestTarget = 'youtube' | 'gemini' | 'ollama' | 'oauth';
@@ -177,6 +190,9 @@ const EMPTY_SETTINGS: AppSettings = {
   aiPromptTemplate: '',
   defaultGoogleDocId: '',
   port: 3000,
+  theme: 'light',
+  mascot: 'turtle',
+  language: 'ru',
 };
 
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
@@ -184,8 +200,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   initialSettings,
   defaultPrompt,
   oauthRedirectUri,
+  t,
   onClose,
   onSaved,
+  onPreviewAppearance,
 }) => {
   const [form, setForm] = useState<AppSettings>(initialSettings || EMPTY_SETTINGS);
   const [testStatuses, setTestStatuses] = useState<Partial<Record<TestTarget, TestStatus>>>({});
@@ -326,6 +344,72 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 <span>{banner.text}</span>
               </div>
             )}
+
+            {/* 0. Appearance, Mascot & Language */}
+            <div className="space-y-3 rounded-xl border border-canvas-border bg-canvas/45 p-4">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-ink-secondary">
+                {t.appearanceSection}
+              </h3>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label htmlFor="select-app-theme" className="vt-label">
+                    {t.themeLabel}
+                  </label>
+                  <select
+                    id="select-app-theme"
+                    value={form.theme || 'light'}
+                    onChange={(e) => {
+                      const val = e.target.value as AppTheme;
+                      updateField('theme', val);
+                      onPreviewAppearance?.({ theme: val });
+                    }}
+                    className="vt-input text-xs font-medium"
+                  >
+                    <option value="light">{t.themeLight}</option>
+                    <option value="dark">{t.themeDark}</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="select-app-mascot" className="vt-label">
+                    {t.mascotLabel}
+                  </label>
+                  <select
+                    id="select-app-mascot"
+                    value={form.mascot || 'turtle'}
+                    onChange={(e) => {
+                      const val = e.target.value as AppMascot;
+                      updateField('mascot', val);
+                      onPreviewAppearance?.({ mascot: val });
+                    }}
+                    className="vt-input text-xs font-medium"
+                  >
+                    <option value="turtle">{t.mascotTurtle}</option>
+                    <option value="frog">{t.mascotFrog}</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="select-app-language" className="vt-label">
+                    {t.languageLabel}
+                  </label>
+                  <select
+                    id="select-app-language"
+                    value={form.language || 'ru'}
+                    onChange={(e) => {
+                      const val = e.target.value as AppLanguage;
+                      updateField('language', val);
+                      onPreviewAppearance?.({ language: val });
+                    }}
+                    className="vt-input text-xs font-medium"
+                  >
+                    <option value="ru">Русский</option>
+                    <option value="uk">Українська</option>
+                  </select>
+                </div>
+              </div>
+            </div>
 
             {/* 1. YouTube Data API v3 */}
             <div className="space-y-2.5">

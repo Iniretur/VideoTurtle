@@ -9,13 +9,16 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
-import type { UpdateStatus } from '../types';
+import type { AppMascot, UpdateStatus } from '../types';
+import type { UiStrings } from '../i18n/translations';
 
 interface UpdateTurtleBannerProps {
   latestVersion: string;
   releaseUrl: string;
   releaseNotes?: string;
   updateStatus: UpdateStatus;
+  mascot: AppMascot;
+  t: UiStrings;
   onDownload: () => void;
   onInstall: () => void;
   onDismiss: () => void;
@@ -49,6 +52,8 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
   releaseUrl,
   releaseNotes,
   updateStatus,
+  mascot,
+  t,
   onDownload,
   onInstall,
   onDismiss,
@@ -63,16 +68,15 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
       role="status"
       aria-live="polite"
     >
-      {/* Expandable Russian Update Card */}
       {expanded && (
         <div className="w-80 sm:w-96 rounded-2xl border border-brand-200 bg-white p-4 shadow-elevated">
           <div className="flex items-start justify-between gap-2">
             <div>
               <span className="inline-flex items-center rounded-md bg-brand-50 px-2 py-0.5 font-mono text-[11px] font-bold text-brand-700 border border-brand-200">
-                Новая версия v{latestVersion}
+                v{latestVersion}
               </span>
               <h3 className="mt-1 text-sm font-bold text-ink">
-                Доступно обновление VideoTurtle!
+                {t.updateAvailableTitle}
               </h3>
             </div>
             <button
@@ -87,7 +91,7 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
 
           <div className="mt-2.5 rounded-lg border border-canvas-border bg-canvas/55 p-2.5">
             <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-secondary">
-              Список изменений:
+              {t.changelogTitle}
             </p>
             <ul className="list-disc space-y-1 pl-4 text-xs text-ink-secondary">
               {changelogLines.map((line, i) => (
@@ -101,7 +105,7 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
               <div className="flex items-center justify-between text-xs font-medium text-brand-700">
                 <span className="inline-flex items-center gap-1.5">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Скачиваем обновление в фоне...
+                  {t.downloadingBg}
                 </span>
                 <span>{updateStatus.progressPercent}%</span>
               </div>
@@ -124,7 +128,7 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
             <div className="mt-3 space-y-2 rounded-lg border border-brand-200 bg-brand-50 p-2.5 text-xs text-brand-900">
               <div className="flex items-center gap-1.5 font-semibold">
                 <CheckCircle2 className="h-4 w-4 text-brand-600" />
-                <span>Обновление v{latestVersion} установлено!</span>
+                <span>{t.updateInstalledMsg}</span>
               </div>
               <button
                 id="btn-reload-after-update"
@@ -133,7 +137,7 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
                 className="vt-btn-primary w-full py-1.5 text-xs"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                <span>Перезагрузить страницу</span>
+                <span>{t.reloadPageBtn}</span>
               </button>
             </div>
           )}
@@ -147,7 +151,7 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
                 className="vt-btn-primary flex-1 py-2 text-xs"
               >
                 <Download className="h-3.5 w-3.5" />
-                <span>Скачать обновление</span>
+                <span>{t.downloadUpdateBtn}</span>
               </button>
             )}
 
@@ -159,7 +163,7 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
                 className="vt-btn-primary flex-1 py-2 text-xs"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
-                <span>Установить новую версию</span>
+                <span>{t.installUpdateBtn}</span>
               </button>
             )}
 
@@ -170,7 +174,7 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
                 className="vt-btn-primary flex-1 py-2 text-xs"
               >
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>Установка...</span>
+                <span>...</span>
               </button>
             )}
 
@@ -179,7 +183,7 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
               target="_blank"
               rel="noreferrer"
               className="vt-btn-secondary py-2 px-2.5 text-xs"
-              title="Открыть страницу релиза на GitHub"
+              title="GitHub Releases"
             >
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
@@ -187,12 +191,11 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
         </div>
       )}
 
-      {/* Animated Turtle Mascot carrying a Waving Flag */}
+      {/* Animated Mascot (Turtle or Frog) carrying a Waving Flag */}
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
         className="group flex items-center gap-2 rounded-full border border-brand-200 bg-white px-3 py-1.5 shadow-elevated transition-transform hover:scale-105"
-        title="Нажмите, чтобы открыть или свернуть уведомление об обновлении"
       >
         <svg
           width="66"
@@ -202,7 +205,6 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
           xmlns="http://www.w3.org/2000/svg"
           aria-hidden="true"
         >
-          {/* Waving Flag on the Turtle's Shell */}
           <g className="animate-flag-wave">
             <line x1="28" y1="16" x2="28" y2="2" stroke="#146C54" strokeWidth="2" strokeLinecap="round" />
             <path d="M29 3H58L53 8.5L58 14H29V3Z" fill="#146C54" />
@@ -217,29 +219,39 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
               v{latestVersion}
             </text>
           </g>
-          {/* Turtle Legs */}
-          <rect x="17" y="32" width="5" height="6" rx="2.5" fill="#1C8568" />
-          <rect x="33" y="32" width="5" height="6" rx="2.5" fill="#1C8568" />
-          {/* Turtle Tail */}
-          <path d="M41 29L47 30L42 33Z" fill="#1C8568" />
-          {/* Turtle Head (facing left, crawling in from right edge) */}
-          <circle cx="11" cy="25" r="5.5" fill="#1C8568" />
-          <circle cx="9.5" cy="24" r="1.1" fill="#FFFFFF" />
-          {/* Turtle Shell */}
-          <path
-            d="M15 30C15 20.6 21.5 14 29 14C36.5 14 43 20.6 43 30H15Z"
-            fill="#146C54"
-          />
-          <path
-            d="M21 28C21 22.5 24.5 18.5 29 18.5C33.5 18.5 37 22.5 37 28"
-            stroke="#A8D7C9"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
+          {mascot === 'frog' ? (
+            <>
+              <ellipse cx="27" cy="30" rx="14" ry="8" fill="#1C8568" />
+              <circle cx="19" cy="21" r="4" fill="#1C8568" />
+              <circle cx="27" cy="20" r="4" fill="#1C8568" />
+              <circle cx="18.5" cy="20.5" r="1.4" fill="#FFFFFF" />
+              <circle cx="26.5" cy="19.5" r="1.4" fill="#FFFFFF" />
+              <path d="M36 33C42 33 45 36 42 38H34" stroke="#146C54" strokeWidth="3" strokeLinecap="round" />
+              <rect x="17" y="34" width="4" height="5" rx="2" fill="#146C54" />
+            </>
+          ) : (
+            <>
+              <rect x="17" y="32" width="5" height="6" rx="2.5" fill="#1C8568" />
+              <rect x="33" y="32" width="5" height="6" rx="2.5" fill="#1C8568" />
+              <path d="M41 29L47 30L42 33Z" fill="#1C8568" />
+              <circle cx="11" cy="25" r="5.5" fill="#1C8568" />
+              <circle cx="9.5" cy="24" r="1.1" fill="#FFFFFF" />
+              <path
+                d="M15 30C15 20.6 21.5 14 29 14C36.5 14 43 20.6 43 30H15Z"
+                fill="#146C54"
+              />
+              <path
+                d="M21 28C21 22.5 24.5 18.5 29 18.5C33.5 18.5 37 22.5 37 28"
+                stroke="#A8D7C9"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </>
+          )}
         </svg>
 
         <span className="text-xs font-bold text-brand-700">
-          Обновление v{latestVersion}
+          v{latestVersion}
         </span>
         {expanded ? (
           <ChevronDown className="h-3.5 w-3.5 text-ink-muted" />

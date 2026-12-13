@@ -9,7 +9,7 @@ services:
     ports:
       - "${PORT:-3000}:3000"
     volumes:
-      - "${VIDEOTURTLE_DATA_HOST:-./data}:/app/data"
+      - videoturtle_data:/app/data
     environment:
       - PORT=3000
       - VIDEOTURTLE_DATA_DIR=/app/data
@@ -44,4 +44,5 @@ services:
     restart: "no"
 
 volumes:
+  videoturtle_data:
   ollama_models:

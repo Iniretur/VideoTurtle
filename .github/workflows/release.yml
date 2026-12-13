@@ -54,7 +54,12 @@ jobs:
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          files: release/VideoTurtle-${{ github.ref_name }}.zip
+          files: |
+            release/VideoTurtle-${{ github.ref_name }}.zip
+            start.bat
+            start-ollama.bat
+            stop.bat
+            start.command
           generate_release_notes: true
           body: |
             ## 🐢 VideoTurtle ${{ github.ref_name }}

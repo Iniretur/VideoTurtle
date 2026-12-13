@@ -7,6 +7,7 @@ import {
   Search,
 } from 'lucide-react';
 import type { SearchMode } from '../types';
+import { UI_STRINGS, type UiStrings } from '../i18n/translations';
 
 interface AnalyzeBarProps {
   mode: SearchMode;
@@ -15,6 +16,7 @@ interface AnalyzeBarProps {
   productNameQuery: string;
   isAnalyzing: boolean;
   hasScreenshots: boolean;
+  t?: UiStrings;
   onModeChange: (mode: SearchMode) => void;
   onUrlChange: (val: string) => void;
   onTopicChange: (val: string) => void;
@@ -68,6 +70,7 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
   productNameQuery,
   isAnalyzing,
   hasScreenshots,
+  t = UI_STRINGS.ru,
   onModeChange,
   onUrlChange,
   onTopicChange,
@@ -105,7 +108,7 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
           }`}
         >
           <LinkIcon className="h-3.5 w-3.5 text-brand-600" />
-          <span>По ссылке на видео</span>
+          <span>{t.tabUrl}</span>
         </button>
 
         <button
@@ -121,7 +124,7 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
           }`}
         >
           <ImageIcon className="h-3.5 w-3.5 text-brand-600" />
-          <span>Поиск по скриншотам (1–4 фото)</span>
+          <span>{t.tabScreenshots}</span>
         </button>
 
         <button
@@ -137,7 +140,7 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
           }`}
         >
           <Search className="h-3.5 w-3.5 text-brand-600" />
-          <span>Поиск по названию продукта</span>
+          <span>{t.tabName}</span>
         </button>
       </div>
 
@@ -147,7 +150,7 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
           <form onSubmit={onAnalyze} className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-start">
             <div className="md:col-span-6">
               <label htmlFor="video-url-input" className="vt-label">
-                Ссылка на видео
+                {t.videoUrlLabel}
               </label>
               <div className="relative">
                 <LinkIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
@@ -166,7 +169,7 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
 
             <div className="md:col-span-4">
               <label htmlFor="topic-timestamp-input" className="vt-label">
-                Таймкод (напр. 12:45)
+                {t.timecodeLabel}
               </label>
               <div className="relative">
                 <Clock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
@@ -175,13 +178,13 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
                   type="text"
                   value={topicOrTimestamp}
                   onChange={(e) => onTopicChange(e.target.value)}
-                  placeholder="12:45 или Название 12:45"
+                  placeholder="12:45"
                   className="vt-input pl-9"
                   disabled={isAnalyzing}
                 />
               </div>
               <p className="mt-1 text-[11px] text-ink-muted">
-                Анализ кадра с момента таймкода (+5–10 сек)
+                {t.timecodeHint}
               </p>
             </div>
 
@@ -195,12 +198,12 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
                 {isAnalyzing ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Анализ...</span>
+                    <span>{t.analyzingBtn}</span>
                   </>
                 ) : (
                   <>
                     <Search className="h-4 w-4" />
-                    <span>Анализировать</span>
+                    <span>{t.analyzeBtn}</span>
                   </>
                 )}
               </button>

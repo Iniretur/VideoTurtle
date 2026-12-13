@@ -1,5 +1,8 @@
 export type AiProvider = 'gemini' | 'ollama' | 'builtin';
 export type SearchMode = 'url' | 'screenshots' | 'name';
+export type AppTheme = 'light' | 'dark';
+export type AppMascot = 'turtle' | 'frog';
+export type AppLanguage = 'ru' | 'uk';
 
 export interface AppSettings {
   youtubeApiKey: string;
@@ -13,6 +16,9 @@ export interface AppSettings {
   aiPromptTemplate: string;
   defaultGoogleDocId: string;
   port: number;
+  theme?: AppTheme;
+  mascot?: AppMascot;
+  language?: AppLanguage;
 }
 
 export interface HealthResponse {

@@ -16,11 +16,63 @@
     --brand-hover: #0f5441;
   }
 
+  html.dark {
+    --canvas-bg: #121517;
+    --surface-bg: #1a1e22;
+    --surface-subtle: #23282e;
+    --border-subtle: #2d333b;
+    --border-strong: #3e4650;
+    --ink-primary: #f0f3f6;
+    --ink-secondary: #c4cbd4;
+    --ink-muted: #8b949e;
+    color-scheme: dark;
+  }
+
   body {
     background-color: var(--canvas-bg);
     color: var(--ink-primary);
     font-family: 'Golos Text', Inter, system-ui, -apple-system, sans-serif;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  }
+
+  html.dark .bg-white,
+  html.dark .bg-canvas-surface\/95 {
+    background-color: var(--surface-bg) !important;
+  }
+
+  html.dark .bg-canvas,
+  html.dark .bg-canvas\/40,
+  html.dark .bg-canvas\/45,
+  html.dark .bg-canvas\/50,
+  html.dark .bg-canvas\/55,
+  html.dark .bg-canvas\/60,
+  html.dark .bg-canvas\/70 {
+    background-color: var(--canvas-bg) !important;
+  }
+
+  html.dark .bg-canvas-subtle,
+  html.dark .bg-canvas-subtle\/60 {
+    background-color: var(--surface-subtle) !important;
+  }
+
+  html.dark .border-canvas-border {
+    border-color: var(--border-subtle) !important;
+  }
+
+  html.dark .border-canvas-borderStrong {
+    border-color: var(--border-strong) !important;
+  }
+
+  html.dark .text-ink {
+    color: var(--ink-primary) !important;
+  }
+
+  html.dark .text-ink-secondary {
+    color: var(--ink-secondary) !important;
+  }
+
+  html.dark .text-ink-muted {
+    color: var(--ink-muted) !important;
   }
 }
 
