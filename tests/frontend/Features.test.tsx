@@ -243,4 +243,114 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     await user.click(screen.getByRole('button', { name: /Понятно/i }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('restores cached theme, mascot, language, and cursors from localStorage on startup', async () => {
+    window.localStorage.setItem(
+      'videoturtle_appearance_cache',
+      JSON.stringify({
+        theme: 'dark',
+        mascot: 'frog',
+        language: 'uk',
+        cursorDefault: 'gta5-arrow',
+        cursorPointer: 'gta5-hand',
+      })
+    );
+
+    render(<App />);
+
+    expect(await screen.findByRole('button', { name: /Налаштування/i })).toBeInTheDocument();
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.documentElement.style.getPropertyValue('--vt-cursor-default')).toContain(
+      'data:image/svg+xml'
+    );
+    expect(document.documentElement.style.getPropertyValue('--vt-cursor-pointer')).toContain(
+      'data:image/svg+xml'
+    );
+  });
+
+  it('checks for updates out-of-turn via #btn-check-updates and opens banner without crawl animation', async () => {
+    const user = userEvent.setup();
+
+    fetchMock.mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/health') {
+        return new Response(
+          JSON.stringify({
+            status: 'ok',
+            version: '1.1.3',
+            latestVersion: null,
+            updateAvailable: false,
+            releaseUrl: 'https://github.com/Iniretur/VideoTurtle/releases',
+            googleConnected: false,
+            configuredKeys: { youtube: false, ai: false, googleOAuth: false },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url === '/api/health?refresh=1') {
+        return new Response(
+          JSON.stringify({
+            status: 'ok',
+            version: '1.1.3',
+            latestVersion: '1.2.0',
+            updateAvailable: true,
+            releaseUrl: 'https://github.com/Iniretur/VideoTurtle/releases/tag/v1.2.0',
+            releaseNotes: '- Мгновенная проверка обновлений',
+            googleConnected: false,
+            configuredKeys: { youtube: false, ai: false, googleOAuth: false },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url === '/api/settings' && (!init?.method || init.method === 'GET')) {
+        return new Response(
+          JSON.stringify({
+            settings: {
+              youtubeApiKey: '',
+              aiProvider: 'builtin',
+              geminiApiKey: '',
+              geminiModel: 'gemini-3.5-flash-lite',
+              ollamaUrl: 'http://localhost:11434',
+              ollamaModel: 'qwen2.5:3b',
+              googleClientId: '',
+              googleClientSecret: '',
+              aiPromptTemplate: 'Промпт',
+              defaultGoogleDocId: '',
+              port: 3000,
+              theme: 'light',
+              mascot: 'turtle',
+              language: 'ru',
+              cursorDefault: 'system',
+              cursorPointer: 'system',
+            },
+            defaults: {
+              geminiModel: 'gemini-3.5-flash-lite',
+              aiPromptTemplate: 'Промпт по умолчанию',
+            },
+            googleConnected: false,
+            oauthRedirectUri: 'http://localhost:3000/api/auth/google/callback',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      if (url === '/api/history') {
+        return new Response(JSON.stringify({ items: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ error: 'Not mocked' }), { status: 404 });
+    });
+
+    render(<App />);
+
+    const checkBtn = await screen.findByRole('button', { name: /Проверить обновления/i });
+    await user.click(checkBtn);
+
+    const banner = await screen.findByText('Доступно обновление VideoTurtle!');
+    expect(banner).toBeInTheDocument();
+    const bannerWrapper = document.getElementById('update-turtle-banner');
+    expect(bannerWrapper).not.toBeNull();
+    expect(bannerWrapper!.className).not.toContain('animate-turtle-crawl');
+  });
 });

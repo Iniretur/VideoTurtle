@@ -60,6 +60,8 @@ export interface UiStrings {
   cursorPointerLabel: string;
   saveSettingsBtn: string;
   closeBtn: string;
+  checkUpdatesBtn: string;
+  checkingUpdatesBtn: string;
   updateAvailableTitle: string;
   changelogTitle: string;
   downloadUpdateBtn: string;
@@ -132,6 +134,8 @@ export const UI_STRINGS: Record<AppLanguage, UiStrings> = {
     cursorPointerLabel: 'Курсор (при наведении)',
     saveSettingsBtn: 'Сохранить настройки',
     closeBtn: 'Закрыть',
+    checkUpdatesBtn: 'Проверить обновления',
+    checkingUpdatesBtn: 'Проверяем...',
     updateAvailableTitle: 'Доступно обновление VideoTurtle!',
     changelogTitle: 'Список изменений:',
     downloadUpdateBtn: 'Скачать обновление',
@@ -203,6 +207,8 @@ export const UI_STRINGS: Record<AppLanguage, UiStrings> = {
     cursorPointerLabel: 'Курсор (при наведенні)',
     saveSettingsBtn: 'Зберегти налаштування',
     closeBtn: 'Закрити',
+    checkUpdatesBtn: 'Перевірити оновлення',
+    checkingUpdatesBtn: 'Перевіряємо...',
     updateAvailableTitle: 'Доступне оновлення VideoTurtle!',
     changelogTitle: 'Список змін:',
     downloadUpdateBtn: 'Завантажити оновлення',

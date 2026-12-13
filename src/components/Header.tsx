@@ -8,6 +8,7 @@ import {
   History,
   Link2Off,
   Power,
+  RefreshCw,
   RotateCcw,
   Settings,
   ShieldAlert,
@@ -22,6 +23,8 @@ interface HeaderProps {
   historyItems: HistoryItem[];
   mascot: AppMascot;
   t: UiStrings;
+  isCheckingUpdates?: boolean;
+  onCheckUpdates?: () => void;
   onOpenSettings: () => void;
   onRestoreHistory: (item: HistoryItem) => void;
   onDeleteHistory: (id: string) => void;
@@ -38,6 +41,8 @@ export const Header: React.FC<HeaderProps> = ({
   historyItems,
   mascot,
   t,
+  isCheckingUpdates = false,
+  onCheckUpdates,
   onOpenSettings,
   onRestoreHistory,
   onDeleteHistory,
@@ -99,6 +104,24 @@ export const Header: React.FC<HeaderProps> = ({
                   <ArrowUpCircle className="h-3 w-3 text-amber-600" />
                   <span>v{health.latestVersion}</span>
                 </a>
+              )}
+
+              {onCheckUpdates && (
+                <button
+                  id="btn-check-updates"
+                  type="button"
+                  onClick={onCheckUpdates}
+                  disabled={isCheckingUpdates}
+                  className="inline-flex items-center gap-1 rounded-md border border-canvas-border bg-canvas-subtle px-2 py-0.5 text-[11px] font-medium text-ink-secondary transition-colors hover:border-brand-600 hover:text-brand-700 disabled:opacity-60"
+                  title={t.checkUpdatesBtn}
+                >
+                  <RefreshCw
+                    className={`h-3 w-3 ${isCheckingUpdates ? 'animate-spin text-brand-600' : ''}`}
+                  />
+                  <span className="hidden sm:inline">
+                    {isCheckingUpdates ? t.checkingUpdatesBtn : t.checkUpdatesBtn}
+                  </span>
+                </button>
               )}
             </div>
             <div className="flex items-center gap-1.5 text-[11px] text-ink-muted">

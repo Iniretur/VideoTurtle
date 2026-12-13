@@ -13,6 +13,7 @@ import { PatchNotesModal } from './components/PatchNotesModal';
 import { UpdateTurtleBanner } from './components/UpdateTurtleBanner';
 import { UI_STRINGS } from './i18n/translations';
 import { applyCursorStyles } from './utils/cursors';
+import { readAppearanceCache, writeAppearanceCache } from './utils/appearanceCache';
 import type {
   AppLanguage,
   AppMascot,
@@ -34,13 +35,14 @@ interface ToastNotice {
 }
 
 export const App: React.FC = () => {
+  const initialCache = readAppearanceCache();
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [settings, setSettings] = useState<AppSettings | null>(null);
-  const [theme, setTheme] = useState<AppTheme>('light');
-  const [mascot, setMascot] = useState<AppMascot>('turtle');
-  const [language, setLanguage] = useState<AppLanguage>('ru');
-  const [cursorDefault, setCursorDefault] = useState<string>('system');
-  const [cursorPointer, setCursorPointer] = useState<string>('system');
+  const [theme, setTheme] = useState<AppTheme>(initialCache.theme || 'light');
+  const [mascot, setMascot] = useState<AppMascot>(initialCache.mascot || 'turtle');
+  const [language, setLanguage] = useState<AppLanguage>(initialCache.language || 'ru');
+  const [cursorDefault, setCursorDefault] = useState<string>(initialCache.cursorDefault || 'system');
+  const [cursorPointer, setCursorPointer] = useState<string>(initialCache.cursorPointer || 'system');
   const t = UI_STRINGS[language] || UI_STRINGS.ru;
   const [defaultPrompt, setDefaultPrompt] = useState('');
   const [oauthRedirectUri, setOauthRedirectUri] = useState('');
@@ -51,6 +53,8 @@ export const App: React.FC = () => {
   const [notice, setNotice] = useState<ToastNotice | null>(null);
   const [isStopped, setIsStopped] = useState(false);
   const [updateDismissed, setUpdateDismissed] = useState(false);
+  const [isCheckingUpdates, setIsCheckingUpdates] = useState(false);
+  const [instantUpdateBanner, setInstantUpdateBanner] = useState(false);
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({
     state: 'idle',
     progressPercent: 0,
@@ -123,11 +127,26 @@ export const App: React.FC = () => {
         // localStorage unavailable
       }
       setSettings(settingsRes.settings);
-      if (settingsRes.settings.theme) setTheme(settingsRes.settings.theme);
-      if (settingsRes.settings.mascot) setMascot(settingsRes.settings.mascot);
-      if (settingsRes.settings.language) setLanguage(settingsRes.settings.language);
-      if (settingsRes.settings.cursorDefault) setCursorDefault(settingsRes.settings.cursorDefault);
-      if (settingsRes.settings.cursorPointer) setCursorPointer(settingsRes.settings.cursorPointer);
+      const cached = readAppearanceCache();
+      const nextTheme = cached.theme ?? settingsRes.settings.theme ?? 'light';
+      const nextMascot = cached.mascot ?? settingsRes.settings.mascot ?? 'turtle';
+      const nextLang = cached.language ?? settingsRes.settings.language ?? 'ru';
+      const nextCursorDefault =
+        cached.cursorDefault ?? settingsRes.settings.cursorDefault ?? 'system';
+      const nextCursorPointer =
+        cached.cursorPointer ?? settingsRes.settings.cursorPointer ?? 'system';
+      setTheme(nextTheme);
+      setMascot(nextMascot);
+      setLanguage(nextLang);
+      setCursorDefault(nextCursorDefault);
+      setCursorPointer(nextCursorPointer);
+      writeAppearanceCache({
+        theme: nextTheme,
+        mascot: nextMascot,
+        language: nextLang,
+        cursorDefault: nextCursorDefault,
+        cursorPointer: nextCursorPointer,
+      });
       setDefaultPrompt(settingsRes.defaults.aiPromptTemplate);
       setOauthRedirectUri(settingsRes.oauthRedirectUri);
       setHistoryItems(historyRes.items || []);
@@ -199,6 +218,30 @@ export const App: React.FC = () => {
     }, 700);
     return () => clearInterval(poll);
   }, [updateStatus.state]);
+
+  const handleCheckUpdates = async () => {
+    setIsCheckingUpdates(true);
+    try {
+      const freshHealth = await apiClient.refreshHealth();
+      setHealth(freshHealth);
+      if (freshHealth.updateAvailable && freshHealth.latestVersion) {
+        setInstantUpdateBanner(true);
+        setUpdateDismissed(false);
+      } else {
+        setNotice({
+          type: 'success',
+          text: `У вас уже установлена последняя версия v${freshHealth.version}.`,
+        });
+      }
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Не удалось проверить обновления.',
+      });
+    } finally {
+      setIsCheckingUpdates(false);
+    }
+  };
 
   const handleDownloadUpdate = async () => {
     try {
@@ -856,6 +899,8 @@ export const App: React.FC = () => {
         historyItems={historyItems}
         mascot={mascot}
         t={t}
+        isCheckingUpdates={isCheckingUpdates}
+        onCheckUpdates={handleCheckUpdates}
         onOpenSettings={() => setIsSettingsOpen(true)}
         onRestoreHistory={handleRestoreHistoryItem}
         onDeleteHistory={handleDeleteHistoryItem}
@@ -1038,6 +1083,7 @@ export const App: React.FC = () => {
           if (patch.language) setLanguage(patch.language);
           if (patch.cursorDefault) setCursorDefault(patch.cursorDefault);
           if (patch.cursorPointer) setCursorPointer(patch.cursorPointer);
+          writeAppearanceCache(patch);
         }}
         onSaved={(updated) => {
           setSettings(updated);
@@ -1046,6 +1092,13 @@ export const App: React.FC = () => {
           if (updated.language) setLanguage(updated.language);
           if (updated.cursorDefault) setCursorDefault(updated.cursorDefault);
           if (updated.cursorPointer) setCursorPointer(updated.cursorPointer);
+          writeAppearanceCache({
+            theme: updated.theme,
+            mascot: updated.mascot,
+            language: updated.language,
+            cursorDefault: updated.cursorDefault,
+            cursorPointer: updated.cursorPointer,
+          });
           if (updated.defaultGoogleDocId && !targetDocId) {
             setTargetDocId(updated.defaultGoogleDocId);
           }
@@ -1083,6 +1136,7 @@ export const App: React.FC = () => {
           updateStatus={updateStatus}
           mascot={mascot}
           t={t}
+          instant={instantUpdateBanner}
           onDownload={handleDownloadUpdate}
           onInstall={handleInstallUpdate}
           onDismiss={() => setUpdateDismissed(true)}

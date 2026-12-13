@@ -19,6 +19,7 @@ interface UpdateTurtleBannerProps {
   updateStatus: UpdateStatus;
   mascot: AppMascot;
   t: UiStrings;
+  instant?: boolean;
   onDownload: () => void;
   onInstall: () => void;
   onDismiss: () => void;
@@ -54,6 +55,7 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
   updateStatus,
   mascot,
   t,
+  instant = false,
   onDownload,
   onInstall,
   onDismiss,
@@ -64,7 +66,9 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
   return (
     <div
       id="update-turtle-banner"
-      className="fixed bottom-4 right-4 z-40 flex max-w-sm flex-col items-end gap-2 animate-turtle-crawl"
+      className={`fixed bottom-4 right-4 z-40 flex max-w-sm flex-col items-end gap-2 ${
+        instant ? '' : 'animate-turtle-crawl'
+      }`}
       role="status"
       aria-live="polite"
     >
