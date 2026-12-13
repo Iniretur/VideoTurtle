@@ -55,6 +55,7 @@ export interface UiStrings {
   mascotLabel: string;
   mascotTurtle: string;
   mascotFrog: string;
+  mascotSeal: string;
   languageLabel: string;
   cursorDefaultLabel: string;
   cursorPointerLabel: string;
@@ -129,6 +130,7 @@ export const UI_STRINGS: Record<AppLanguage, UiStrings> = {
     mascotLabel: 'Персонаж (маскот)',
     mascotTurtle: 'Черепашки',
     mascotFrog: 'Лягушки',
+    mascotSeal: 'Тюлени',
     languageLabel: 'Язык интерфейса',
     cursorDefaultLabel: 'Курсор (обычный)',
     cursorPointerLabel: 'Курсор (при наведении)',
@@ -202,6 +204,7 @@ export const UI_STRINGS: Record<AppLanguage, UiStrings> = {
     mascotLabel: 'Персонаж (маскот)',
     mascotTurtle: 'Черепашки',
     mascotFrog: 'Жабки',
+    mascotSeal: 'Тюлені',
     languageLabel: 'Мова інтерфейсу',
     cursorDefaultLabel: 'Курсор (звичайний)',
     cursorPointerLabel: 'Курсор (при наведенні)',

@@ -507,6 +507,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     >
                       <option value="turtle">{t.mascotTurtle}</option>
                       <option value="frog">{t.mascotFrog}</option>
+                      <option value="seal">{t.mascotSeal}</option>
                     </select>
                   </div>
 

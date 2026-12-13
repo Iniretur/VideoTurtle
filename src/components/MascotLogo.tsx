@@ -10,6 +10,70 @@ export const MascotLogo: React.FC<MascotLogoProps> = ({
   mascot = 'turtle',
   className = 'h-7 w-7',
 }) => {
+  if (mascot === 'seal') {
+    return (
+      <svg
+        viewBox="0 0 64 64"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className={className}
+        aria-hidden="true"
+      >
+        {/* Tail fin */}
+        <path
+          d="M12 43l-7-4c-1 4 0 8 3 10l6-3"
+          fill="#7D98B3"
+          stroke="#1E293B"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+        {/* Chubby seal body */}
+        <path
+          d="M12 45c0-11 9-23 22-25 10-1.5 18 5 18 14 0 9-7 16-20 16H18c-3.5 0-6-2-6-5Z"
+          fill="#9BB4CC"
+          stroke="#1E293B"
+          strokeWidth="2.4"
+          strokeLinejoin="round"
+        />
+        {/* Lighter belly & muzzle highlight */}
+        <ellipse cx="35" cy="43" rx="12" ry="6" fill="#D9E6F2" />
+        {/* Front flipper */}
+        <path
+          d="M27 41c-4 3-5 8-2 10 3 2 7-1 8-6"
+          fill="#829DB8"
+          stroke="#1E293B"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        {/* Big glossy eyes */}
+        <circle cx="38" cy="28" r="3.8" fill="#141B1F" />
+        <circle cx="48" cy="28" r="3.8" fill="#141B1F" />
+        <circle cx="39.2" cy="26.7" r="1.4" fill="#FFFFFF" />
+        <circle cx="49.2" cy="26.7" r="1.4" fill="#FFFFFF" />
+        {/* Rosy cheeks */}
+        <ellipse cx="34" cy="34" rx="2.8" ry="1.6" fill="#FDA4AF" opacity="0.8" />
+        <ellipse cx="51" cy="34" rx="2.6" ry="1.6" fill="#FDA4AF" opacity="0.8" />
+        {/* Snout & cute nose */}
+        <ellipse cx="44" cy="34.5" rx="6.5" ry="4.5" fill="#E6EFF7" />
+        <ellipse cx="44" cy="32.5" rx="2.4" ry="1.7" fill="#1E293B" />
+        <path
+          d="M41.5 36.2c1.2 1.2 3.8 1.2 5 0"
+          stroke="#1E293B"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+        {/* Whiskers */}
+        <path
+          d="M36 33.5l-5-1m5 3l-5 .5M51 33.5l5-1m-5 3l5 .5"
+          stroke="#334155"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+
   if (mascot === 'frog') {
     return (
       <svg

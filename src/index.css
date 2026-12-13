@@ -269,3 +269,37 @@
 .animate-toast-in {
   animation: toastSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+
+@keyframes mascotTurtleDance {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(-12deg) translateY(-3px) scale(1.08); }
+  55% { transform: rotate(10deg) translateY(-2px) scale(1.08); }
+  80% { transform: rotate(-4deg) translateY(0); }
+}
+
+@keyframes mascotFrogJump {
+  0%, 100% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(2px) scale(1.1, 0.88); }
+  55% { transform: translateY(-8px) scale(0.95, 1.12); }
+  80% { transform: translateY(1px) scale(1.05, 0.94); }
+}
+
+@keyframes mascotSealClap {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  20% { transform: rotate(-10deg) scale(1.1); }
+  45% { transform: rotate(10deg) scale(1.12); }
+  70% { transform: rotate(-8deg) scale(1.08); }
+  85% { transform: rotate(6deg) scale(1.04); }
+}
+
+.animate-mascot-turtle {
+  animation: mascotTurtleDance 0.65s ease-in-out;
+}
+
+.animate-mascot-frog {
+  animation: mascotFrogJump 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.animate-mascot-seal {
+  animation: mascotSealClap 0.7s ease-in-out;
+}

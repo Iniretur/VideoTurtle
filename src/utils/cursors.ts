@@ -4,6 +4,7 @@ export type CursorPresetId =
   | 'gta5-hand'
   | 'turtle'
   | 'frog'
+  | 'seal'
   | 'pixel-sword'
   | 'pixel-hand'
   | 'neon-cyan'
@@ -73,6 +74,15 @@ export const CURSOR_PRESETS: CursorPreset[] = [
     hotspotY: 16,
     fallback: 'auto',
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><ellipse cx="16" cy="19" rx="10" ry="7.5" fill="#38B764" stroke="#0F4C29" stroke-width="1.8"/><circle cx="10.5" cy="11" r="4" fill="#38B764" stroke="#0F4C29" stroke-width="1.6"/><circle cx="21.5" cy="11" r="4" fill="#38B764" stroke="#0F4C29" stroke-width="1.6"/><circle cx="10.5" cy="11" r="2.2" fill="#FFF"/><circle cx="21.5" cy="11" r="2.2" fill="#FFF"/><circle cx="10.8" cy="11" r="1.2" fill="#000"/><circle cx="21.2" cy="11" r="1.2" fill="#000"/><path d="M11.5 17.5C13.5 19.5 18.5 19.5 20.5 17.5" stroke="#0F4C29" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+  },
+  {
+    id: 'seal',
+    labelRu: 'Тюлень',
+    labelUk: 'Тюлень',
+    hotspotX: 16,
+    hotspotY: 16,
+    fallback: 'auto',
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><ellipse cx="16" cy="18" rx="11" ry="8" fill="#9BB4CC" stroke="#1E293B" stroke-width="1.8"/><circle cx="19" cy="14" r="1.8" fill="#141B1F"/><circle cx="24" cy="14" r="1.8" fill="#141B1F"/><ellipse cx="22" cy="17.5" rx="3" ry="2" fill="#E6EFF7"/><ellipse cx="22" cy="16.5" rx="1.2" ry="0.9" fill="#1E293B"/></svg>`,
   },
   {
     id: 'pixel-sword',

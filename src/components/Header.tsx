@@ -17,6 +17,7 @@ import {
 import type { AppMascot, HealthResponse, HistoryItem } from '../types';
 import type { UiStrings } from '../i18n/translations';
 import { MascotLogo } from './MascotLogo';
+import { playMascotSound } from '../utils/mascotSound';
 
 interface HeaderProps {
   health: HealthResponse | null;
@@ -54,7 +55,9 @@ export const Header: React.FC<HeaderProps> = ({
   onStopApp,
 }) => {
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [isMascotAnimating, setIsMascotAnimating] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const animTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -63,8 +66,22 @@ export const Header: React.FC<HeaderProps> = ({
       }
     };
     document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      if (animTimerRef.current) clearTimeout(animTimerRef.current);
+    };
   }, []);
+
+  const handleMascotClick = () => {
+    playMascotSound(mascot);
+    setIsMascotAnimating(false);
+    requestAnimationFrame(() => setIsMascotAnimating(true));
+    if (animTimerRef.current) clearTimeout(animTimerRef.current);
+    animTimerRef.current = setTimeout(() => setIsMascotAnimating(false), 750);
+  };
+
+  const mascotSoundText =
+    mascot === 'frog' ? 'Ква-ква!' : mascot === 'seal' ? 'Ау-ау!' : 'Буль!';
 
   const versionLabel = health?.version ? `v${health.version}` : 'v1.0.9';
   const googleConnected = Boolean(health?.googleConnected);
@@ -72,10 +89,29 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="sticky top-0 z-30 border-b border-canvas-border bg-canvas-surface/95 backdrop-blur-sm">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-        {/* Left: Logo (Turtle or Frog) + Version + Compact System Status Indicator */}
+        {/* Left: Interactive Logo (Turtle / Frog / Seal) + Version + Compact System Status Indicator */}
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand-200 bg-brand-50 shadow-sm">
-            <MascotLogo mascot={mascot} className="h-8 w-8" />
+          <div className="relative">
+            <button
+              id="btn-mascot-logo"
+              type="button"
+              onClick={handleMascotClick}
+              title="Нажмите на логотип!"
+              aria-label="Анимация и звук маскота"
+              className={`flex h-10 w-10 items-center justify-center rounded-xl border border-brand-200 bg-brand-50 shadow-sm transition-transform hover:scale-105 active:scale-95 ${
+                isMascotAnimating ? `animate-mascot-${mascot}` : ''
+              }`}
+            >
+              <MascotLogo mascot={mascot} className="h-8 w-8" />
+            </button>
+            {isMascotAnimating && (
+              <span
+                id="mascot-sound-bubble"
+                className="pointer-events-none absolute -bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-brand-200 bg-white px-2 py-0.5 text-[10px] font-bold text-brand-700 shadow-sm animate-toast-in"
+              >
+                {mascotSoundText}
+              </span>
+            )}
           </div>
 
           <div>

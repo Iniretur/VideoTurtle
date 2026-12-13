@@ -20,7 +20,9 @@ export function readAppearanceCache(): CachedAppearance {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     const out: CachedAppearance = {};
     if (parsed.theme === 'dark' || parsed.theme === 'light') out.theme = parsed.theme;
-    if (parsed.mascot === 'frog' || parsed.mascot === 'turtle') out.mascot = parsed.mascot;
+    if (parsed.mascot === 'frog' || parsed.mascot === 'seal' || parsed.mascot === 'turtle') {
+      out.mascot = parsed.mascot;
+    }
     if (parsed.language === 'uk' || parsed.language === 'ru') out.language = parsed.language;
     if (typeof parsed.cursorDefault === 'string' && parsed.cursorDefault.trim()) {
       out.cursorDefault = parsed.cursorDefault.trim();

@@ -391,4 +391,50 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     await user.selectOptions(headingFontSelect, 'Georgia');
     expect(headingEl.style.fontFamily).toContain('Georgia');
   });
+
+  it('supports seal mascot in Settings, MascotLogo, and plays animation + animal sound on logo click', async () => {
+    const startMock = vi.fn();
+    const stopMock = vi.fn();
+    const fakeAudioCtx = vi.fn().mockImplementation(() => ({
+      currentTime: 0,
+      destination: {},
+      createOscillator: () => ({
+        type: 'sine',
+        frequency: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+        connect: vi.fn(),
+        start: startMock,
+        stop: stopMock,
+      }),
+      createBiquadFilter: () => ({
+        type: 'bandpass',
+        frequency: { setValueAtTime: vi.fn() },
+        Q: { setValueAtTime: vi.fn() },
+        connect: vi.fn(),
+      }),
+      createGain: () => ({
+        gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+        connect: vi.fn(),
+      }),
+      close: vi.fn().mockResolvedValue(undefined),
+    }));
+    vi.stubGlobal('AudioContext', fakeAudioCtx);
+
+    const { container } = render(<MascotLogo mascot="seal" />);
+    expect(container.querySelectorAll('ellipse').length).toBeGreaterThanOrEqual(4);
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Настройки/i }));
+    const mascotSelect = (await screen.findByLabelText(/Персонаж \(маскот\)/i)) as HTMLSelectElement;
+    await user.selectOptions(mascotSelect, 'seal');
+    await user.click(screen.getByRole('button', { name: /Закрыть настройки/i }));
+
+    const logoBtn = screen.getByRole('button', { name: /Анимация и звук маскота/i });
+    await user.click(logoBtn);
+
+    expect(await screen.findByText('Ау-ау!')).toBeInTheDocument();
+    expect(fakeAudioCtx).toHaveBeenCalled();
+    expect(startMock).toHaveBeenCalled();
+  });
 });
