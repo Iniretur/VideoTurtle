@@ -17,15 +17,19 @@ import {
   RotateCcw,
   Server,
   Sparkles,
+  Type,
   X,
 } from 'lucide-react';
 import { apiClient } from '../api/client';
-import type {
-  AiProvider,
-  AppLanguage,
-  AppMascot,
-  AppSettings,
-  AppTheme,
+import {
+  DEFAULT_DOC_FORMATTING,
+  type AiProvider,
+  type AppLanguage,
+  type AppMascot,
+  type AppSettings,
+  type AppTheme,
+  type DocFormattingConfig,
+  type DocLineStyle,
 } from '../types';
 import type { UiStrings } from '../i18n/translations';
 import { CURSOR_PRESETS } from '../utils/cursors';
@@ -45,11 +49,12 @@ interface SettingsDrawerProps {
     cursorDefault?: string;
     cursorPointer?: string;
     uiScale?: number;
+    docFormatting?: DocFormattingConfig;
   }) => void;
 }
 
 type TestTarget = 'youtube' | 'gemini' | 'ollama' | 'oauth';
-type SettingsSection = 'appearance' | 'cursors' | 'ai' | 'google' | 'system';
+type SettingsSection = 'appearance' | 'cursors' | 'formatting' | 'ai' | 'google' | 'system';
 
 interface TestStatus {
   loading: boolean;
@@ -345,6 +350,11 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
       icon: <MousePointer className="h-4 w-4" />,
     },
     {
+      id: 'formatting',
+      label: form.language === 'uk' ? 'Форматування тексту' : 'Форматирование текста',
+      icon: <Type className="h-4 w-4" />,
+    },
+    {
       id: 'ai',
       label: 'YouTube и ИИ',
       icon: <Sparkles className="h-4 w-4" />,
@@ -618,6 +628,149 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     Появляется при наведении на кнопки, ссылки и вкладки.
                   </p>
                 </div>
+              </div>
+            )}
+
+            {activeSection === 'formatting' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-canvas-border bg-canvas/45 px-3.5 py-2.5 text-xs">
+                  <span className="text-ink-secondary">
+                    Настройте шрифт, размер (pt), начертание и цвет для каждой строки результата (применяется к предпросмотру и экспорту в Google Docs).
+                  </span>
+                  <button
+                    id="btn-reset-doc-formatting"
+                    type="button"
+                    onClick={() => {
+                      updateField('docFormatting', DEFAULT_DOC_FORMATTING);
+                      onPreviewAppearance?.({ docFormatting: DEFAULT_DOC_FORMATTING });
+                    }}
+                    className="vt-btn-ghost text-[11px]"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Сбросить по умолчанию</span>
+                  </button>
+                </div>
+
+                {(
+                  [
+                    { key: 'heading', title: '1. Заголовок пункта (1) Название)' },
+                    { key: 'description', title: '2. Описание (до 2 предложений)' },
+                    { key: 'link', title: '3. Ссылка с таймкодом' },
+                    { key: 'credit', title: '4. Автор / Источник (credit: ...)' },
+                    { key: 'subscribers', title: '5. Подписчики' },
+                  ] as Array<{ key: keyof DocFormattingConfig; title: string }>
+                ).map(({ key, title }) => {
+                  const fmt = form.docFormatting || DEFAULT_DOC_FORMATTING;
+                  const lineStyle = fmt[key] || DEFAULT_DOC_FORMATTING[key];
+                  const updateLine = (patch: Partial<DocLineStyle>) => {
+                    const nextFmt: DocFormattingConfig = {
+                      ...fmt,
+                      [key]: { ...lineStyle, ...patch },
+                    };
+                    updateField('docFormatting', nextFmt);
+                    onPreviewAppearance?.({ docFormatting: nextFmt });
+                  };
+
+                  return (
+                    <div
+                      key={key}
+                      className="rounded-xl border border-canvas-border bg-canvas/45 p-3.5 space-y-2.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-ink">{title}</span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => updateLine({ bold: !lineStyle.bold })}
+                            aria-label={`${title}: Жирный`}
+                            aria-pressed={lineStyle.bold}
+                            className={`h-7 w-7 rounded border text-xs font-bold transition-colors ${
+                              lineStyle.bold
+                                ? 'border-brand-600 bg-brand-600 text-white'
+                                : 'border-canvas-border bg-white text-ink hover:bg-canvas-subtle'
+                            }`}
+                          >
+                            B
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateLine({ italic: !lineStyle.italic })}
+                            aria-label={`${title}: Курсив`}
+                            aria-pressed={lineStyle.italic}
+                            className={`h-7 w-7 rounded border text-xs italic transition-colors ${
+                              lineStyle.italic
+                                ? 'border-brand-600 bg-brand-600 text-white'
+                                : 'border-canvas-border bg-white text-ink hover:bg-canvas-subtle'
+                            }`}
+                          >
+                            I
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateLine({ underline: !lineStyle.underline })}
+                            aria-label={`${title}: Подчёркнутый`}
+                            aria-pressed={lineStyle.underline}
+                            className={`h-7 w-7 rounded border text-xs underline transition-colors ${
+                              lineStyle.underline
+                                ? 'border-brand-600 bg-brand-600 text-white'
+                                : 'border-canvas-border bg-white text-ink hover:bg-canvas-subtle'
+                            }`}
+                          >
+                            U
+                          </button>
+                          <input
+                            type="color"
+                            value={lineStyle.color}
+                            onChange={(e) => updateLine({ color: e.target.value })}
+                            aria-label={`${title}: Цвет текста`}
+                            className="h-7 w-8 cursor-pointer rounded border border-canvas-border bg-white p-0.5"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <div>
+                          <label htmlFor={`fmt-font-${key}`} className="vt-label">
+                            Шрифт
+                          </label>
+                          <select
+                            id={`fmt-font-${key}`}
+                            value={lineStyle.fontFamily}
+                            onChange={(e) => updateLine({ fontFamily: e.target.value })}
+                            className="vt-input text-xs"
+                          >
+                            <option value="Helvetica Neue">Helvetica Neue</option>
+                            <option value="Arial">Arial</option>
+                            <option value="Inter">Inter</option>
+                            <option value="Roboto">Roboto</option>
+                            <option value="Georgia">Georgia</option>
+                            <option value="Times New Roman">Times New Roman</option>
+                            <option value="JetBrains Mono">JetBrains Mono</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label htmlFor={`fmt-size-${key}`} className="vt-label">
+                            Размер (pt)
+                          </label>
+                          <input
+                            id={`fmt-size-${key}`}
+                            type="number"
+                            min={8}
+                            max={36}
+                            value={lineStyle.fontSizePt}
+                            onChange={(e) =>
+                              updateLine({
+                                fontSizePt: Math.max(8, Math.min(36, Number(e.target.value) || 12)),
+                              })
+                            }
+                            className="vt-input font-mono text-xs"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
 

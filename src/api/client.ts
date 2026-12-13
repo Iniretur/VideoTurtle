@@ -111,14 +111,30 @@ export const apiClient = {
       body: JSON.stringify(payload),
     }),
 
-  findOrigin: (imageUrl: string, hintQuery?: string, videoDescription?: string) =>
+  findOrigin: (
+    imageUrl: string,
+    hintQuery?: string,
+    videoDescription?: string,
+    meta?: {
+      videoTitle?: string;
+      timestampSeconds?: number;
+      formattedTimestamp?: string;
+    }
+  ) =>
     requestJson<{
       provider: string;
       sources: RankedOriginSource[];
       freeVisualLinks: FreeReverseSearchLink[];
     }>('/api/find-origin', {
       method: 'POST',
-      body: JSON.stringify({ imageUrl, hintQuery, videoDescription }),
+      body: JSON.stringify({
+        imageUrl,
+        hintQuery,
+        videoDescription,
+        videoTitle: meta?.videoTitle,
+        timestampSeconds: meta?.timestampSeconds,
+        formattedTimestamp: meta?.formattedTimestamp,
+      }),
     }),
 
   generateDescription: (payload: {

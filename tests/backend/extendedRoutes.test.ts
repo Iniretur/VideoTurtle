@@ -5,6 +5,7 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConfigManager } from '../../server/config.js';
 import { createApp } from '../../server/app.js';
+import { extractFocusedDescriptionWindow } from '../../server/services/originFinder.js';
 
 describe('Extended Backend API Coverage (History, Settings, Uploads, Modes, Auth, Updates)', () => {
   let tmpDir: string;
@@ -189,5 +190,41 @@ describe('Extended Backend API Coverage (History, Settings, Uploads, Modes, Auth
     const logoutRes = await request(app).post('/api/auth/logout');
     expect(logoutRes.status).toBe(200);
     expect(logoutRes.body.ok).toBe(true);
+  });
+
+  it('extracts only the 5-10s timecode window from chaptered video descriptions', () => {
+    const desc = [
+      '00:10 - Первый гаджет https://first.example.com',
+      '02:05 - Нужный гаджет Ember Mug https://ember.com',
+      '05:40 - Третий гаджет https://third.example.com',
+    ].join('\n');
+
+    const focused = extractFocusedDescriptionWindow(desc, 125);
+    expect(focused).toContain('Ember Mug');
+    expect(focused).not.toContain('Первый гаджет');
+    expect(focused).not.toContain('Третий гаджет');
+  });
+
+  it('persists custom docFormatting settings via POST /api/settings', async () => {
+    const app = createApp({ configManager, disableRateLimit: true });
+    const res = await request(app)
+      .post('/api/settings')
+      .send({
+        docFormatting: {
+          heading: {
+            fontFamily: 'Georgia',
+            fontSizePt: 18,
+            bold: true,
+            italic: false,
+            underline: false,
+            color: '#112233',
+          },
+        },
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.settings.docFormatting.heading.fontFamily).toBe('Georgia');
+    expect(res.body.settings.docFormatting.heading.fontSizePt).toBe(18);
+    expect(res.body.settings.docFormatting.description.fontFamily).toBe('Helvetica Neue');
+    expect(res.body.settings.docFormatting.description.fontSizePt).toBe(12);
   });
 });

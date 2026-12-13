@@ -10,6 +10,66 @@ export type AppTheme = 'light' | 'dark';
 export type AppMascot = 'turtle' | 'frog';
 export type AppLanguage = 'ru' | 'uk';
 
+export interface DocLineStyle {
+  fontFamily: string;
+  fontSizePt: number;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  color: string;
+}
+
+export interface DocFormattingConfig {
+  heading: DocLineStyle;
+  description: DocLineStyle;
+  link: DocLineStyle;
+  credit: DocLineStyle;
+  subscribers: DocLineStyle;
+}
+
+export const DEFAULT_DOC_FORMATTING: DocFormattingConfig = {
+  heading: {
+    fontFamily: 'Helvetica Neue',
+    fontSizePt: 16,
+    bold: false,
+    italic: false,
+    underline: false,
+    color: '#000000',
+  },
+  description: {
+    fontFamily: 'Helvetica Neue',
+    fontSizePt: 12,
+    bold: false,
+    italic: false,
+    underline: false,
+    color: '#000000',
+  },
+  link: {
+    fontFamily: 'Helvetica Neue',
+    fontSizePt: 12,
+    bold: false,
+    italic: false,
+    underline: true,
+    color: '#1155cc',
+  },
+  credit: {
+    fontFamily: 'Helvetica Neue',
+    fontSizePt: 12,
+    bold: false,
+    italic: false,
+    underline: false,
+    color: '#000000',
+  },
+  subscribers: {
+    fontFamily: 'Helvetica Neue',
+    fontSizePt: 12,
+    bold: false,
+    italic: false,
+    underline: false,
+    color: '#000000',
+  },
+};
+
 export interface AppSettings {
   youtubeApiKey: string;
   aiProvider: AiProvider;
@@ -28,6 +88,7 @@ export interface AppSettings {
   cursorDefault: string;
   cursorPointer: string;
   uiScale: number;
+  docFormatting: DocFormattingConfig;
 }
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
@@ -188,6 +249,8 @@ export class ConfigManager {
         ? Math.round(saved.uiScale)
         : 100;
 
+    const docFormatting = normalizeDocFormatting(saved.docFormatting);
+
     return {
       youtubeApiKey: saved.youtubeApiKey ?? process.env.YOUTUBE_API_KEY ?? '',
       aiProvider,
@@ -218,6 +281,7 @@ export class ConfigManager {
       cursorDefault,
       cursorPointer,
       uiScale,
+      docFormatting,
     };
   }
 
@@ -305,6 +369,10 @@ export class ConfigManager {
         typeof patch.uiScale === 'number' && patch.uiScale >= 75 && patch.uiScale <= 125
           ? Math.round(patch.uiScale)
           : currentEffective.uiScale,
+      docFormatting:
+        patch.docFormatting !== undefined
+          ? normalizeDocFormatting(patch.docFormatting, currentEffective.docFormatting)
+          : currentEffective.docFormatting,
     };
 
     const tempPath = `${this.configPath}.tmp`;
@@ -312,4 +380,50 @@ export class ConfigManager {
     fs.renameSync(tempPath, this.configPath);
     return this.getSettings();
   }
+}
+
+function normalizeLineStyle(
+  raw: Partial<DocLineStyle> | undefined,
+  fallback: DocLineStyle
+): DocLineStyle {
+  if (!raw || typeof raw !== 'object') return { ...fallback };
+  return {
+    fontFamily:
+      typeof raw.fontFamily === 'string' && raw.fontFamily.trim()
+        ? raw.fontFamily.trim()
+        : fallback.fontFamily,
+    fontSizePt:
+      typeof raw.fontSizePt === 'number' && raw.fontSizePt >= 8 && raw.fontSizePt <= 36
+        ? Math.round(raw.fontSizePt)
+        : fallback.fontSizePt,
+    bold: typeof raw.bold === 'boolean' ? raw.bold : fallback.bold,
+    italic: typeof raw.italic === 'boolean' ? raw.italic : fallback.italic,
+    underline: typeof raw.underline === 'boolean' ? raw.underline : fallback.underline,
+    color:
+      typeof raw.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.color.trim())
+        ? raw.color.trim()
+        : fallback.color,
+  };
+}
+
+export function normalizeDocFormatting(
+  raw: Partial<DocFormattingConfig> | undefined,
+  base: DocFormattingConfig = DEFAULT_DOC_FORMATTING
+): DocFormattingConfig {
+  if (!raw || typeof raw !== 'object') {
+    return {
+      heading: { ...base.heading },
+      description: { ...base.description },
+      link: { ...base.link },
+      credit: { ...base.credit },
+      subscribers: { ...base.subscribers },
+    };
+  }
+  return {
+    heading: normalizeLineStyle(raw.heading, base.heading),
+    description: normalizeLineStyle(raw.description, base.description),
+    link: normalizeLineStyle(raw.link, base.link),
+    credit: normalizeLineStyle(raw.credit, base.credit),
+    subscribers: normalizeLineStyle(raw.subscribers, base.subscribers),
+  };
 }

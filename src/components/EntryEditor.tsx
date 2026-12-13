@@ -1,5 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Copy, FileText, Loader2, RefreshCw } from 'lucide-react';
+import {
+  DEFAULT_DOC_FORMATTING,
+  type DocFormattingConfig,
+  type DocLineStyle,
+} from '../types';
 
 interface EntryEditorProps {
   itemTitle: string;
@@ -10,6 +15,7 @@ interface EntryEditorProps {
   subscribers: string;
   selectedFrameUrls: string[];
   isGeneratingDesc: boolean;
+  docFormatting?: DocFormattingConfig;
   onItemTitleChange: (val: string) => void;
   onDescriptionChange: (val: string) => void;
   onVideoUrlChange: (val: string) => void;
@@ -30,6 +36,22 @@ function countApproxSentences(text: string): number {
   return parts.length;
 }
 
+function toInlineCss(style: DocLineStyle): string {
+  return `color:${style.color};font-family:'${style.fontFamily}',Helvetica,Arial,sans-serif;font-size:${style.fontSizePt}pt;font-weight:${style.bold ? 'bold' : 'normal'};font-style:${style.italic ? 'italic' : 'normal'};text-decoration:${style.underline ? 'underline' : 'none'};background-color:transparent;`;
+}
+
+function toReactStyle(style: DocLineStyle): React.CSSProperties {
+  return {
+    color: style.color,
+    fontFamily: `"${style.fontFamily}", Helvetica, Arial, sans-serif`,
+    fontSize: `${style.fontSizePt}pt`,
+    fontWeight: style.bold ? 700 : 400,
+    fontStyle: style.italic ? 'italic' : 'normal',
+    textDecoration: style.underline ? 'underline' : 'none',
+    backgroundColor: 'transparent',
+  };
+}
+
 const CopyPreviewButton: React.FC<{
   title: string;
   description: string;
@@ -37,7 +59,8 @@ const CopyPreviewButton: React.FC<{
   isOriginal: boolean;
   credit: string;
   subscribers: string;
-}> = ({ title, description, url, isOriginal, credit, subscribers }) => {
+  fmt: DocFormattingConfig;
+}> = ({ title, description, url, isOriginal, credit, subscribers, fmt }) => {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -59,12 +82,12 @@ const CopyPreviewButton: React.FC<{
         .replace(/"/g, '&quot;');
 
     const html = `
-      <div style="color:#000000;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12pt;font-weight:normal;line-height:1.45;">
-        <h3 style="color:#000000;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:16pt;font-weight:normal;background-color:transparent;margin:0 0 4px 0;">${escapeHtml(title)}</h3>
-        ${description ? `<p style="color:#000000;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12pt;font-weight:normal;margin:0 0 4px 0;">${escapeHtml(description)}</p>` : ''}
-        <p style="color:#000000;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12pt;font-weight:normal;margin:0 0 2px 0;"><a href="${escapeHtml(url || '')}" style="color:#1155cc;">${escapeHtml(url || 'https://youtu.be/...')}</a>${isOriginal ? ' - ориг' : ''}</p>
-        <p style="color:#000000;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12pt;font-weight:normal;margin:0 0 2px 0;">credit: ${escapeHtml(credit)}</p>
-        <p style="color:#000000;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12pt;font-weight:normal;margin:0;">${escapeHtml(subscribers)}</p>
+      <div style="color:#000000;background-color:#ffffff;line-height:1.45;">
+        <h3 style="${toInlineCss(fmt.heading)}margin:0 0 4px 0;">${escapeHtml(title)}</h3>
+        ${description ? `<p style="${toInlineCss(fmt.description)}margin:0 0 4px 0;">${escapeHtml(description)}</p>` : ''}
+        <p style="${toInlineCss(fmt.link)}margin:0 0 2px 0;"><a href="${escapeHtml(url || '')}" style="color:${fmt.link.color};text-decoration:${fmt.link.underline ? 'underline' : 'none'};">${escapeHtml(url || 'https://youtu.be/...')}</a>${isOriginal ? ' - ориг' : ''}</p>
+        <p style="${toInlineCss(fmt.credit)}margin:0 0 2px 0;">credit: ${escapeHtml(credit)}</p>
+        <p style="${toInlineCss(fmt.subscribers)}margin:0;">${escapeHtml(subscribers)}</p>
       </div>
     `.trim();
 
@@ -97,7 +120,7 @@ const CopyPreviewButton: React.FC<{
       type="button"
       onClick={handleCopy}
       className="vt-btn-secondary py-1 px-2.5 text-[11px]"
-      title="Скопировать блок с чёрным цветом текста для вставки в Google Docs"
+      title="Скопировать блок с настроенным форматированием для вставки в Google Docs"
     >
       {copied ? (
         <>
@@ -123,6 +146,7 @@ export const EntryEditor: React.FC<EntryEditorProps> = ({
   subscribers,
   selectedFrameUrls,
   isGeneratingDesc,
+  docFormatting = DEFAULT_DOC_FORMATTING,
   onItemTitleChange,
   onDescriptionChange,
   onVideoUrlChange,
@@ -284,6 +308,7 @@ export const EntryEditor: React.FC<EntryEditorProps> = ({
               isOriginal={isOriginalSource}
               credit={cleanCreditPreview}
               subscribers={subscribers.trim() || '000K подписчиков'}
+              fmt={docFormatting}
             />
           </div>
           <div
@@ -291,36 +316,33 @@ export const EntryEditor: React.FC<EntryEditorProps> = ({
             style={{
               backgroundColor: '#ffffff',
               color: '#000000',
-              fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-              fontSize: '12pt',
+              fontFamily: `"${docFormatting.description.fontFamily}", Helvetica, Arial, sans-serif`,
+              fontSize: `${docFormatting.description.fontSizePt}pt`,
               fontWeight: 400,
             }}
           >
-            <p
-              className="font-normal"
-              style={{
-                color: '#000000',
-                fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
-                fontSize: '16pt',
-                fontWeight: 400,
-                backgroundColor: 'transparent',
-              }}
-            >
+            <p style={toReactStyle(docFormatting.heading)}>
               {itemTitle.trim() || '1) Название пункта'}
             </p>
-            <p className="mt-1" style={{ color: '#000000', fontSize: '12pt', fontWeight: 400 }}>
+            <p className="mt-1" style={toReactStyle(docFormatting.description)}>
               {description.trim() || '(Здесь появится краткое описание продукта до 2 предложений)'}
             </p>
-            <p className="mt-1 break-all" style={{ color: '#000000', fontSize: '12pt', fontWeight: 400 }}>
-              <span className="vt-docs-link underline" style={{ color: '#1155cc' }}>
+            <p className="mt-1 break-all" style={toReactStyle(docFormatting.link)}>
+              <span
+                className="vt-docs-link"
+                style={{
+                  color: docFormatting.link.color,
+                  textDecoration: docFormatting.link.underline ? 'underline' : 'none',
+                }}
+              >
                 {cleanUrlPreview || 'https://youtu.be/...'}
               </span>
               {isOriginalSource ? ' - ориг' : ''}
             </p>
-            <p className="mt-0.5" style={{ color: '#000000', fontSize: '12pt', fontWeight: 400 }}>
+            <p className="mt-0.5" style={toReactStyle(docFormatting.credit)}>
               credit: {cleanCreditPreview}
             </p>
-            <p style={{ color: '#000000', fontSize: '12pt', fontWeight: 400 }}>
+            <p style={toReactStyle(docFormatting.subscribers)}>
               {subscribers.trim() || '000K подписчиков'}
             </p>
 

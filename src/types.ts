@@ -4,6 +4,66 @@ export type AppTheme = 'light' | 'dark';
 export type AppMascot = 'turtle' | 'frog';
 export type AppLanguage = 'ru' | 'uk';
 
+export interface DocLineStyle {
+  fontFamily: string;
+  fontSizePt: number;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  color: string;
+}
+
+export interface DocFormattingConfig {
+  heading: DocLineStyle;
+  description: DocLineStyle;
+  link: DocLineStyle;
+  credit: DocLineStyle;
+  subscribers: DocLineStyle;
+}
+
+export const DEFAULT_DOC_FORMATTING: DocFormattingConfig = {
+  heading: {
+    fontFamily: 'Helvetica Neue',
+    fontSizePt: 16,
+    bold: false,
+    italic: false,
+    underline: false,
+    color: '#000000',
+  },
+  description: {
+    fontFamily: 'Helvetica Neue',
+    fontSizePt: 12,
+    bold: false,
+    italic: false,
+    underline: false,
+    color: '#000000',
+  },
+  link: {
+    fontFamily: 'Helvetica Neue',
+    fontSizePt: 12,
+    bold: false,
+    italic: false,
+    underline: true,
+    color: '#1155cc',
+  },
+  credit: {
+    fontFamily: 'Helvetica Neue',
+    fontSizePt: 12,
+    bold: false,
+    italic: false,
+    underline: false,
+    color: '#000000',
+  },
+  subscribers: {
+    fontFamily: 'Helvetica Neue',
+    fontSizePt: 12,
+    bold: false,
+    italic: false,
+    underline: false,
+    color: '#000000',
+  },
+};
+
 export interface AppSettings {
   youtubeApiKey: string;
   aiProvider: AiProvider;
@@ -22,6 +82,7 @@ export interface AppSettings {
   cursorDefault?: string;
   cursorPointer?: string;
   uiScale?: number;
+  docFormatting?: DocFormattingConfig;
 }
 
 export interface HealthResponse {

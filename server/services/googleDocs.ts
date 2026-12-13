@@ -2,7 +2,12 @@ import fs from 'node:fs';
 import { Readable } from 'node:stream';
 import { google, docs_v1 } from 'googleapis';
 import type { OAuth2Client } from 'google-auth-library';
-import { extractGoogleDocId } from '../config.js';
+import {
+  DEFAULT_DOC_FORMATTING,
+  DocFormattingConfig,
+  DocLineStyle,
+  extractGoogleDocId,
+} from '../config.js';
 import { validateAndClampDescription } from './geminiService.js';
 import { resolveLocalUploadPath } from './originFinder.js';
 import { FetchLike } from './videoAnalyzer.js';
@@ -27,6 +32,7 @@ export interface DocExportEntry {
   imageWidthPt?: number;
   imageHeightPt?: number;
   images?: DocExportImage[];
+  docFormatting?: DocFormattingConfig;
 }
 
 export interface ImageDimensions {
@@ -229,7 +235,48 @@ export function buildGoogleDocAppendRequests(
     },
   });
 
-  // 2. Style Heading 3 on the numbered item title: Helvetica Neue, 16pt, normal weight, no background fill
+  const fmt = entry.docFormatting || DEFAULT_DOC_FORMATTING;
+
+  const hexToRgbColor = (hex: string): docs_v1.Schema$OptionalColor => {
+    const clean = hex.replace(/^#/, '');
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) {
+      return { color: { rgbColor: { red: 0, green: 0, blue: 0 } } };
+    }
+    return {
+      color: {
+        rgbColor: {
+          red: parseInt(clean.slice(0, 2), 16) / 255,
+          green: parseInt(clean.slice(2, 4), 16) / 255,
+          blue: parseInt(clean.slice(4, 6), 16) / 255,
+        },
+      },
+    };
+  };
+
+  const buildLineTextStyle = (
+    start: number,
+    end: number,
+    style: DocLineStyle,
+    clearBg: boolean = false
+  ): docs_v1.Schema$Request => ({
+    updateTextStyle: {
+      range: { startIndex: start, endIndex: end },
+      textStyle: {
+        weightedFontFamily: { fontFamily: style.fontFamily, weight: style.bold ? 700 : 400 },
+        fontSize: { magnitude: style.fontSizePt, unit: 'PT' },
+        bold: style.bold,
+        italic: style.italic,
+        underline: style.underline,
+        foregroundColor: hexToRgbColor(style.color),
+        ...(clearBg ? { backgroundColor: {} } : {}),
+      },
+      fields: clearBg
+        ? 'weightedFontFamily,fontSize,bold,italic,underline,foregroundColor,backgroundColor'
+        : 'weightedFontFamily,fontSize,bold,italic,underline,foregroundColor',
+    },
+  });
+
+  // 2. Style Heading 3 on the numbered item title (default: Helvetica Neue 16pt, non-bold, no background fill)
   requests.push({
     updateParagraphStyle: {
       range: { startIndex: hStart, endIndex: hEnd },
@@ -238,21 +285,10 @@ export function buildGoogleDocAppendRequests(
     },
   });
   if (hEnd - 1 > hStart) {
-    requests.push({
-      updateTextStyle: {
-        range: { startIndex: hStart, endIndex: hEnd - 1 },
-        textStyle: {
-          weightedFontFamily: { fontFamily: 'Helvetica Neue', weight: 400 },
-          fontSize: { magnitude: 16, unit: 'PT' },
-          bold: false,
-          backgroundColor: {},
-        },
-        fields: 'weightedFontFamily,fontSize,bold,backgroundColor',
-      },
-    });
+    requests.push(buildLineTextStyle(hStart, hEnd - 1, fmt.heading, true));
   }
 
-  // 3. Ensure body lines use NORMAL_TEXT, Helvetica Neue 12pt, and don't inherit Heading 3
+  // 3. Ensure body lines use NORMAL_TEXT and per-line formatting (default: Helvetica Neue 12pt)
   requests.push({
     updateParagraphStyle: {
       range: { startIndex: dStart, endIndex: sEnd },
@@ -260,17 +296,17 @@ export function buildGoogleDocAppendRequests(
       fields: 'namedStyleType',
     },
   });
-  if (sEnd - 1 > dStart) {
-    requests.push({
-      updateTextStyle: {
-        range: { startIndex: dStart, endIndex: sEnd - 1 },
-        textStyle: {
-          weightedFontFamily: { fontFamily: 'Helvetica Neue', weight: 400 },
-          fontSize: { magnitude: 12, unit: 'PT' },
-        },
-        fields: 'weightedFontFamily,fontSize',
-      },
-    });
+  if (dEnd - 1 > dStart) {
+    requests.push(buildLineTextStyle(dStart, dEnd - 1, fmt.description));
+  }
+  if (lEnd - 1 > lStart) {
+    requests.push(buildLineTextStyle(lStart, lEnd - 1, fmt.link));
+  }
+  if (cEnd - 1 > cStart) {
+    requests.push(buildLineTextStyle(cStart, cEnd - 1, fmt.credit));
+  }
+  if (sEnd - 1 > sStart) {
+    requests.push(buildLineTextStyle(sStart, sEnd - 1, fmt.subscribers));
   }
 
   // 4. Make the URL clickable while leaving optional " - ориг" unlinked plain text
@@ -457,6 +493,7 @@ export interface ExportToGoogleDocInput {
   subscribers: string;
   selectedFrameUrl?: string;
   selectedFrameUrls?: string[];
+  docFormatting?: DocFormattingConfig;
   uploadsDir: string;
   fetchFn?: FetchLike;
 }
@@ -561,6 +598,7 @@ export async function exportEntryToGoogleDoc(
         credit: input.credit,
         subscribers: input.subscribers,
         images: uploadedImages,
+        docFormatting: input.docFormatting,
       },
       insertionIndex
     );

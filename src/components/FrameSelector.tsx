@@ -40,6 +40,41 @@ function formatSecondsLabel(sec: number): string {
   return `${mins}:${String(rem).padStart(2, '0')}`;
 }
 
+function parseTimecodeInput(raw: string): number | null {
+  const cleaned = raw.trim();
+  if (!cleaned) return null;
+  if (/^\d+(?:\.\d+)?$/.test(cleaned)) {
+    return Math.max(0, Number(cleaned));
+  }
+  const parts = cleaned.split(':').map((p) => Number(p.trim()));
+  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return null;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return null;
+}
+
+interface YtPlayerLike {
+  getCurrentTime?: () => number;
+  destroy?: () => void;
+}
+
+declare global {
+  interface Window {
+    YT?: {
+      Player?: new (
+        element: HTMLElement | string,
+        opts?: {
+          events?: {
+            onReady?: (e: { target: YtPlayerLike }) => void;
+            onStateChange?: (e: { target: YtPlayerLike }) => void;
+          };
+        }
+      ) => YtPlayerLike;
+    };
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
 export const FrameSelector: React.FC<FrameSelectorProps> = ({
   frames,
   selectedFrameUrls,
@@ -56,17 +91,87 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const ytPlayerRef = useRef<YtPlayerLike | null>(null);
   const ytCurrentTimeRef = useRef<number | null>(null);
   const [trackedTimeSec, setTrackedTimeSec] = useState<number | null>(null);
+  const [manualTimeInput, setManualTimeInput] = useState<string>('');
   const [isDragging, setIsDragging] = useState(false);
 
   const visibleFrames = frames.slice(0, 4);
 
   useEffect(() => {
-    ytCurrentTimeRef.current =
-      typeof urlTimestampSeconds === 'number' ? urlTimestampSeconds : null;
-    setTrackedTimeSec(ytCurrentTimeRef.current);
+    const initSec = typeof urlTimestampSeconds === 'number' ? urlTimestampSeconds : null;
+    ytCurrentTimeRef.current = initSec;
+    setTrackedTimeSec(initSec);
+    setManualTimeInput(initSec !== null ? formatSecondsLabel(initSec) : '');
   }, [youtubeVideoId, urlTimestampSeconds]);
+
+  // Attach official YouTube IFrame API to track exact paused/scrubbed currentTime
+  useEffect(() => {
+    if (!youtubeVideoId || typeof window === 'undefined') return;
+
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let disposed = false;
+
+    const syncFromPlayer = (player?: YtPlayerLike | null) => {
+      try {
+        const t = player?.getCurrentTime?.();
+        if (typeof t === 'number' && Number.isFinite(t) && t >= 0) {
+          ytCurrentTimeRef.current = t;
+          setTrackedTimeSec(t);
+          setManualTimeInput(formatSecondsLabel(t));
+        }
+      } catch {
+        // player not ready
+      }
+    };
+
+    const mountPlayer = () => {
+      if (disposed || !iframeRef.current || !window.YT?.Player) return;
+      try {
+        ytPlayerRef.current = new window.YT.Player(iframeRef.current, {
+          events: {
+            onReady: (e) => {
+              syncFromPlayer(e.target);
+            },
+            onStateChange: (e) => {
+              syncFromPlayer(e.target);
+            },
+          },
+        });
+        pollTimer = setInterval(() => syncFromPlayer(ytPlayerRef.current), 350);
+      } catch {
+        // Ignore if YT API cannot bind in test environment
+      }
+    };
+
+    if (window.YT?.Player) {
+      mountPlayer();
+    } else {
+      const prevReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        prevReady?.();
+        mountPlayer();
+      };
+      if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        tag.async = true;
+        document.head.appendChild(tag);
+      }
+    }
+
+    return () => {
+      disposed = true;
+      if (pollTimer) clearInterval(pollTimer);
+      try {
+        ytPlayerRef.current?.destroy?.();
+      } catch {
+        // ignore
+      }
+      ytPlayerRef.current = null;
+    };
+  }, [youtubeVideoId]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -86,6 +191,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
         if (payload.info && typeof payload.info.currentTime === 'number') {
           ytCurrentTimeRef.current = payload.info.currentTime;
           setTrackedTimeSec(payload.info.currentTime);
+          setManualTimeInput(formatSecondsLabel(payload.info.currentTime));
         }
       } catch {
         // Ignore non-JSON postMessages
@@ -126,12 +232,26 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
   }, [onUploadFiles]);
 
   const handleCaptureClick = () => {
+    let liveSec: number | null = null;
+    try {
+      const t = ytPlayerRef.current?.getCurrentTime?.();
+      if (typeof t === 'number' && Number.isFinite(t) && t >= 0) {
+        liveSec = t;
+      }
+    } catch {
+      // ignore
+    }
+    const parsedManual = parseTimecodeInput(manualTimeInput);
     const exactSeconds =
-      ytCurrentTimeRef.current !== null
-        ? ytCurrentTimeRef.current
-        : typeof urlTimestampSeconds === 'number'
-          ? urlTimestampSeconds
-          : 0;
+      liveSec !== null
+        ? liveSec
+        : parsedManual !== null
+          ? parsedManual
+          : ytCurrentTimeRef.current !== null
+            ? ytCurrentTimeRef.current
+            : typeof urlTimestampSeconds === 'number'
+              ? urlTimestampSeconds
+              : 0;
     onCaptureCleanFrame(exactSeconds);
   };
 
@@ -140,7 +260,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
       ? `&origin=${encodeURIComponent(window.location.origin)}`
       : '';
   const youtubeEmbedUrl = youtubeVideoId
-    ? `https://www.youtube-nocookie.com/embed/${youtubeVideoId}?enablejsapi=1&rel=0${originParam}${
+    ? `https://www.youtube.com/embed/${youtubeVideoId}?enablejsapi=1&rel=0${originParam}${
         urlTimestampSeconds ? `&start=${urlTimestampSeconds}` : ''
       }`
     : '';
@@ -152,8 +272,8 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
           1. Визуальный кадр и мульти-ракурс (1–4 скриншота)
         </h2>
         {trackedTimeSec !== null && youtubeEmbedUrl && (
-          <span className="rounded-md bg-canvas-subtle px-2 py-0.5 font-mono text-[11px] font-medium text-ink-secondary">
-            Позиция: {formatSecondsLabel(trackedTimeSec)}
+          <span className="rounded-md bg-canvas-subtle px-2 py-0.5 font-mono text-xs font-medium text-ink-secondary">
+            Пауза: {formatSecondsLabel(trackedTimeSec)}
           </span>
         )}
       </div>
@@ -163,6 +283,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
         <div className="mb-3 rounded-xl border border-canvas-border bg-canvas/45 p-2.5">
           <div className="aspect-video max-h-52 w-full overflow-hidden rounded-lg bg-black">
             <iframe
+              id="vt-yt-iframe"
               ref={iframeRef}
               src={youtubeEmbedUrl}
               title="Предпросмотр видео"
@@ -172,7 +293,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
               onLoad={() => {
                 try {
                   iframeRef.current?.contentWindow?.postMessage(
-                    JSON.stringify({ event: 'listening', id: 'vt-yt-player' }),
+                    JSON.stringify({ event: 'listening', id: 'vt-yt-player', channel: 'widget' }),
                     '*'
                   );
                 } catch {
@@ -184,7 +305,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
         </div>
       )}
 
-      {/* Action Buttons: Clean Frame Capture + Multi-Screenshot Upload */}
+      {/* Action Buttons: Clean Frame Capture + Timecode + Multi-Screenshot Upload */}
       <div className="mb-3.5 flex flex-wrap items-center gap-2">
         <button
           id="btn-capture-clean-frame"
@@ -201,6 +322,26 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
           )}
           <span>Сделать скриншот кадра</span>
         </button>
+
+        {youtubeVideoId && (
+          <input
+            id="input-capture-timecode"
+            type="text"
+            value={manualTimeInput}
+            onChange={(e) => {
+              setManualTimeInput(e.target.value);
+              const parsed = parseTimecodeInput(e.target.value);
+              if (parsed !== null) {
+                ytCurrentTimeRef.current = parsed;
+                setTrackedTimeSec(parsed);
+              }
+            }}
+            placeholder="0:00"
+            className="vt-input w-20 py-1.5 px-2 text-center font-mono text-xs"
+            title="Текущий таймкод кадра (можно поправить вручную, например 12:45)"
+            aria-label="Таймкод для скриншота кадра"
+          />
+        )}
 
         <input
           ref={fileInputRef}

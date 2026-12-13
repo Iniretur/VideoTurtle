@@ -355,9 +355,10 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     const bannerWrapper = document.getElementById('update-turtle-banner');
     expect(bannerWrapper).not.toBeNull();
     expect(bannerWrapper!.className).not.toContain('animate-turtle-crawl');
+    expect(document.title).toContain('[v1.2.0]');
   });
 
-  it('renders Google Docs preview with black text in dark mode and provides Copy button, plus UI scale slider', async () => {
+  it('renders Google Docs preview with black text in dark mode and provides Copy button, UI scale slider, and Форматирование текста tab', async () => {
     window.localStorage.setItem(
       'videoturtle_appearance_cache',
       JSON.stringify({ theme: 'dark', uiScale: 115 })
@@ -381,5 +382,13 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     await user.click(screen.getByRole('button', { name: /Настройки/i }));
     const scaleInput = (await screen.findByLabelText(/Масштаб интерфейса/i)) as HTMLInputElement;
     expect(scaleInput.value).toBe('115');
+
+    await user.click(screen.getByRole('button', { name: /Форматирование текста/i }));
+    const headingFontSelect = (await screen.findByLabelText(/Шрифт/i, {
+      selector: '#fmt-font-heading',
+    })) as HTMLSelectElement;
+    expect(headingFontSelect.value).toBe('Helvetica Neue');
+    await user.selectOptions(headingFontSelect, 'Georgia');
+    expect(headingEl.style.fontFamily).toContain('Georgia');
   });
 });

@@ -47,7 +47,7 @@ describe('Mocked Express API Routes (/api/health, /api/analyze, /api/find-origin
 
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
-    expect(res.body.version).toBe('1.1.5');
+    expect(res.body.version).toBe('1.1.6');
     expect(res.body.latestVersion).toBe('1.4.0');
     expect(res.body.updateAvailable).toBe(true);
     expect(res.body.releaseNotes).toContain('Добавлена новая функция');
@@ -184,7 +184,7 @@ describe('Mocked Express API Routes (/api/health, /api/analyze, /api/find-origin
     });
 
     expect(res.status).toBe(200);
-    expect(res.body.provider).toBe('free-builtin');
+    expect(res.body.provider).toBe('gemini');
     expect(res.body.sources.length).toBeGreaterThanOrEqual(2);
     expect(res.body.sources[0].credit).toBe('@ember / YouTube');
     expect(res.body.sources[0].subscribersFormatted).toBe('48K подписчиков');

@@ -526,6 +526,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
         await execFileAsync(
           'ffmpeg',
           [
+            '-reconnect',
+            '1',
+            '-reconnect_streamed',
+            '1',
+            '-reconnect_delay_max',
+            '2',
             '-ss',
             seekSec.toFixed(3),
             '-i',
@@ -570,13 +576,23 @@ export function createApp(options: CreateAppOptions = {}): Express {
     }
   });
 
-  // 5. Free Built-In Origin Finder (Description Links + YouTube Free Search + Open Web + Free Visual Links)
+  // 5. Free Built-In Origin Finder + Selected AI Model (5-10s timecode window + local Lens upload)
   app.post('/api/find-origin', async (req: Request, res: Response) => {
     try {
-      const { imageUrl, hintQuery, videoDescription } = (req.body || {}) as {
+      const {
+        imageUrl,
+        hintQuery,
+        videoTitle,
+        videoDescription,
+        timestampSeconds,
+        formattedTimestamp,
+      } = (req.body || {}) as {
         imageUrl?: string;
         hintQuery?: string;
+        videoTitle?: string;
         videoDescription?: string;
+        timestampSeconds?: number;
+        formattedTimestamp?: string;
       };
       if (!imageUrl && !hintQuery) {
         res.status(400).json({
@@ -591,12 +607,20 @@ export function createApp(options: CreateAppOptions = {}): Express {
         uploadsDir: configManager.uploadsDir,
         youtubeApiKey: settings.youtubeApiKey,
         hintQuery,
+        videoTitle,
         videoDescription,
+        timestampSeconds,
+        formattedTimestamp,
+        aiProvider: settings.aiProvider,
+        geminiApiKey: settings.geminiApiKey,
+        geminiModel: settings.geminiModel,
+        ollamaUrl: settings.ollamaUrl,
+        ollamaModel: settings.ollamaModel,
         fetchFn,
       });
 
       res.json({
-        provider: 'free-builtin',
+        provider: settings.aiProvider || 'free-builtin',
         sources: result.sources,
         freeVisualLinks: result.freeVisualLinks,
       });
@@ -717,6 +741,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         selectedFrameUrls: Array.isArray(selectedFrameUrls)
           ? selectedFrameUrls.slice(0, 2)
           : undefined,
+        docFormatting: settings.docFormatting,
         uploadsDir: configManager.uploadsDir,
         fetchFn,
       });

@@ -361,12 +361,61 @@ export function rankOriginCandidates(
   return ranked;
 }
 
+async function searchYouTubeHtmlFallback(
+  query: string,
+  fetchFn: FetchLike
+): Promise<RawOriginCandidate[]> {
+  if (!query.trim()) return [];
+  try {
+    const endpoint = `https://www.youtube.com/results?search_query=${encodeURIComponent(
+      query.trim()
+    )}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    const res = await fetchFn(endpoint, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9,ru;q=0.8',
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return [];
+    const html = await res.text();
+
+    const out: RawOriginCandidate[] = [];
+    const seenIds = new Set<string>();
+    const videoRendererRegex =
+      /"videoRenderer":\{"videoId":"([a-zA-Z0-9_-]{11})"[\s\S]*?"title":\{"runs":\[\{"text":"((?:\\.|[^"\\])*)"\}/g;
+    let m: RegExpExecArray | null;
+    while ((m = videoRendererRegex.exec(html)) !== null && out.length < 25) {
+      const videoId = m[1];
+      if (seenIds.has(videoId)) continue;
+      seenIds.add(videoId);
+      const rawTitle = m[2].replace(/\\"/g, '"').replace(/\\u0026/g, '&');
+      out.push({
+        title: rawTitle || 'YouTube видео',
+        url: `https://www.youtube.com/watch?v=${videoId}`,
+        thumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+        foundVia: 'YouTube (открытый поиск)',
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 async function searchYouTubeFree(
   query: string,
   youtubeApiKey: string,
   fetchFn: FetchLike
 ): Promise<RawOriginCandidate[]> {
-  if (!youtubeApiKey || !query.trim()) return [];
+  if (!query.trim()) return [];
+  if (!youtubeApiKey) {
+    return searchYouTubeHtmlFallback(query, fetchFn);
+  }
   try {
     const url = new URL('https://www.googleapis.com/youtube/v3/search');
     url.searchParams.set('part', 'snippet');
@@ -376,7 +425,7 @@ async function searchYouTubeFree(
     url.searchParams.set('key', youtubeApiKey);
 
     const res = await fetchFn(url.toString());
-    if (!res.ok) return [];
+    if (!res.ok) return searchYouTubeHtmlFallback(query, fetchFn);
     const data = (await res.json()) as {
       items?: Array<{
         id?: { videoId?: string };
@@ -388,7 +437,7 @@ async function searchYouTubeFree(
       }>;
     };
 
-    return (data.items || [])
+    const apiItems = (data.items || [])
       .filter((item) => Boolean(item.id?.videoId))
       .map((item) => ({
         title: item.snippet?.title || 'YouTube видео',
@@ -399,8 +448,13 @@ async function searchYouTubeFree(
           item.snippet?.thumbnails?.high?.url,
         foundVia: 'YouTube Data API (бесплатный поиск)',
       }));
+
+    if (apiItems.length === 0) {
+      return searchYouTubeHtmlFallback(query, fetchFn);
+    }
+    return apiItems;
   } catch {
-    return [];
+    return searchYouTubeHtmlFallback(query, fetchFn);
   }
 }
 
@@ -611,6 +665,72 @@ export function buildFreeReverseSearchLinks(imageUrl: string): FreeReverseSearch
   ];
 }
 
+async function uploadLocalImageToFreeTempHost(
+  localPath: string,
+  fetchFn: FetchLike
+): Promise<string | null> {
+  try {
+    const fileBuf = fs.readFileSync(localPath);
+    const ext = path.extname(localPath).toLowerCase() || '.jpg';
+    const mime =
+      ext === '.png'
+        ? 'image/png'
+        : ext === '.webp'
+          ? 'image/webp'
+          : ext === '.gif'
+            ? 'image/gif'
+            : 'image/jpeg';
+
+    // 1. Free anonymous 1-hour temp host: litterbox.catbox.moe
+    try {
+      const form = new FormData();
+      form.append('reqtype', 'fileupload');
+      form.append('time', '1h');
+      form.append('fileToUpload', new Blob([fileBuf], { type: mime }), path.basename(localPath));
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const res = await fetchFn('https://litterbox.catbox.moe/resources/internals/api.php', {
+        method: 'POST',
+        body: form,
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        const text = (await res.text()).trim();
+        if (/^https?:\/\//i.test(text)) return text;
+      }
+    } catch {
+      // Try fallback host
+    }
+
+    // 2. Fallback free temp host: tmpfiles.org
+    try {
+      const form = new FormData();
+      form.append('file', new Blob([fileBuf], { type: mime }), path.basename(localPath));
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const res = await fetchFn('https://tmpfiles.org/api/v1/upload', {
+        method: 'POST',
+        body: form,
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        const json = (await res.json()) as { data?: { url?: string } };
+        const rawUrl = json.data?.url || '';
+        if (/^https?:\/\/tmpfiles\.org\//i.test(rawUrl)) {
+          return rawUrl.replace('https://tmpfiles.org/', 'https://tmpfiles.org/dl/');
+        }
+      }
+    } catch {
+      // ignore
+    }
+  } catch {
+    // ignore file read error
+  }
+  return null;
+}
+
 export function resolveLocalUploadPath(imageUrl: string, uploadsDir: string): string | null {
   let pathname = imageUrl;
   if (/^https?:\/\//i.test(imageUrl)) {
@@ -639,16 +759,228 @@ export interface FindOriginOptions {
   uploadsDir: string;
   youtubeApiKey: string;
   hintQuery?: string;
+  videoTitle?: string;
   videoDescription?: string;
+  timestampSeconds?: number;
+  formattedTimestamp?: string;
+  aiProvider?: 'gemini' | 'ollama' | 'builtin';
+  geminiApiKey?: string;
+  geminiModel?: string;
+  ollamaUrl?: string;
+  ollamaModel?: string;
   fetchFn?: FetchLike;
+}
+
+function parseInlineTimestampSec(raw: string): number | null {
+  const parts = raw.split(':').map((n) => Number(n));
+  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return null;
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  return null;
+}
+
+export function extractFocusedDescriptionWindow(
+  descriptionText?: string,
+  timestampSeconds?: number
+): string {
+  if (!descriptionText || !descriptionText.trim()) return '';
+  if (!timestampSeconds || timestampSeconds <= 0) return descriptionText;
+
+  const lines = descriptionText.split(/\r?\n/);
+  const timestamped: Array<{ sec: number; line: string }> = [];
+  for (const line of lines) {
+    const m = line.match(/\b(\d{1,2}:\d{2}(?::\d{2})?)\b/);
+    if (m) {
+      const sec = parseInlineTimestampSec(m[1]);
+      if (sec !== null) {
+        timestamped.push({ sec, line });
+      }
+    }
+  }
+
+  if (timestamped.length === 0) {
+    return descriptionText;
+  }
+
+  // Strictly focus on [timestampSeconds - 5 .. timestampSeconds + 15] window
+  const windowLines = timestamped
+    .filter((item) => item.sec >= timestampSeconds - 5 && item.sec <= timestampSeconds + 15)
+    .map((item) => item.line);
+
+  if (windowLines.length > 0) {
+    return windowLines.join('\n');
+  }
+
+  // Fallback: closest timestamped line at or just before timestampSeconds
+  const prior = timestamped
+    .filter((item) => item.sec <= timestampSeconds)
+    .sort((a, b) => b.sec - a.sec)[0];
+  return prior ? prior.line : descriptionText;
+}
+
+interface AiOriginDiscovery {
+  searchQuery?: string;
+  candidates: RawOriginCandidate[];
+}
+
+async function identifyOriginsWithSelectedAi(
+  options: FindOriginOptions,
+  localImagePath: string | null,
+  focusedDescription: string,
+  fetchFn: FetchLike
+): Promise<AiOriginDiscovery> {
+  const provider = options.aiProvider || 'builtin';
+  if (provider === 'builtin') {
+    return { candidates: [] };
+  }
+  if (provider === 'gemini' && !options.geminiApiKey) {
+    return { candidates: [] };
+  }
+
+  const timecodeRule =
+    options.timestampSeconds && options.timestampSeconds > 0
+      ? `ВАЖНО: Ссылка содержит таймкод ${
+          options.formattedTimestamp || `${options.timestampSeconds}с`
+        } (${options.timestampSeconds} сек). Учитывай ТОЛЬКО тот продукт/гаджет/материал, который показан начиная с этого таймкода и в последующие 5–10 секунд. Игнорируй остальные товары из других частей видео.`
+      : '';
+
+  const prompt = [
+    'Ты помогаешь контент-исследователю найти точное название продукта/гаджета и его официальные первоисточники (официальный сайт бренда, официальный YouTube-канал, Instagram, TikTok, Facebook).',
+    timecodeRule,
+    options.videoTitle ? `Название видео: ${options.videoTitle}` : '',
+    options.hintQuery ? `Подсказка / тема: ${options.hintQuery}` : '',
+    focusedDescription ? `Фрагмент описания видео:\n${focusedDescription.slice(0, 1200)}` : '',
+    'Верни СТРОГО валидный JSON без markdown-обёрток:',
+    '{"productName":"точное название продукта и бренда","searchQuery":"короткий поисковый запрос для YouTube/Google","officialWebsite":"https://... или пусто","youtubeUrl":"https://... или пусто","instagramUrl":"https://... или пусто","tiktokUrl":"https://... или пусто","facebookUrl":"https://... или пусто"}',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  let imageBase64 = '';
+  let imageMime = 'image/jpeg';
+  if (localImagePath) {
+    try {
+      const buf = fs.readFileSync(localImagePath);
+      imageBase64 = buf.toString('base64');
+      const ext = path.extname(localImagePath).toLowerCase();
+      imageMime =
+        ext === '.png'
+          ? 'image/png'
+          : ext === '.webp'
+            ? 'image/webp'
+            : ext === '.gif'
+              ? 'image/gif'
+              : 'image/jpeg';
+    } catch {
+      imageBase64 = '';
+    }
+  }
+
+  let rawText = '';
+  try {
+    if (provider === 'gemini' && options.geminiApiKey) {
+      const model = options.geminiModel || 'gemini-3.5-flash-lite';
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent?key=${encodeURIComponent(options.geminiApiKey)}`;
+      const parts: Array<Record<string, unknown>> = [{ text: prompt }];
+      if (imageBase64) {
+        parts.push({ inlineData: { mimeType: imageMime, data: imageBase64 } });
+      }
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      const res = await fetchFn(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: { temperature: 0.2, maxOutputTokens: 500 },
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        const json = (await res.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      }
+    } else if (provider === 'ollama' && options.ollamaUrl) {
+      const endpoint = `${options.ollamaUrl.replace(/\/$/, '')}/api/generate`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 9000);
+      const res = await fetchFn(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: options.ollamaModel || 'qwen2.5:3b',
+          prompt,
+          stream: false,
+          ...(imageBase64 ? { images: [imageBase64] } : {}),
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        const json = (await res.json()) as { response?: string };
+        rawText = json.response || '';
+      }
+    }
+  } catch {
+    return { candidates: [] };
+  }
+
+  if (!rawText) return { candidates: [] };
+
+  try {
+    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return { candidates: [] };
+    const parsed = JSON.parse(jsonMatch[0]) as {
+      productName?: string;
+      searchQuery?: string;
+      officialWebsite?: string;
+      youtubeUrl?: string;
+      instagramUrl?: string;
+      tiktokUrl?: string;
+      facebookUrl?: string;
+    };
+
+    const candidates: RawOriginCandidate[] = [];
+    const label = parsed.productName || options.hintQuery || 'Официальный источник';
+    const addCandidate = (url: string | undefined, via: string) => {
+      const clean = (url || '').trim();
+      if (/^https?:\/\//i.test(clean) && !/example\.com|placeholder/i.test(clean)) {
+        candidates.push({
+          title: label,
+          url: clean,
+          sourceName: parsed.productName,
+          foundVia: via,
+        });
+      }
+    };
+
+    addCandidate(parsed.officialWebsite, 'ИИ: Официальный сайт');
+    addCandidate(parsed.youtubeUrl, 'ИИ: Официальный YouTube');
+    addCandidate(parsed.instagramUrl, 'ИИ: Instagram');
+    addCandidate(parsed.tiktokUrl, 'ИИ: TikTok');
+    addCandidate(parsed.facebookUrl, 'ИИ: Facebook');
+
+    return {
+      searchQuery: (parsed.searchQuery || parsed.productName || '').trim(),
+      candidates,
+    };
+  } catch {
+    return { candidates: [] };
+  }
 }
 
 /**
  * 100% Free-Forever Origin Finder:
- * 1. Extracts creator/brand URLs directly from the video description.
- * 2. Searches YouTube Data API v3 (free tier) for official product/brand channels.
- * 3. Queries DuckDuckGo Instant Answer open endpoint for official brand domains.
- * 4. Ranks official sources above compilations/aggregators & provides 1-click free visual search links.
+ * 1. Uses the selected AI model (Gemini/Ollama) with 5-10s timecode focus to identify the product & official accounts.
+ * 2. Extracts creator/brand URLs directly from the focused video description window.
+ * 3. Searches YouTube (API + open search fallback) and DuckDuckGo HTML (official Web + Instagram/TikTok/Facebook).
+ * 4. Uploads local screenshots to a free temp host so Google Lens / Bing / Yandex work 1-click.
+ * 5. Returns strictly up to 25 ranked sources.
  */
 export async function findImageOrigin(
   options: FindOriginOptions
@@ -657,11 +989,24 @@ export async function findImageOrigin(
   freeVisualLinks: FreeReverseSearchLink[];
 }> {
   const fetchFn = options.fetchFn || fetch;
-  const query = (options.hintQuery || '').trim();
+  const focusedDescription = extractFocusedDescriptionWindow(
+    options.videoDescription,
+    options.timestampSeconds
+  );
+  const localPath = options.imageUrl
+    ? resolveLocalUploadPath(options.imageUrl, options.uploadsDir)
+    : null;
+
+  const [aiDiscovery, publicTempImageUrl] = await Promise.all([
+    identifyOriginsWithSelectedAi(options, localPath, focusedDescription, fetchFn),
+    localPath ? uploadLocalImageToFreeTempHost(localPath, fetchFn) : Promise.resolve(null),
+  ]);
+
+  const query = (aiDiscovery.searchQuery || options.hintQuery || options.videoTitle || '').trim();
 
   const [descCandidates, ytCandidates, ddgCandidates, webCandidates, socialCandidates] =
     await Promise.all([
-      Promise.resolve(extractOriginLinksFromDescription(options.videoDescription)),
+      Promise.resolve(extractOriginLinksFromDescription(focusedDescription)),
       searchYouTubeFree(query, options.youtubeApiKey, fetchFn),
       searchDuckDuckGoInstantFree(query, fetchFn),
       searchDuckDuckGoHtmlFree(query, 'Веб-поиск (официальные сайты)', fetchFn),
@@ -675,6 +1020,7 @@ export async function findImageOrigin(
     ]);
 
   const combined = [
+    ...aiDiscovery.candidates,
     ...descCandidates,
     ...ytCandidates,
     ...socialCandidates,
@@ -685,7 +1031,7 @@ export async function findImageOrigin(
   await enrichYouTubeSourcesWithSubscribers(ranked, options.youtubeApiKey, fetchFn);
 
   return {
-    sources: ranked.slice(0, 40),
-    freeVisualLinks: buildFreeReverseSearchLinks(options.imageUrl),
+    sources: ranked.slice(0, 25),
+    freeVisualLinks: buildFreeReverseSearchLinks(publicTempImageUrl || options.imageUrl),
   };
 }

@@ -158,7 +158,7 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
                         href={src.url}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex max-w-full items-center gap-1 truncate font-mono text-[11px] text-ink-muted hover:text-brand-700 hover:underline"
+                        className="inline-flex max-w-full items-center gap-1 truncate font-mono text-xs text-ink-muted hover:text-brand-700 hover:underline"
                         title={src.url}
                       >
                         <span className="truncate">{src.url}</span>
@@ -181,8 +181,8 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
                       onClick={() => onUseSource(src)}
                       className={
                         isApplied
-                          ? 'inline-flex items-center gap-1 rounded-md bg-brand-600 px-2.5 py-1 text-[11px] font-semibold text-white'
-                          : 'vt-btn-secondary py-1 px-2.5 text-[11px]'
+                          ? 'inline-flex items-center gap-1 rounded-md bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white'
+                          : 'vt-btn-secondary py-1 px-2.5 text-xs'
                       }
                     >
                       {isApplied ? 'Выбран' : 'Использовать как источник'}
@@ -197,7 +197,7 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
 
       {freeVisualLinks.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-canvas-border pt-3">
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-secondary">
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-secondary">
             <ImageIcon className="h-3.5 w-3.5 text-brand-600" />
             <span>Визуальный поиск по кадру:</span>
           </span>
@@ -207,7 +207,7 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
               href={lnk.url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-md border border-canvas-border bg-canvas/70 px-2.5 py-1 text-[11px] font-medium text-ink transition-colors hover:border-brand-600 hover:text-brand-700"
+              className="inline-flex items-center gap-1 rounded-md border border-canvas-border bg-canvas/70 px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-brand-600 hover:text-brand-700"
             >
               <span>{lnk.label}</span>
               <ExternalLink className="h-3 w-3" />

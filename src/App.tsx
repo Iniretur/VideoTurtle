@@ -14,19 +14,21 @@ import { UpdateTurtleBanner } from './components/UpdateTurtleBanner';
 import { UI_STRINGS } from './i18n/translations';
 import { applyCursorStyles } from './utils/cursors';
 import { readAppearanceCache, writeAppearanceCache } from './utils/appearanceCache';
-import type {
-  AppLanguage,
-  AppMascot,
-  AppSettings,
-  AppTheme,
-  CandidateFrame,
-  FreeReverseSearchLink,
-  HealthResponse,
-  HistoryItem,
-  RankedOriginSource,
-  SearchMode,
-  UpdateStatus,
-  VideoAnalysisResult,
+import {
+  DEFAULT_DOC_FORMATTING,
+  type AppLanguage,
+  type AppMascot,
+  type AppSettings,
+  type AppTheme,
+  type CandidateFrame,
+  type DocFormattingConfig,
+  type FreeReverseSearchLink,
+  type HealthResponse,
+  type HistoryItem,
+  type RankedOriginSource,
+  type SearchMode,
+  type UpdateStatus,
+  type VideoAnalysisResult,
 } from './types';
 
 interface ToastNotice {
@@ -44,6 +46,9 @@ export const App: React.FC = () => {
   const [cursorDefault, setCursorDefault] = useState<string>(initialCache.cursorDefault || 'system');
   const [cursorPointer, setCursorPointer] = useState<string>(initialCache.cursorPointer || 'system');
   const [uiScale, setUiScale] = useState<number>(initialCache.uiScale || 100);
+  const [docFormatting, setDocFormatting] = useState<DocFormattingConfig>(
+    initialCache.docFormatting || DEFAULT_DOC_FORMATTING
+  );
   const t = UI_STRINGS[language] || UI_STRINGS.ru;
   const [defaultPrompt, setDefaultPrompt] = useState('');
   const [oauthRedirectUri, setOauthRedirectUri] = useState('');
@@ -180,6 +185,14 @@ export const App: React.FC = () => {
   useEffect(() => {
     document.documentElement.style.fontSize = `${(uiScale / 100) * 16}px`;
   }, [uiScale]);
+
+  useEffect(() => {
+    if (health?.updateAvailable && health.latestVersion) {
+      document.title = `🔔 [v${health.latestVersion}] Новое обновление! — VideoTurtle`;
+    } else {
+      document.title = 'VideoTurtle — Исследование видеоконтента и экспорт в Google Docs';
+    }
+  }, [health?.updateAvailable, health?.latestVersion]);
 
   useEffect(() => {
     if (!notice) return;
@@ -531,7 +544,12 @@ export const App: React.FC = () => {
         .findOrigin(
           firstFrame,
           res.parsed.topicHint || res.title,
-          res.description
+          res.description,
+          {
+            videoTitle: res.title,
+            timestampSeconds: res.parsed.timestampSeconds,
+            formattedTimestamp: res.parsed.formattedTimestamp,
+          }
         )
         .then((originRes) => {
           setOriginSources(originRes.sources);
@@ -1050,6 +1068,7 @@ export const App: React.FC = () => {
               subscribers={subscribers}
               selectedFrameUrls={selectedFrameUrls}
               isGeneratingDesc={isGeneratingDesc}
+              docFormatting={docFormatting}
               onItemTitleChange={setItemTitle}
               onDescriptionChange={setDescription}
               onVideoUrlChange={setVideoUrl}
@@ -1096,6 +1115,7 @@ export const App: React.FC = () => {
                 cursorDefault,
                 cursorPointer,
                 uiScale,
+                docFormatting,
               }
             : null
         }
@@ -1110,6 +1130,7 @@ export const App: React.FC = () => {
           if (patch.cursorDefault) setCursorDefault(patch.cursorDefault);
           if (patch.cursorPointer) setCursorPointer(patch.cursorPointer);
           if (typeof patch.uiScale === 'number') setUiScale(patch.uiScale);
+          if (patch.docFormatting) setDocFormatting(patch.docFormatting);
           writeAppearanceCache(patch);
         }}
         onSaved={(updated) => {
@@ -1120,6 +1141,7 @@ export const App: React.FC = () => {
           if (updated.cursorDefault) setCursorDefault(updated.cursorDefault);
           if (updated.cursorPointer) setCursorPointer(updated.cursorPointer);
           if (typeof updated.uiScale === 'number') setUiScale(updated.uiScale);
+          if (updated.docFormatting) setDocFormatting(updated.docFormatting);
           writeAppearanceCache({
             theme: updated.theme,
             mascot: updated.mascot,
@@ -1127,6 +1149,7 @@ export const App: React.FC = () => {
             cursorDefault: updated.cursorDefault,
             cursorPointer: updated.cursorPointer,
             uiScale: updated.uiScale,
+            docFormatting: updated.docFormatting,
           });
           if (updated.defaultGoogleDocId && !targetDocId) {
             setTargetDocId(updated.defaultGoogleDocId);

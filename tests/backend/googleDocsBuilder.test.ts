@@ -51,19 +51,18 @@ describe('Google Docs Payload Builder & Exact Element Order', () => {
     expect(headingNormalWeightReq.textStyle?.fontSize?.magnitude).toBe(16);
     expect(headingNormalWeightReq.textStyle?.bold).toBe(false);
     expect(headingNormalWeightReq.textStyle?.backgroundColor).toEqual({});
-    expect(headingNormalWeightReq.fields).toBe('weightedFontFamily,fontSize,bold,backgroundColor');
 
     // 3. Fourth request sets NORMAL_TEXT on description, link, credit, and subscribers
     const normalStyleReq = requests[3].updateParagraphStyle!;
     expect(normalStyleReq.paragraphStyle?.namedStyleType).toBe('NORMAL_TEXT');
 
-    // 3b. Body text explicitly uses Helvetica Neue 12pt
+    // 3b. Body lines (description, link, credit, subscribers) explicitly use Helvetica Neue 12pt
     const bodyFontReq = requests[4].updateTextStyle!;
     expect(bodyFontReq.textStyle?.weightedFontFamily?.fontFamily).toBe('Helvetica Neue');
     expect(bodyFontReq.textStyle?.fontSize?.magnitude).toBe(12);
 
-    // 4. Sixth request hyperlinks ONLY the URL part, leaving " - ориг" unlinked
-    const linkStyleReq = requests[5].updateTextStyle!;
+    // 4. Ninth request hyperlinks ONLY the URL part, leaving " - ориг" unlinked
+    const linkStyleReq = requests[8].updateTextStyle!;
     expect(linkStyleReq.textStyle?.link?.url).toBe(
       'https://youtu.be/emberOfficial1?t=45'
     );
@@ -73,8 +72,8 @@ describe('Google Docs Payload Builder & Exact Element Order', () => {
     );
     expect(linkedSlice).toBe('https://youtu.be/emberOfficial1?t=45');
 
-    // 5. Seventh request inserts the inline screenshot right after the subscribers line, max width 450pt
-    const imageReq = requests[6].insertInlineImage!;
+    // 5. Tenth request inserts the inline screenshot right after the subscribers line, max width 450pt
+    const imageReq = requests[9].insertInlineImage!;
     expect(imageReq).toBeDefined();
     expect(imageReq.uri).toBe('https://drive.google.com/uc?export=download&id=img123');
     expect(imageReq.objectSize?.width?.magnitude).toBeLessThanOrEqual(

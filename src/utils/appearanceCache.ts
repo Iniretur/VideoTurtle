@@ -1,4 +1,4 @@
-import type { AppLanguage, AppMascot, AppTheme } from '../types';
+import type { AppLanguage, AppMascot, AppTheme, DocFormattingConfig } from '../types';
 
 export const APPEARANCE_CACHE_KEY = 'videoturtle_appearance_cache';
 
@@ -9,6 +9,7 @@ export interface CachedAppearance {
   cursorDefault?: string;
   cursorPointer?: string;
   uiScale?: number;
+  docFormatting?: DocFormattingConfig;
 }
 
 export function readAppearanceCache(): CachedAppearance {
@@ -29,6 +30,9 @@ export function readAppearanceCache(): CachedAppearance {
     }
     if (typeof parsed.uiScale === 'number' && parsed.uiScale >= 75 && parsed.uiScale <= 125) {
       out.uiScale = Math.round(parsed.uiScale);
+    }
+    if (parsed.docFormatting && typeof parsed.docFormatting === 'object') {
+      out.docFormatting = parsed.docFormatting as DocFormattingConfig;
     }
     return out;
   } catch {
