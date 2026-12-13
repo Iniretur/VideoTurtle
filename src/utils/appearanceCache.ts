@@ -8,6 +8,7 @@ export interface CachedAppearance {
   language?: AppLanguage;
   cursorDefault?: string;
   cursorPointer?: string;
+  uiScale?: number;
 }
 
 export function readAppearanceCache(): CachedAppearance {
@@ -25,6 +26,9 @@ export function readAppearanceCache(): CachedAppearance {
     }
     if (typeof parsed.cursorPointer === 'string' && parsed.cursorPointer.trim()) {
       out.cursorPointer = parsed.cursorPointer.trim();
+    }
+    if (typeof parsed.uiScale === 'number' && parsed.uiScale >= 75 && parsed.uiScale <= 125) {
+      out.uiScale = Math.round(parsed.uiScale);
     }
     return out;
   } catch {

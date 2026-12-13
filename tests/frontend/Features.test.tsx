@@ -137,12 +137,14 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     expect(frogEllipses).toBeGreaterThanOrEqual(4);
   });
 
-  it('changes custom cursors (including GTA 5) in SettingsDrawer, previews live, and saves them', async () => {
+  it('changes custom cursors (including GTA 5) in Settings modal, previews live, and auto-saves them', async () => {
     const user = userEvent.setup();
     render(<App />);
 
     await screen.findByText('Подключить Google');
     await user.click(screen.getByRole('button', { name: /Настройки/i }));
+
+    await user.click(await screen.findByRole('button', { name: /Курсоры/i }));
 
     const defaultSelect = (await screen.findByLabelText(/Курсор \(обычный\)/i)) as HTMLSelectElement;
     const pointerSelect = screen.getByLabelText(/Курсор \(при наведении\)/i) as HTMLSelectElement;
@@ -157,16 +159,14 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
       'data:image/svg+xml'
     );
 
-    await user.click(screen.getByRole('button', { name: /Сохранить настройки/i }));
-
     await waitFor(() => {
-      const postCall = fetchMock.mock.calls.find(
+      const postCalls = fetchMock.mock.calls.filter(
         ([u, init]) => u === '/api/settings' && init?.method === 'POST'
       );
-      expect(postCall).toBeDefined();
-      const body = JSON.parse(String(postCall![1].body));
-      expect(body.cursorDefault).toBe('gta5-arrow');
-      expect(body.cursorPointer).toBe('gta5-hand');
+      expect(postCalls.length).toBeGreaterThan(0);
+      const lastBody = JSON.parse(String(postCalls[postCalls.length - 1][1].body));
+      expect(lastBody.cursorDefault).toBe('gta5-arrow');
+      expect(lastBody.cursorPointer).toBe('gta5-hand');
     });
   });
 
@@ -352,5 +352,27 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     const bannerWrapper = document.getElementById('update-turtle-banner');
     expect(bannerWrapper).not.toBeNull();
     expect(bannerWrapper!.className).not.toContain('animate-turtle-crawl');
+  });
+
+  it('renders Google Docs preview with black text in dark mode and provides Copy button, plus UI scale slider', async () => {
+    window.localStorage.setItem(
+      'videoturtle_appearance_cache',
+      JSON.stringify({ theme: 'dark', uiScale: 115 })
+    );
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(await screen.findByRole('button', { name: /Копировать в буфер/i })).toBeInTheDocument();
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.documentElement.style.fontSize).toBe(`${(115 / 100) * 16}px`);
+
+    const previewEl = document.querySelector('.vt-docs-preview') as HTMLElement | null;
+    expect(previewEl).not.toBeNull();
+    expect(previewEl!.style.backgroundColor).toBe('rgb(255, 255, 255)');
+    expect(previewEl!.style.color).toBe('rgb(0, 0, 0)');
+
+    await user.click(screen.getByRole('button', { name: /Настройки/i }));
+    const scaleInput = (await screen.findByLabelText(/Масштаб интерфейса/i)) as HTMLInputElement;
+    expect(scaleInput.value).toBe('115');
   });
 });

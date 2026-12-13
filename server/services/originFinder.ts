@@ -371,7 +371,7 @@ async function searchYouTubeFree(
     const url = new URL('https://www.googleapis.com/youtube/v3/search');
     url.searchParams.set('part', 'snippet');
     url.searchParams.set('type', 'video');
-    url.searchParams.set('maxResults', '8');
+    url.searchParams.set('maxResults', '25');
     url.searchParams.set('q', query.trim());
     url.searchParams.set('key', youtubeApiKey);
 
@@ -469,7 +469,7 @@ async function enrichYouTubeSourcesWithSubscribers(
 ): Promise<void> {
   if (!youtubeApiKey) return;
 
-  const ytSources = sources.filter((s) => s.platform === 'YouTube').slice(0, 6);
+  const ytSources = sources.filter((s) => s.platform === 'YouTube').slice(0, 15);
   for (const src of ytSources) {
     try {
       const parsed = parseVideoUrl(src.url);
@@ -594,7 +594,7 @@ export async function findImageOrigin(
   await enrichYouTubeSourcesWithSubscribers(ranked, options.youtubeApiKey, fetchFn);
 
   return {
-    sources: ranked.slice(0, 12),
+    sources: ranked.slice(0, 25),
     freeVisualLinks: buildFreeReverseSearchLinks(options.imageUrl),
   };
 }

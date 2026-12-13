@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { FileText, Loader2, RefreshCw } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Check, Copy, FileText, Loader2, RefreshCw } from 'lucide-react';
 
 interface EntryEditorProps {
   itemTitle: string;
@@ -29,6 +29,90 @@ function countApproxSentences(text: string): number {
     .filter(Boolean);
   return parts.length;
 }
+
+const CopyPreviewButton: React.FC<{
+  title: string;
+  description: string;
+  url: string;
+  isOriginal: boolean;
+  credit: string;
+  subscribers: string;
+}> = ({ title, description, url, isOriginal, credit, subscribers }) => {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    const linkLine = `${url || 'https://youtu.be/...'}${isOriginal ? ' - ориг' : ''}`;
+    const plainLines = [
+      title,
+      description,
+      linkLine,
+      `credit: ${credit}`,
+      subscribers,
+    ].filter((l) => l !== '');
+    const plainText = plainLines.join('\n');
+
+    const escapeHtml = (s: string) =>
+      s
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const html = `
+      <div style="color:#000000;font-family:Arial,sans-serif;font-size:11pt;line-height:1.45;">
+        <h3 style="color:#000000;font-weight:normal;margin:0 0 4px 0;">${escapeHtml(title)}</h3>
+        ${description ? `<p style="color:#000000;margin:0 0 4px 0;">${escapeHtml(description)}</p>` : ''}
+        <p style="color:#000000;margin:0 0 2px 0;"><a href="${escapeHtml(url || '')}" style="color:#1155cc;">${escapeHtml(url || 'https://youtu.be/...')}</a>${isOriginal ? ' - ориг' : ''}</p>
+        <p style="color:#000000;margin:0 0 2px 0;">credit: ${escapeHtml(credit)}</p>
+        <p style="color:#000000;margin:0;">${escapeHtml(subscribers)}</p>
+      </div>
+    `.trim();
+
+    try {
+      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+        const item = new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([plainText], { type: 'text/plain' }),
+        });
+        await navigator.clipboard.write([item]);
+      } else {
+        await navigator.clipboard.writeText(plainText);
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      try {
+        await navigator.clipboard.writeText(plainText);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1800);
+      } catch {
+        // clipboard unavailable
+      }
+    }
+  };
+
+  return (
+    <button
+      id="btn-copy-doc-preview"
+      type="button"
+      onClick={handleCopy}
+      className="vt-btn-secondary py-1 px-2.5 text-[11px]"
+      title="Скопировать блок с чёрным цветом текста для вставки в Google Docs"
+    >
+      {copied ? (
+        <>
+          <Check className="h-3 w-3 text-brand-600" />
+          <span>Скопировано!</span>
+        </>
+      ) : (
+        <>
+          <Copy className="h-3 w-3 text-ink-secondary" />
+          <span>Копировать в буфер</span>
+        </>
+      )}
+    </button>
+  );
+};
 
 export const EntryEditor: React.FC<EntryEditorProps> = ({
   itemTitle,
@@ -188,25 +272,40 @@ export const EntryEditor: React.FC<EntryEditorProps> = ({
 
         {/* Live Google Doc Preview */}
         <div className="pt-2">
-          <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-ink-secondary">
-            <FileText className="h-3.5 w-3.5 text-brand-600" />
-            <span>Предпросмотр блока в Google Docs</span>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-ink-secondary">
+              <FileText className="h-3.5 w-3.5 text-brand-600" />
+              <span>Предпросмотр блока в Google Docs</span>
+            </div>
+            <CopyPreviewButton
+              title={itemTitle.trim() || '1) Название пункта'}
+              description={description.trim()}
+              url={cleanUrlPreview}
+              isOriginal={isOriginalSource}
+              credit={cleanCreditPreview}
+              subscribers={subscribers.trim() || '000K подписчиков'}
+            />
           </div>
-          <div className="rounded-lg border border-canvas-border bg-canvas/55 p-3.5 text-xs leading-relaxed text-ink">
-            <p className="text-sm font-normal text-ink">
+          <div
+            className="vt-docs-preview rounded-lg border border-canvas-border p-3.5 text-xs leading-relaxed"
+            style={{ backgroundColor: '#ffffff', color: '#000000' }}
+          >
+            <p className="text-sm font-normal" style={{ color: '#000000' }}>
               {itemTitle.trim() || '1) Название пункта'}
             </p>
-            <p className="mt-1 text-ink-secondary">
+            <p className="mt-1" style={{ color: '#000000' }}>
               {description.trim() || '(Здесь появится краткое описание продукта до 2 предложений)'}
             </p>
-            <p className="mt-1 break-all">
-              <span className="text-blue-700 underline">
+            <p className="mt-1 break-all" style={{ color: '#000000' }}>
+              <span className="vt-docs-link underline" style={{ color: '#1155cc' }}>
                 {cleanUrlPreview || 'https://youtu.be/...'}
               </span>
               {isOriginalSource ? ' - ориг' : ''}
             </p>
-            <p className="mt-0.5 font-medium text-ink">credit: {cleanCreditPreview}</p>
-            <p className="text-ink-secondary">{subscribers.trim() || '000K подписчиков'}</p>
+            <p className="mt-0.5 font-medium" style={{ color: '#000000' }}>
+              credit: {cleanCreditPreview}
+            </p>
+            <p style={{ color: '#000000' }}>{subscribers.trim() || '000K подписчиков'}</p>
 
             {selectedFrameUrls.length > 0 && (
               <div className="mt-2.5 flex flex-wrap gap-2">

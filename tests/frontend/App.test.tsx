@@ -251,7 +251,7 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     expect(titleField).toHaveValue('2) ');
   });
 
-  it('opens Russian Settings drawer, edits API keys, and saves configuration', async () => {
+  it('opens Russian Settings modal, edits API keys, and auto-saves configuration', async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -262,11 +262,11 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
       await screen.findByRole('heading', { name: /Настройки \(только бесплатные сервисы\)/i })
     ).toBeInTheDocument();
 
-    const ytKeyInput = screen.getByLabelText(/YouTube Data API Key/i);
+    await user.click(screen.getByRole('button', { name: /YouTube и ИИ/i }));
+
+    const ytKeyInput = await screen.findByLabelText(/YouTube Data API Key/i);
     await user.clear(ytKeyInput);
     await user.type(ytKeyInput, 'NEW-YT-API-KEY-999');
-
-    await user.click(screen.getByRole('button', { name: /Сохранить настройки/i }));
 
     expect(
       await screen.findByText('Настройки успешно сохранены.')

@@ -43,6 +43,7 @@ export const App: React.FC = () => {
   const [language, setLanguage] = useState<AppLanguage>(initialCache.language || 'ru');
   const [cursorDefault, setCursorDefault] = useState<string>(initialCache.cursorDefault || 'system');
   const [cursorPointer, setCursorPointer] = useState<string>(initialCache.cursorPointer || 'system');
+  const [uiScale, setUiScale] = useState<number>(initialCache.uiScale || 100);
   const t = UI_STRINGS[language] || UI_STRINGS.ru;
   const [defaultPrompt, setDefaultPrompt] = useState('');
   const [oauthRedirectUri, setOauthRedirectUri] = useState('');
@@ -135,17 +136,21 @@ export const App: React.FC = () => {
         cached.cursorDefault ?? settingsRes.settings.cursorDefault ?? 'system';
       const nextCursorPointer =
         cached.cursorPointer ?? settingsRes.settings.cursorPointer ?? 'system';
+      const nextUiScale =
+        cached.uiScale ?? settingsRes.settings.uiScale ?? 100;
       setTheme(nextTheme);
       setMascot(nextMascot);
       setLanguage(nextLang);
       setCursorDefault(nextCursorDefault);
       setCursorPointer(nextCursorPointer);
+      setUiScale(nextUiScale);
       writeAppearanceCache({
         theme: nextTheme,
         mascot: nextMascot,
         language: nextLang,
         cursorDefault: nextCursorDefault,
         cursorPointer: nextCursorPointer,
+        uiScale: nextUiScale,
       });
       setDefaultPrompt(settingsRes.defaults.aiPromptTemplate);
       setOauthRedirectUri(settingsRes.oauthRedirectUri);
@@ -171,6 +176,16 @@ export const App: React.FC = () => {
   useEffect(() => {
     applyCursorStyles(cursorDefault, cursorPointer);
   }, [cursorDefault, cursorPointer]);
+
+  useEffect(() => {
+    document.documentElement.style.fontSize = `${(uiScale / 100) * 16}px`;
+  }, [uiScale]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     loadBootstrapData();
@@ -429,7 +444,7 @@ export const App: React.FC = () => {
   const handleToggleSelectFrame = (url: string) => {
     setSelectedFrameUrls((prev) => {
       if (prev.includes(url)) {
-        return prev.length > 1 ? prev.filter((u) => u !== url) : prev;
+        return prev.filter((u) => u !== url);
       }
       if (prev.length >= 2) {
         return [prev[1], url];
@@ -443,13 +458,7 @@ export const App: React.FC = () => {
     const nextFrames = frames.filter((f) => f.id !== id);
     setFrames(nextFrames);
     if (target) {
-      setSelectedFrameUrls((prev) => {
-        const filtered = prev.filter((u) => u !== target.url);
-        if (filtered.length === 0 && nextFrames[0]) {
-          return [nextFrames[0].url];
-        }
-        return filtered;
-      });
+      setSelectedFrameUrls((prev) => prev.filter((u) => u !== target.url));
     }
   };
 
@@ -947,7 +956,8 @@ export const App: React.FC = () => {
         {notice && (
           <div
             role="status"
-            className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-medium shadow-sm ${
+            aria-live="polite"
+            className={`fixed top-16 right-4 z-50 flex max-w-sm items-start justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-medium shadow-elevated animate-toast-in ${
               notice.type === 'success'
                 ? 'border-brand-200 bg-brand-50 text-brand-900'
                 : notice.type === 'warning'
@@ -1072,7 +1082,19 @@ export const App: React.FC = () => {
 
       <SettingsDrawer
         isOpen={isSettingsOpen}
-        initialSettings={settings}
+        initialSettings={
+          settings
+            ? {
+                ...settings,
+                theme,
+                mascot,
+                language,
+                cursorDefault,
+                cursorPointer,
+                uiScale,
+              }
+            : null
+        }
         defaultPrompt={defaultPrompt}
         oauthRedirectUri={oauthRedirectUri}
         t={t}
@@ -1083,6 +1105,7 @@ export const App: React.FC = () => {
           if (patch.language) setLanguage(patch.language);
           if (patch.cursorDefault) setCursorDefault(patch.cursorDefault);
           if (patch.cursorPointer) setCursorPointer(patch.cursorPointer);
+          if (typeof patch.uiScale === 'number') setUiScale(patch.uiScale);
           writeAppearanceCache(patch);
         }}
         onSaved={(updated) => {
@@ -1092,17 +1115,18 @@ export const App: React.FC = () => {
           if (updated.language) setLanguage(updated.language);
           if (updated.cursorDefault) setCursorDefault(updated.cursorDefault);
           if (updated.cursorPointer) setCursorPointer(updated.cursorPointer);
+          if (typeof updated.uiScale === 'number') setUiScale(updated.uiScale);
           writeAppearanceCache({
             theme: updated.theme,
             mascot: updated.mascot,
             language: updated.language,
             cursorDefault: updated.cursorDefault,
             cursorPointer: updated.cursorPointer,
+            uiScale: updated.uiScale,
           });
           if (updated.defaultGoogleDocId && !targetDocId) {
             setTargetDocId(updated.defaultGoogleDocId);
           }
-          loadBootstrapData();
         }}
       />
 

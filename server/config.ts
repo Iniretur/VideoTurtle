@@ -27,6 +27,7 @@ export interface AppSettings {
   language: AppLanguage;
   cursorDefault: string;
   cursorPointer: string;
+  uiScale: number;
 }
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
@@ -182,6 +183,10 @@ export class ConfigManager {
       typeof saved.cursorPointer === 'string' && saved.cursorPointer.trim()
         ? saved.cursorPointer.trim()
         : 'system';
+    const uiScale =
+      typeof saved.uiScale === 'number' && saved.uiScale >= 75 && saved.uiScale <= 125
+        ? Math.round(saved.uiScale)
+        : 100;
 
     return {
       youtubeApiKey: saved.youtubeApiKey ?? process.env.YOUTUBE_API_KEY ?? '',
@@ -212,6 +217,7 @@ export class ConfigManager {
       language,
       cursorDefault,
       cursorPointer,
+      uiScale,
     };
   }
 
@@ -295,6 +301,10 @@ export class ConfigManager {
         patch.cursorPointer !== undefined && String(patch.cursorPointer).trim()
           ? String(patch.cursorPointer).trim()
           : currentEffective.cursorPointer,
+      uiScale:
+        typeof patch.uiScale === 'number' && patch.uiScale >= 75 && patch.uiScale <= 125
+          ? Math.round(patch.uiScale)
+          : currentEffective.uiScale,
     };
 
     const tempPath = `${this.configPath}.tmp`;

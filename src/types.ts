@@ -21,6 +21,7 @@ export interface AppSettings {
   language?: AppLanguage;
   cursorDefault?: string;
   cursorPointer?: string;
+  uiScale?: number;
 }
 
 export interface HealthResponse {

@@ -167,6 +167,24 @@
     background-color: var(--surface-bg);
     color: var(--ink-primary);
   }
+
+  .vt-docs-preview,
+  html.dark .vt-docs-preview {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .vt-docs-preview p,
+  html.dark .vt-docs-preview p,
+  .vt-docs-preview span:not(.vt-docs-link),
+  html.dark .vt-docs-preview span:not(.vt-docs-link) {
+    color: #000000 !important;
+  }
+
+  .vt-docs-preview .vt-docs-link,
+  html.dark .vt-docs-preview .vt-docs-link {
+    color: #1155cc !important;
+  }
 }
 
 @layer components {
@@ -235,4 +253,19 @@
 .animate-flag-wave {
   transform-origin: left bottom;
   animation: flagWave 1.8s ease-in-out infinite;
+}
+
+@keyframes toastSlideIn {
+  0% {
+    opacity: 0;
+    transform: translateX(24px) translateY(-8px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) translateY(0) scale(1);
+  }
+}
+
+.animate-toast-in {
+  animation: toastSlideIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }

@@ -18,6 +18,9 @@
       try {
         var c = JSON.parse(localStorage.getItem('videoturtle_appearance_cache') || '{}');
         if (c && c.theme === 'dark') document.documentElement.classList.add('dark');
+        if (c && typeof c.uiScale === 'number' && c.uiScale >= 75 && c.uiScale <= 125) {
+          document.documentElement.style.fontSize = ((c.uiScale / 100) * 16) + 'px';
+        }
       } catch (e) {}
     </script>
   </head>
