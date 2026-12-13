@@ -33,6 +33,7 @@ describe('Mocked Express API Routes (/api/health, /api/analyze, /api/find-origin
         JSON.stringify({
           tag_name: 'v1.4.0',
           html_url: 'https://github.com/Iniretur/VideoTurtle/releases/tag/v1.4.0',
+          body: '- Добавлена новая функция\n- Исправлена ошибка',
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
@@ -46,9 +47,14 @@ describe('Mocked Express API Routes (/api/health, /api/analyze, /api/find-origin
 
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
-    expect(res.body.version).toBe('1.0.8');
+    expect(res.body.version).toBe('1.0.9');
     expect(res.body.latestVersion).toBe('1.4.0');
     expect(res.body.updateAvailable).toBe(true);
+    expect(res.body.releaseNotes).toContain('Добавлена новая функция');
+
+    const updRes = await request(app).get('/api/updates/status');
+    expect(updRes.status).toBe(200);
+    expect(updRes.body.state).toBe('idle');
   });
 
   it('POST /api/analyze fetches YouTube Data API metadata, channel subscriber count, and candidate frames', async () => {

@@ -10,6 +10,7 @@ import { GoogleDocExport } from './components/GoogleDocExport';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { HelpModal, HelpTab } from './components/HelpModal';
 import { PatchNotesModal } from './components/PatchNotesModal';
+import { UpdateTurtleBanner } from './components/UpdateTurtleBanner';
 import type {
   AppSettings,
   CandidateFrame,
@@ -18,6 +19,7 @@ import type {
   HistoryItem,
   RankedOriginSource,
   SearchMode,
+  UpdateStatus,
   VideoAnalysisResult,
 } from './types';
 
@@ -37,6 +39,15 @@ export const App: React.FC = () => {
   const [helpTab, setHelpTab] = useState<HelpTab>('quickstart');
   const [notice, setNotice] = useState<ToastNotice | null>(null);
   const [isStopped, setIsStopped] = useState(false);
+  const [updateDismissed, setUpdateDismissed] = useState(false);
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({
+    state: 'idle',
+    progressPercent: 0,
+    targetVersion: null,
+    assetName: null,
+    downloadedPath: null,
+    error: null,
+  });
 
   // History & active draft tracking
   const [historyItems, setHistoryItems] = useState<HistoryItem[]>([]);
@@ -137,6 +148,63 @@ export const App: React.FC = () => {
       window.history.replaceState({}, '', window.location.pathname);
     }
   }, [loadBootstrapData]);
+
+  // Periodically check for new GitHub Releases while the app is running
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      try {
+        const freshHealth = await apiClient.refreshHealth();
+        setHealth(freshHealth);
+      } catch {
+        // Non-blocking background check
+      }
+    }, 5 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Poll background download progress while downloading
+  useEffect(() => {
+    if (updateStatus.state !== 'downloading') return;
+    const poll = setInterval(async () => {
+      try {
+        const st = await apiClient.getUpdateStatus();
+        setUpdateStatus(st);
+      } catch {
+        // ignore transient error
+      }
+    }, 700);
+    return () => clearInterval(poll);
+  }, [updateStatus.state]);
+
+  const handleDownloadUpdate = async () => {
+    try {
+      const st = await apiClient.startUpdateDownload();
+      setUpdateStatus(st);
+    } catch (err) {
+      setUpdateStatus((prev) => ({
+        ...prev,
+        state: 'error',
+        error: err instanceof Error ? err.message : 'Ошибка запуска скачивания.',
+      }));
+    }
+  };
+
+  const handleInstallUpdate = async () => {
+    try {
+      setUpdateStatus((prev) => ({ ...prev, state: 'installing' }));
+      const st = await apiClient.installUpdate();
+      setUpdateStatus(st);
+      if (st.message) {
+        setNotice({ type: 'success', text: st.message });
+      }
+    } catch (err) {
+      setUpdateStatus((prev) => ({
+        ...prev,
+        state: 'error',
+        error: err instanceof Error ? err.message : 'Ошибка установки обновления.',
+      }));
+    }
+  };
 
   const primaryFrameUrl = selectedFrameUrls[0] || frames[0]?.url || '';
 
@@ -942,7 +1010,7 @@ export const App: React.FC = () => {
 
       <PatchNotesModal
         isOpen={isPatchNotesOpen}
-        currentVersion={health?.version || '1.0.8'}
+        currentVersion={health?.version || '1.0.9'}
         onClose={() => {
           setIsPatchNotesOpen(false);
           if (health?.version) {
@@ -954,6 +1022,18 @@ export const App: React.FC = () => {
           }
         }}
       />
+
+      {health?.updateAvailable && health.latestVersion && !updateDismissed && (
+        <UpdateTurtleBanner
+          latestVersion={health.latestVersion}
+          releaseUrl={health.releaseUrl}
+          releaseNotes={health.releaseNotes}
+          updateStatus={updateStatus}
+          onDownload={handleDownloadUpdate}
+          onInstall={handleInstallUpdate}
+          onDismiss={() => setUpdateDismissed(true)}
+        />
+      )}
     </div>
   );
 };

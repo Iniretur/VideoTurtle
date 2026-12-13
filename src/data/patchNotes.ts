@@ -6,6 +6,14 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.0.9',
+    date: '13.12.2026',
+    changes: [
+      'Автоматическая очистка конфликтующих Docker-контейнеров при запуске start.bat / start.command.',
+      'Анимированная черепашка с флагом при выходе новой версии, список изменений на русском, фоновая загрузка и установка обновления прямо из интерфейса.',
+    ],
+  },
+  {
     version: '1.0.8',
     date: '13.12.2026',
     changes: [

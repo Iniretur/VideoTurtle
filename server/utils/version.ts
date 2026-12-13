@@ -33,25 +33,33 @@ export function isNewerSemver(current: string, latest: string): boolean {
   return false;
 }
 
+export interface LatestReleaseInfo {
+  currentVersion: string;
+  latestVersion: string | null;
+  updateAvailable: boolean;
+  releaseUrl: string;
+  releaseNotes: string;
+  assetUrl: string | null;
+  assetName: string | null;
+}
+
 interface ReleaseCache {
   checkedAt: number;
   latestVersion: string | null;
   releaseUrl: string;
+  releaseNotes: string;
+  assetUrl: string | null;
+  assetName: string | null;
 }
 
 let cachedRelease: ReleaseCache | null = null;
-const CACHE_TTL_MS = 15 * 60 * 1000;
+const CACHE_TTL_MS = 5 * 60 * 1000;
 
 export async function checkGitHubLatestRelease(
   currentVersion: string,
   fetchFn: FetchLike = fetch,
   bypassCache = false
-): Promise<{
-  currentVersion: string;
-  latestVersion: string | null;
-  updateAvailable: boolean;
-  releaseUrl: string;
-}> {
+): Promise<LatestReleaseInfo> {
   const repo = process.env.GITHUB_REPO || 'Iniretur/VideoTurtle';
   const defaultReleasesPage = `https://github.com/${repo}/releases`;
 
@@ -67,12 +75,15 @@ export async function checkGitHubLatestRelease(
         ? isNewerSemver(currentVersion, cachedRelease.latestVersion)
         : false,
       releaseUrl: cachedRelease.releaseUrl,
+      releaseNotes: cachedRelease.releaseNotes,
+      assetUrl: cachedRelease.assetUrl,
+      assetName: cachedRelease.assetName,
     };
   }
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2500);
+    const timer = setTimeout(() => controller.abort(), 3500);
     const res = await fetchFn(`https://api.github.com/repos/${repo}/releases/latest`, {
       headers: {
         Accept: 'application/vnd.github+json',
@@ -86,13 +97,26 @@ export async function checkGitHubLatestRelease(
       const json = (await res.json()) as {
         tag_name?: string;
         html_url?: string;
+        body?: string;
+        assets?: Array<{ name?: string; browser_download_url?: string }>;
       };
       const latestVersion = json.tag_name ? json.tag_name.replace(/^v/i, '') : null;
       const releaseUrl = json.html_url || defaultReleasesPage;
+      const zipAsset = (json.assets || []).find(
+        (a) => a.name && /^VideoTurtle-.*\.zip$/i.test(a.name) && a.browser_download_url
+      );
+
+      const releaseNotes = (json.body || '').trim();
+      const assetUrl = zipAsset?.browser_download_url || null;
+      const assetName = zipAsset?.name || null;
+
       cachedRelease = {
         checkedAt: Date.now(),
         latestVersion,
         releaseUrl,
+        releaseNotes,
+        assetUrl,
+        assetName,
       };
       return {
         currentVersion,
@@ -101,22 +125,22 @@ export async function checkGitHubLatestRelease(
           ? isNewerSemver(currentVersion, latestVersion)
           : false,
         releaseUrl,
+        releaseNotes,
+        assetUrl,
+        assetName,
       };
     }
   } catch {
-    // Non-blocking check: silently fall back if offline or GitHub API rate-limited
+    // Non-blocking check
   }
-
-  cachedRelease = {
-    checkedAt: Date.now(),
-    latestVersion: null,
-    releaseUrl: defaultReleasesPage,
-  };
 
   return {
     currentVersion,
     latestVersion: null,
     updateAvailable: false,
     releaseUrl: defaultReleasesPage,
+    releaseNotes: '',
+    assetUrl: null,
+    assetName: null,
   };
 }

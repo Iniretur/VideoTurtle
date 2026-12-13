@@ -8,6 +8,7 @@ import type {
   HistoryItem,
   RankedOriginSource,
   SettingsResponse,
+  UpdateStatus,
   VideoAnalysisResult,
 } from '../types';
 
@@ -190,4 +191,14 @@ export const apiClient = {
     requestJson<{ ok: boolean; message: string }>('/api/system/shutdown', {
       method: 'POST',
     }),
+
+  refreshHealth: () => requestJson<HealthResponse>('/api/health?refresh=1'),
+
+  getUpdateStatus: () => requestJson<UpdateStatus>('/api/updates/status'),
+
+  startUpdateDownload: () =>
+    requestJson<UpdateStatus>('/api/updates/download', { method: 'POST' }),
+
+  installUpdate: () =>
+    requestJson<UpdateStatus>('/api/updates/install', { method: 'POST' }),
 };

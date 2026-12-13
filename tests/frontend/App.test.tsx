@@ -21,6 +21,7 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
             latestVersion: '1.2.0',
             updateAvailable: true,
             releaseUrl: 'https://github.com/Iniretur/VideoTurtle/releases/tag/v1.2.0',
+            releaseNotes: '- Добавлена анимированная черепашка\n- Улучшен поиск',
             googleConnected: true,
             configuredKeys: {
               youtube: true,
@@ -192,8 +193,11 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
 
     // Verify Russian UI controls & version/update indicators
     expect(await screen.findByText('Google подключен')).toBeInTheDocument();
+    expect(screen.getByText('Доступно обновление VideoTurtle!')).toBeInTheDocument();
+    expect(screen.getByText('Добавлена анимированная черепашка')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Скачать обновление/i })).toBeInTheDocument();
     expect(screen.getByText('v1.0.0')).toBeInTheDocument();
-    expect(screen.getByText('v1.2.0')).toBeInTheDocument();
+    expect(screen.getAllByText('v1.2.0').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('button', { name: /Настройки/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /По ссылке на видео/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Поиск по скриншотам/i })).toBeInTheDocument();

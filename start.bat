@@ -43,8 +43,9 @@ if /i "%~1"=="--ollama" set "COMPOSE_PROFILE_ARG=--profile ollama"
 findstr /i /c:"\"aiProvider\": \"ollama\"" "%VIDEOTURTLE_DATA_HOST%\config.json" >nul 2>nul
 if not errorlevel 1 set "COMPOSE_PROFILE_ARG=--profile ollama"
 
-echo [3/4] Zapusk Docker-konteinerov VideoTurtle...
+echo [3/4] Proverka konfliktov i zapusk Docker-konteinerov VideoTurtle...
 if not "%COMPOSE_PROFILE_ARG%"=="" echo (Vklyucheny konteinery Ollama + Ollama UI na portu 3001)
+docker rm -f videoturtle videoturtle-ollama videoturtle-ollama-ui >nul 2>nul
 docker compose %COMPOSE_PROFILE_ARG% up -d --build
 if errorlevel 1 goto docker_failed
 

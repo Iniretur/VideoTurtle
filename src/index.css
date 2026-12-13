@@ -49,3 +49,45 @@
     @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-ink-secondary transition-colors duration-150 hover:bg-canvas-subtle hover:text-ink;
   }
 }
+
+@keyframes turtleCrawlIn {
+  0% {
+    transform: translateX(130%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  45% {
+    transform: translateX(55%) translateY(-3px);
+  }
+  70% {
+    transform: translateX(20%) translateY(0px);
+  }
+  85% {
+    transform: translateX(5%) translateY(-2px);
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes flagWave {
+  0%,
+  100% {
+    transform: rotate(-3deg) skewX(0deg);
+  }
+  50% {
+    transform: rotate(4deg) skewX(-4deg);
+  }
+}
+
+.animate-turtle-crawl {
+  animation: turtleCrawlIn 1.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-flag-wave {
+  transform-origin: left bottom;
+  animation: flagWave 1.8s ease-in-out infinite;
+}

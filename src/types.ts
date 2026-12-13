@@ -21,12 +21,24 @@ export interface HealthResponse {
   latestVersion: string | null;
   updateAvailable: boolean;
   releaseUrl: string;
+  releaseNotes?: string;
+  assetUrl?: string | null;
   googleConnected: boolean;
   configuredKeys: {
     youtube: boolean;
     ai: boolean;
     googleOAuth: boolean;
   };
+}
+
+export interface UpdateStatus {
+  state: 'idle' | 'downloading' | 'ready' | 'installing' | 'installed' | 'error';
+  progressPercent: number;
+  targetVersion: string | null;
+  assetName: string | null;
+  downloadedPath: string | null;
+  error: string | null;
+  message?: string;
 }
 
 export interface SettingsResponse {

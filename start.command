@@ -13,7 +13,8 @@ mkdir -p data
 
 # 1. Priority: Docker Desktop / Docker Engine
 if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
-  echo "[Docker] Запускаем VideoTurtle в Docker-контейнере..."
+  echo "[Docker] Проверяем конфликты и запускаем VideoTurtle в Docker-контейнере..."
+  docker rm -f videoturtle videoturtle-ollama videoturtle-ollama-ui >/dev/null 2>&1 || true
   docker compose up -d --build
   APP_URL="http://localhost:3000"
   echo ""

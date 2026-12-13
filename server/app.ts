@@ -23,6 +23,7 @@ import {
   ExportToGoogleDocInput,
 } from './services/googleDocs.js';
 import { HistoryService } from './services/historyService.js';
+import { UpdateService } from './services/updateService.js';
 import { checkGitHubLatestRelease, getLocalAppVersion } from './utils/version.js';
 
 export interface CreateAppOptions {
@@ -63,6 +64,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const fetchFn = options.fetchFn || fetch;
   const googleAuth = new GoogleAuthService(configManager);
   const historyService = new HistoryService(configManager);
+  const updateService = new UpdateService(configManager);
   const exportDocFn = options.exportDocOverride || exportEntryToGoogleDoc;
   const createDocFn = options.createDocOverride || createNewGoogleDoc;
 
@@ -88,14 +90,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use('/uploads', express.static(configManager.uploadsDir));
 
   // 1. Health & Version / GitHub Release Check
-  app.get('/api/health', async (_req: Request, res: Response, next: NextFunction) => {
+  app.get('/api/health', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const version = getLocalAppVersion();
       const settings = configManager.getSettings();
+      const bypassCache = Boolean(options.fetchFn) || req.query.refresh === '1';
       const releaseInfo = await checkGitHubLatestRelease(
         version,
         fetchFn,
-        Boolean(options.fetchFn)
+        bypassCache
       );
 
       res.json({
@@ -104,6 +107,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
         latestVersion: releaseInfo.latestVersion,
         updateAvailable: releaseInfo.updateAvailable,
         releaseUrl: releaseInfo.releaseUrl,
+        releaseNotes: releaseInfo.releaseNotes,
+        assetUrl: releaseInfo.assetUrl,
         googleConnected: googleAuth.isConnected(),
         configuredKeys: {
           youtube: Boolean(settings.youtubeApiKey),
@@ -721,6 +726,28 @@ export function createApp(options: CreateAppOptions = {}): Express {
     });
     if (options.onShutdown) {
       setTimeout(() => options.onShutdown!(), 250);
+    }
+  });
+
+  // 9b. Background Update Download & In-App Install
+  app.get('/api/updates/status', (_req: Request, res: Response) => {
+    res.json(updateService.getStatus());
+  });
+
+  app.post('/api/updates/download', (_req: Request, res: Response) => {
+    const status = updateService.startBackgroundDownload(fetchFn);
+    res.json(status);
+  });
+
+  app.post('/api/updates/install', (_req: Request, res: Response) => {
+    try {
+      const status = updateService.installDownloadedUpdate();
+      res.json({
+        ...status,
+        message: `Обновление v${status.targetVersion || ''} установлено! Перезагрузите страницу (или перезапустите start.bat).`,
+      });
+    } catch (err) {
+      res.status(400).json({ error: translateUnexpectedErrorRu(err) });
     }
   });
 
