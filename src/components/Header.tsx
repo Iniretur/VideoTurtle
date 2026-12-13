@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { AppMascot, HealthResponse, HistoryItem } from '../types';
 import type { UiStrings } from '../i18n/translations';
+import { MascotLogo } from './MascotLogo';
 
 interface HeaderProps {
   health: HealthResponse | null;
@@ -68,42 +69,8 @@ export const Header: React.FC<HeaderProps> = ({
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
         {/* Left: Logo (Turtle or Frog) + Version + Compact System Status Indicator */}
         <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white shadow-sm">
-            {mascot === 'frog' ? (
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-5 w-5"
-                aria-hidden="true"
-              >
-                <circle cx="8.5" cy="7.5" r="2" />
-                <circle cx="15.5" cy="7.5" r="2" />
-                <path d="M5 14c0-3 3.1-5 7-5s7 2 7 5c0 2.8-3.1 4.5-7 4.5S5 16.8 5 14Z" />
-                <path d="M9 14.5c1.5 1 4.5 1 6 0" />
-              </svg>
-            ) : (
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="h-5 w-5"
-                aria-hidden="true"
-              >
-                <path d="M12 10c-3.87 0-7 2.46-7 5.5V17h14v-1.5c0-3.04-3.13-5.5-7-5.5Z" />
-                <path d="M19 15.5c1.66 0 3-.9 3-2s-1.34-2-3-2" />
-                <path d="M5 15.5c-1.5 0-2.5-.67-3-1.5" />
-                <path d="M8 17v2" />
-                <path d="M16 17v2" />
-                <path d="M9.5 10.4A5 5 0 0 1 12 10c.9 0 1.74.19 2.5.5" />
-              </svg>
-            )}
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-brand-200 bg-brand-50 shadow-sm">
+            <MascotLogo mascot={mascot} className="h-8 w-8" />
           </div>
 
           <div>

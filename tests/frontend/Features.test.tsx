@@ -1,0 +1,246 @@
+import React from 'react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../src/App';
+import { MascotLogo } from '../../src/components/MascotLogo';
+import { UpdateTurtleBanner } from '../../src/components/UpdateTurtleBanner';
+import { PatchNotesModal } from '../../src/components/PatchNotesModal';
+import { UI_STRINGS } from '../../src/i18n/translations';
+import {
+  CURSOR_PRESETS,
+  applyCursorStyles,
+  getCursorCssValue,
+} from '../../src/utils/cursors';
+
+describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals, Updates)', () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    document.documentElement.className = '';
+    document.documentElement.style.removeProperty('--vt-cursor-default');
+    document.documentElement.style.removeProperty('--vt-cursor-pointer');
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockImplementation(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+
+      if (url === '/api/health') {
+        return new Response(
+          JSON.stringify({
+            status: 'ok',
+            version: '1.1.0',
+            latestVersion: null,
+            updateAvailable: false,
+            releaseUrl: 'https://github.com/Iniretur/VideoTurtle/releases',
+            googleConnected: false,
+            configuredKeys: { youtube: false, ai: false, googleOAuth: false },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (url === '/api/settings' && (!init?.method || init.method === 'GET')) {
+        return new Response(
+          JSON.stringify({
+            settings: {
+              youtubeApiKey: '',
+              aiProvider: 'builtin',
+              geminiApiKey: '',
+              geminiModel: 'gemini-3.5-flash-lite',
+              ollamaUrl: 'http://localhost:11434',
+              ollamaModel: 'qwen2.5:3b',
+              googleClientId: '',
+              googleClientSecret: '',
+              aiPromptTemplate: 'Промпт',
+              defaultGoogleDocId: '',
+              port: 3000,
+              theme: 'light',
+              mascot: 'turtle',
+              language: 'ru',
+              cursorDefault: 'system',
+              cursorPointer: 'system',
+            },
+            defaults: {
+              geminiModel: 'gemini-3.5-flash-lite',
+              aiPromptTemplate: 'Промпт по умолчанию',
+            },
+            googleConnected: false,
+            oauthRedirectUri: 'http://localhost:3000/api/auth/google/callback',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (url === '/api/settings' && init?.method === 'POST') {
+        const body = JSON.parse(String(init.body || '{}'));
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            message: 'Настройки успешно сохранены.',
+            settings: body,
+            googleConnected: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (url === '/api/history') {
+        return new Response(JSON.stringify({ items: [] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+
+      return new Response(JSON.stringify({ error: 'Not mocked' }), { status: 404 });
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    fetchMock.mockReset();
+  });
+
+  it('provides 14 custom cursors including GTA 5 browser cursors and applies CSS variables', () => {
+    expect(CURSOR_PRESETS.length).toBeGreaterThanOrEqual(14);
+    expect(CURSOR_PRESETS.some((c) => c.id === 'gta5-arrow')).toBe(true);
+    expect(CURSOR_PRESETS.some((c) => c.id === 'gta5-hand')).toBe(true);
+
+    expect(getCursorCssValue('system', 'default')).toBe('auto');
+    expect(getCursorCssValue('system', 'pointer')).toBe('pointer');
+    expect(getCursorCssValue('unknown-id', 'pointer')).toBe('pointer');
+
+    const gtaArrowCss = getCursorCssValue('gta5-arrow', 'default');
+    expect(gtaArrowCss).toContain('data:image/svg+xml');
+    expect(gtaArrowCss).toContain('auto');
+
+    const gtaHandCss = getCursorCssValue('gta5-hand', 'pointer');
+    expect(gtaHandCss).toContain('data:image/svg+xml');
+    expect(gtaHandCss).toContain('pointer');
+
+    applyCursorStyles('gta5-arrow', 'gta5-hand');
+    expect(document.documentElement.style.getPropertyValue('--vt-cursor-default')).toContain(
+      'data:image/svg+xml'
+    );
+    expect(document.documentElement.style.getPropertyValue('--vt-cursor-pointer')).toContain(
+      'data:image/svg+xml'
+    );
+  });
+
+  it('renders distinct detailed Turtle and Frog SVG logos in MascotLogo', () => {
+    const { container, rerender } = render(<MascotLogo mascot="turtle" />);
+    const turtlePaths = container.querySelectorAll('path').length;
+    expect(turtlePaths).toBeGreaterThanOrEqual(7);
+
+    rerender(<MascotLogo mascot="frog" />);
+    const frogEllipses = container.querySelectorAll('ellipse').length;
+    expect(frogEllipses).toBeGreaterThanOrEqual(4);
+  });
+
+  it('changes custom cursors (including GTA 5) in SettingsDrawer, previews live, and saves them', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByText('Подключить Google');
+    await user.click(screen.getByRole('button', { name: /Настройки/i }));
+
+    const defaultSelect = (await screen.findByLabelText(/Курсор \(обычный\)/i)) as HTMLSelectElement;
+    const pointerSelect = screen.getByLabelText(/Курсор \(при наведении\)/i) as HTMLSelectElement;
+
+    await user.selectOptions(defaultSelect, 'gta5-arrow');
+    await user.selectOptions(pointerSelect, 'gta5-hand');
+
+    expect(document.documentElement.style.getPropertyValue('--vt-cursor-default')).toContain(
+      'data:image/svg+xml'
+    );
+    expect(document.documentElement.style.getPropertyValue('--vt-cursor-pointer')).toContain(
+      'data:image/svg+xml'
+    );
+
+    await user.click(screen.getByRole('button', { name: /Сохранить настройки/i }));
+
+    await waitFor(() => {
+      const postCall = fetchMock.mock.calls.find(
+        ([u, init]) => u === '/api/settings' && init?.method === 'POST'
+      );
+      expect(postCall).toBeDefined();
+      const body = JSON.parse(String(postCall![1].body));
+      expect(body.cursorDefault).toBe('gta5-arrow');
+      expect(body.cursorPointer).toBe('gta5-hand');
+    });
+  });
+
+  it('switches between all 3 search mode tabs and opens Help, History, and Stop modals', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByText('Подключить Google');
+
+    // Switch to Screenshots mode
+    await user.click(screen.getByRole('tab', { name: /Поиск по скриншотам/i }));
+    expect(screen.getByLabelText(/Уточнение или название гаджета/i)).toBeInTheDocument();
+
+    // Switch to Product Name mode
+    await user.click(screen.getByRole('tab', { name: /Поиск по названию продукта/i }));
+    expect(screen.getByLabelText(/Название продукта \/ гаджета/i)).toBeInTheDocument();
+
+    // Open History dropdown
+    await user.click(screen.getByRole('button', { name: /История поисков/i }));
+    expect(await screen.findByText(/История поисков пока пуста/i)).toBeInTheDocument();
+
+    // Open Help modal
+    await user.click(screen.getAllByRole('button', { name: /^Инструкция$/i })[0]);
+    expect(await screen.findByRole('heading', { name: /Справка и настройка VideoTurtle/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Закрыть справку/i }));
+
+    // Click Stop button and verify stopped screen renders
+    await user.click(screen.getByRole('button', { name: /Остановить/i }));
+    expect(await screen.findByRole('heading', { name: /VideoTurtle остановлен/i })).toBeInTheDocument();
+  });
+
+  it('renders UpdateTurtleBanner with frog mascot and triggers download action', async () => {
+    const user = userEvent.setup();
+    const onDownload = vi.fn();
+    const onInstall = vi.fn();
+    const onDismiss = vi.fn();
+
+    render(
+      <UpdateTurtleBanner
+        latestVersion="2.0.0"
+        releaseUrl="https://github.com/Iniretur/VideoTurtle/releases/tag/v2.0.0"
+        releaseNotes="- Новая фича"
+        updateStatus={{
+          state: 'idle',
+          progressPercent: 0,
+          targetVersion: null,
+          assetName: null,
+          downloadedPath: null,
+          error: null,
+        }}
+        mascot="frog"
+        t={UI_STRINGS.ru}
+        onDownload={onDownload}
+        onInstall={onInstall}
+        onDismiss={onDismiss}
+      />
+    );
+
+    expect(screen.getByText('Доступно обновление VideoTurtle!')).toBeInTheDocument();
+    expect(screen.getByText('Новая фича')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Скачать обновление/i }));
+    expect(onDownload).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders PatchNotesModal and closes when user clicks Понятно', async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<PatchNotesModal isOpen={true} currentVersion="1.1.0" onClose={onClose} />);
+
+    expect(
+      screen.getByRole('heading', { name: /Что нового в VideoTurtle v1\.1\.0/i })
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Понятно/i }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

@@ -12,6 +12,7 @@ import { HelpModal, HelpTab } from './components/HelpModal';
 import { PatchNotesModal } from './components/PatchNotesModal';
 import { UpdateTurtleBanner } from './components/UpdateTurtleBanner';
 import { UI_STRINGS } from './i18n/translations';
+import { applyCursorStyles } from './utils/cursors';
 import type {
   AppLanguage,
   AppMascot,
@@ -38,6 +39,8 @@ export const App: React.FC = () => {
   const [theme, setTheme] = useState<AppTheme>('light');
   const [mascot, setMascot] = useState<AppMascot>('turtle');
   const [language, setLanguage] = useState<AppLanguage>('ru');
+  const [cursorDefault, setCursorDefault] = useState<string>('system');
+  const [cursorPointer, setCursorPointer] = useState<string>('system');
   const t = UI_STRINGS[language] || UI_STRINGS.ru;
   const [defaultPrompt, setDefaultPrompt] = useState('');
   const [oauthRedirectUri, setOauthRedirectUri] = useState('');
@@ -123,6 +126,8 @@ export const App: React.FC = () => {
       if (settingsRes.settings.theme) setTheme(settingsRes.settings.theme);
       if (settingsRes.settings.mascot) setMascot(settingsRes.settings.mascot);
       if (settingsRes.settings.language) setLanguage(settingsRes.settings.language);
+      if (settingsRes.settings.cursorDefault) setCursorDefault(settingsRes.settings.cursorDefault);
+      if (settingsRes.settings.cursorPointer) setCursorPointer(settingsRes.settings.cursorPointer);
       setDefaultPrompt(settingsRes.defaults.aiPromptTemplate);
       setOauthRedirectUri(settingsRes.oauthRedirectUri);
       setHistoryItems(historyRes.items || []);
@@ -143,6 +148,10 @@ export const App: React.FC = () => {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [theme]);
+
+  useEffect(() => {
+    applyCursorStyles(cursorDefault, cursorPointer);
+  }, [cursorDefault, cursorPointer]);
 
   useEffect(() => {
     loadBootstrapData();
@@ -1015,12 +1024,16 @@ export const App: React.FC = () => {
           if (patch.theme) setTheme(patch.theme);
           if (patch.mascot) setMascot(patch.mascot);
           if (patch.language) setLanguage(patch.language);
+          if (patch.cursorDefault) setCursorDefault(patch.cursorDefault);
+          if (patch.cursorPointer) setCursorPointer(patch.cursorPointer);
         }}
         onSaved={(updated) => {
           setSettings(updated);
           if (updated.theme) setTheme(updated.theme);
           if (updated.mascot) setMascot(updated.mascot);
           if (updated.language) setLanguage(updated.language);
+          if (updated.cursorDefault) setCursorDefault(updated.cursorDefault);
+          if (updated.cursorPointer) setCursorPointer(updated.cursorPointer);
           if (updated.defaultGoogleDocId && !targetDocId) {
             setTargetDocId(updated.defaultGoogleDocId);
           }

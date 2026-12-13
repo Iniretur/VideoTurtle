@@ -25,6 +25,8 @@ export interface AppSettings {
   theme: AppTheme;
   mascot: AppMascot;
   language: AppLanguage;
+  cursorDefault: string;
+  cursorPointer: string;
 }
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
@@ -172,6 +174,14 @@ export class ConfigManager {
     const theme: AppTheme = saved.theme === 'dark' ? 'dark' : 'light';
     const mascot: AppMascot = saved.mascot === 'frog' ? 'frog' : 'turtle';
     const language: AppLanguage = saved.language === 'uk' ? 'uk' : 'ru';
+    const cursorDefault =
+      typeof saved.cursorDefault === 'string' && saved.cursorDefault.trim()
+        ? saved.cursorDefault.trim()
+        : 'system';
+    const cursorPointer =
+      typeof saved.cursorPointer === 'string' && saved.cursorPointer.trim()
+        ? saved.cursorPointer.trim()
+        : 'system';
 
     return {
       youtubeApiKey: saved.youtubeApiKey ?? process.env.YOUTUBE_API_KEY ?? '',
@@ -200,6 +210,8 @@ export class ConfigManager {
       theme,
       mascot,
       language,
+      cursorDefault,
+      cursorPointer,
     };
   }
 
@@ -275,6 +287,14 @@ export class ConfigManager {
       theme: nextTheme,
       mascot: nextMascot,
       language: nextLanguage,
+      cursorDefault:
+        patch.cursorDefault !== undefined && String(patch.cursorDefault).trim()
+          ? String(patch.cursorDefault).trim()
+          : currentEffective.cursorDefault,
+      cursorPointer:
+        patch.cursorPointer !== undefined && String(patch.cursorPointer).trim()
+          ? String(patch.cursorPointer).trim()
+          : currentEffective.cursorPointer,
     };
 
     const tempPath = `${this.configPath}.tmp`;

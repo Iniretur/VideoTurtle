@@ -24,6 +24,7 @@ import type {
   AppTheme,
 } from '../types';
 import type { UiStrings } from '../i18n/translations';
+import { CURSOR_PRESETS } from '../utils/cursors';
 
 interface SettingsDrawerProps {
   isOpen: boolean;
@@ -37,6 +38,8 @@ interface SettingsDrawerProps {
     theme?: AppTheme;
     mascot?: AppMascot;
     language?: AppLanguage;
+    cursorDefault?: string;
+    cursorPointer?: string;
   }) => void;
 }
 
@@ -193,6 +196,8 @@ const EMPTY_SETTINGS: AppSettings = {
   theme: 'light',
   mascot: 'turtle',
   language: 'ru',
+  cursorDefault: 'system',
+  cursorPointer: 'system',
 };
 
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
@@ -406,6 +411,52 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   >
                     <option value="ru">Русский</option>
                     <option value="uk">Українська</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 pt-1">
+                <div>
+                  <label htmlFor="select-cursor-default" className="vt-label">
+                    {t.cursorDefaultLabel}
+                  </label>
+                  <select
+                    id="select-cursor-default"
+                    value={form.cursorDefault || 'system'}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      updateField('cursorDefault', val);
+                      onPreviewAppearance?.({ cursorDefault: val });
+                    }}
+                    className="vt-input text-xs font-medium"
+                  >
+                    {CURSOR_PRESETS.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {form.language === 'uk' ? c.labelUk : c.labelRu}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="select-cursor-pointer" className="vt-label">
+                    {t.cursorPointerLabel}
+                  </label>
+                  <select
+                    id="select-cursor-pointer"
+                    value={form.cursorPointer || 'system'}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      updateField('cursorPointer', val);
+                      onPreviewAppearance?.({ cursorPointer: val });
+                    }}
+                    className="vt-input text-xs font-medium"
+                  >
+                    {CURSOR_PRESETS.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {form.language === 'uk' ? c.labelUk : c.labelRu}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>

@@ -56,6 +56,8 @@ export interface UiStrings {
   mascotTurtle: string;
   mascotFrog: string;
   languageLabel: string;
+  cursorDefaultLabel: string;
+  cursorPointerLabel: string;
   saveSettingsBtn: string;
   closeBtn: string;
   updateAvailableTitle: string;
@@ -126,6 +128,8 @@ export const UI_STRINGS: Record<AppLanguage, UiStrings> = {
     mascotTurtle: 'Черепашки',
     mascotFrog: 'Лягушки',
     languageLabel: 'Язык интерфейса',
+    cursorDefaultLabel: 'Курсор (обычный)',
+    cursorPointerLabel: 'Курсор (при наведении)',
     saveSettingsBtn: 'Сохранить настройки',
     closeBtn: 'Закрыть',
     updateAvailableTitle: 'Доступно обновление VideoTurtle!',
@@ -195,6 +199,8 @@ export const UI_STRINGS: Record<AppLanguage, UiStrings> = {
     mascotTurtle: 'Черепашки',
     mascotFrog: 'Жабки',
     languageLabel: 'Мова інтерфейсу',
+    cursorDefaultLabel: 'Курсор (звичайний)',
+    cursorPointerLabel: 'Курсор (при наведенні)',
     saveSettingsBtn: 'Зберегти налаштування',
     closeBtn: 'Закрити',
     updateAvailableTitle: 'Доступне оновлення VideoTurtle!',

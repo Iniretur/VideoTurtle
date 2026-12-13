@@ -33,9 +33,35 @@
     color: var(--ink-primary);
     font-family: 'Golos Text', Inter, system-ui, -apple-system, sans-serif;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    cursor: var(--vt-cursor-default, auto);
+  }
+
+  a,
+  button,
+  [role='button'],
+  [role='tab'],
+  select,
+  summary,
+  label[for],
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='file'],
+  .cursor-pointer {
+    cursor: var(--vt-cursor-pointer, pointer);
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
   }
 
   html.dark .bg-white,
+  html.dark .bg-white\/80,
+  html.dark .bg-white\/90,
+  html.dark .bg-white\/95,
+  html.dark .bg-canvas-surface,
   html.dark .bg-canvas-surface\/95 {
     background-color: var(--surface-bg) !important;
   }
@@ -46,13 +72,39 @@
   html.dark .bg-canvas\/50,
   html.dark .bg-canvas\/55,
   html.dark .bg-canvas\/60,
-  html.dark .bg-canvas\/70 {
+  html.dark .bg-canvas\/70,
+  html.dark .hover\:bg-canvas:hover,
+  html.dark .hover\:bg-canvas\/40:hover {
     background-color: var(--canvas-bg) !important;
   }
 
   html.dark .bg-canvas-subtle,
-  html.dark .bg-canvas-subtle\/60 {
+  html.dark .bg-canvas-subtle\/60,
+  html.dark .hover\:bg-canvas-subtle:hover {
     background-color: var(--surface-subtle) !important;
+  }
+
+  html.dark .bg-brand-50,
+  html.dark .bg-brand-50\/30,
+  html.dark .bg-brand-50\/40,
+  html.dark .bg-brand-50\/45,
+  html.dark .bg-brand-50\/70,
+  html.dark .hover\:bg-brand-50:hover,
+  html.dark .hover\:bg-brand-50\/30:hover,
+  html.dark .hover\:bg-brand-100:hover {
+    background-color: #132a22 !important;
+  }
+
+  html.dark .bg-amber-50,
+  html.dark .bg-amber-50\/80,
+  html.dark .hover\:bg-amber-100:hover {
+    background-color: #2b2312 !important;
+  }
+
+  html.dark .bg-red-50,
+  html.dark .hover\:bg-red-50:hover,
+  html.dark .hover\:bg-red-100:hover {
+    background-color: #2d1719 !important;
   }
 
   html.dark .border-canvas-border {
@@ -61,6 +113,21 @@
 
   html.dark .border-canvas-borderStrong {
     border-color: var(--border-strong) !important;
+  }
+
+  html.dark .border-brand-200,
+  html.dark .border-brand-300 {
+    border-color: #215342 !important;
+  }
+
+  html.dark .border-amber-200,
+  html.dark .border-amber-300 {
+    border-color: #5a4318 !important;
+  }
+
+  html.dark .border-red-200,
+  html.dark .border-red-300 {
+    border-color: #63282e !important;
   }
 
   html.dark .text-ink {
@@ -73,6 +140,32 @@
 
   html.dark .text-ink-muted {
     color: var(--ink-muted) !important;
+  }
+
+  html.dark .text-brand-700,
+  html.dark .text-brand-800,
+  html.dark .text-brand-900,
+  html.dark .hover\:text-brand-700:hover,
+  html.dark .hover\:text-brand-800:hover {
+    color: #6ee7b7 !important;
+  }
+
+  html.dark .text-amber-800,
+  html.dark .text-amber-900,
+  html.dark .text-amber-950 {
+    color: #fcd34d !important;
+  }
+
+  html.dark .text-red-600,
+  html.dark .text-red-700,
+  html.dark .text-red-800,
+  html.dark .text-red-900 {
+    color: #fca5a5 !important;
+  }
+
+  html.dark select option {
+    background-color: var(--surface-bg);
+    color: var(--ink-primary);
   }
 }
 

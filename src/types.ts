@@ -19,6 +19,8 @@ export interface AppSettings {
   theme?: AppTheme;
   mascot?: AppMascot;
   language?: AppLanguage;
+  cursorDefault?: string;
+  cursorPointer?: string;
 }
 
 export interface HealthResponse {
