@@ -592,26 +592,14 @@ export const App: React.FC = () => {
     }
 
     try {
-      const [originRes, aiRes] = await Promise.all([
-        apiClient.findOrigin(
-          primaryFrameUrl,
-          hint || 'gadget product',
-          analysis?.description
-        ),
-        apiClient
-          .generateDescription({
-            videoTitle: hint || 'Устройство на скриншотах',
-            topicHint: hint,
-            selectedFrameUrls: frames.slice(0, 4).map((f) => f.url),
-          })
-          .catch(() => null),
-      ]);
+      const originRes = await apiClient.findOrigin(
+        primaryFrameUrl,
+        hint || 'gadget product',
+        analysis?.description
+      );
       setOriginSources(originRes.sources);
       setFreeVisualLinks(originRes.freeVisualLinks || []);
       setHasSearchedOrigin(true);
-      if (aiRes?.description) {
-        setDescription(aiRes.description);
-      }
     } catch (err) {
       setNotice({
         type: 'error',
@@ -635,22 +623,10 @@ export const App: React.FC = () => {
     setItemTitle(`${nextItemNumber}) ${q}`);
 
     try {
-      const [originRes, aiRes] = await Promise.all([
-        apiClient.findOrigin(primaryFrameUrl, q),
-        apiClient
-          .generateDescription({
-            videoTitle: q,
-            topicHint: q,
-            selectedFrameUrls: frames.slice(0, 4).map((f) => f.url),
-          })
-          .catch(() => null),
-      ]);
+      const originRes = await apiClient.findOrigin(primaryFrameUrl, q);
       setOriginSources(originRes.sources);
       setFreeVisualLinks(originRes.freeVisualLinks || []);
       setHasSearchedOrigin(true);
-      if (aiRes?.description) {
-        setDescription(aiRes.description);
-      }
       if (originRes.sources[0]) {
         setActiveOriginTitle(originRes.sources[0].title);
       }
@@ -1016,8 +992,24 @@ export const App: React.FC = () => {
           frames={frames}
           isUploading={isUploadingFrame}
           t={t}
-          onModeChange={setSearchMode}
-          onUrlChange={setInputUrl}
+          onModeChange={(nextMode) => {
+            setSearchMode(nextMode);
+            if (nextMode === 'screenshots' && !inputUrl.trim()) {
+              setAnalysis(null);
+            }
+          }}
+          onUrlChange={(nextUrl) => {
+            setInputUrl(nextUrl);
+            if (!nextUrl.trim()) {
+              setAnalysis(null);
+              setOriginSources([]);
+              setFreeVisualLinks([]);
+              setHasSearchedOrigin(false);
+              setActiveOriginUrl('');
+              setActiveOriginTitle('');
+              setVideoUrl('');
+            }
+          }}
           onTopicChange={setTopicOrTimestamp}
           onProductNameChange={setProductNameQuery}
           onUploadFiles={handleUploadFiles}
@@ -1033,7 +1025,19 @@ export const App: React.FC = () => {
               frames={frames}
               selectedFrameUrls={selectedFrameUrls}
               youtubeVideoId={
-                analysis?.parsed.platform === 'youtube' ? analysis.parsed.videoId : undefined
+                searchMode === 'url' && analysis?.parsed.platform === 'youtube'
+                  ? analysis.parsed.videoId
+                  : undefined
+              }
+              vimeoVideoId={
+                searchMode === 'url' && analysis?.parsed.platform === 'vimeo'
+                  ? analysis.parsed.videoId
+                  : undefined
+              }
+              videoUrl={
+                searchMode === 'url'
+                  ? analysis?.parsed.normalizedUrl || inputUrl.trim() || undefined
+                  : undefined
               }
               urlTimestampSeconds={analysis?.parsed.timestampSeconds}
               urlFormattedTimestamp={analysis?.parsed.formattedTimestamp}
@@ -1055,6 +1059,13 @@ export const App: React.FC = () => {
               hasSearched={hasSearchedOrigin}
               activeSourceUrl={activeOriginUrl}
               onUseSource={handleUseOriginSource}
+              onClearSources={() => {
+                setOriginSources([]);
+                setFreeVisualLinks([]);
+                setHasSearchedOrigin(false);
+                setActiveOriginUrl('');
+                setActiveOriginTitle('');
+              }}
             />
           </div>
 

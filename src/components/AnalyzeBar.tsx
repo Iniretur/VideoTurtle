@@ -174,10 +174,22 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
                   value={url}
                   onChange={(e) => handleUrlInput(e.target.value)}
                   placeholder="https://www.youtube.com/watch?v=...&t=12m45s"
-                  className="vt-input pl-9"
+                  className="vt-input pl-9 pr-8"
                   disabled={isAnalyzing}
                   required
                 />
+                {url && !isAnalyzing && (
+                  <button
+                    id="btn-clear-video-url"
+                    type="button"
+                    onClick={() => handleUrlInput('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-ink-muted hover:bg-canvas-subtle hover:text-ink"
+                    title="Очистить ссылку и сбросить превью"
+                    aria-label="Очистить ссылку"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             </div>
 

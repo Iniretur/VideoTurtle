@@ -14,6 +14,8 @@ interface FrameSelectorProps {
   frames: CandidateFrame[];
   selectedFrameUrls: string[];
   youtubeVideoId?: string;
+  vimeoVideoId?: string;
+  videoUrl?: string;
   urlTimestampSeconds?: number;
   urlFormattedTimestamp?: string;
   isUploading: boolean;
@@ -79,6 +81,8 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
   frames,
   selectedFrameUrls,
   youtubeVideoId,
+  vimeoVideoId,
+  videoUrl,
   urlTimestampSeconds,
   isUploading,
   isCapturing,
@@ -104,7 +108,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     ytCurrentTimeRef.current = initSec;
     setTrackedTimeSec(initSec);
     setManualTimeInput(initSec !== null ? formatSecondsLabel(initSec) : '');
-  }, [youtubeVideoId, urlTimestampSeconds]);
+  }, [youtubeVideoId, vimeoVideoId, urlTimestampSeconds]);
 
   // Attach official YouTube IFrame API to track exact paused/scrubbed currentTime
   useEffect(() => {
@@ -164,11 +168,6 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     return () => {
       disposed = true;
       if (pollTimer) clearInterval(pollTimer);
-      try {
-        ytPlayerRef.current?.destroy?.();
-      } catch {
-        // ignore
-      }
       ytPlayerRef.current = null;
     };
   }, [youtubeVideoId]);
@@ -264,6 +263,12 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
         urlTimestampSeconds ? `&start=${urlTimestampSeconds}` : ''
       }`
     : '';
+  const vimeoEmbedUrl = vimeoVideoId
+    ? `https://player.vimeo.com/video/${vimeoVideoId}${
+        urlTimestampSeconds ? `#t=${urlTimestampSeconds}s` : ''
+      }`
+    : '';
+  const canCapture = Boolean(youtubeVideoId || vimeoVideoId || videoUrl);
 
   return (
     <section className="vt-panel p-4 sm:p-5" aria-label="Визуальный кадр и мульти-ракурс">
@@ -271,7 +276,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
         <h2 className="text-sm font-bold text-ink">
           1. Визуальный кадр и мульти-ракурс (1–4 скриншота)
         </h2>
-        {trackedTimeSec !== null && youtubeEmbedUrl && (
+        {trackedTimeSec !== null && (youtubeEmbedUrl || vimeoEmbedUrl) && (
           <span className="rounded-md bg-canvas-subtle px-2 py-0.5 font-mono text-xs font-medium text-ink-secondary">
             Пауза: {formatSecondsLabel(trackedTimeSec)}
           </span>
@@ -280,7 +285,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
 
       {/* Optional Embedded Video Preview Player */}
       {youtubeEmbedUrl && (
-        <div className="mb-3 rounded-xl border border-canvas-border bg-canvas/45 p-2.5">
+        <div key={`yt-wrap-${youtubeVideoId}`} className="mb-3 rounded-xl border border-canvas-border bg-canvas/45 p-2.5">
           <div className="aspect-video max-h-52 w-full overflow-hidden rounded-lg bg-black">
             <iframe
               id="vt-yt-iframe"
@@ -305,13 +310,28 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
         </div>
       )}
 
+      {!youtubeEmbedUrl && vimeoEmbedUrl && (
+        <div key={`vimeo-wrap-${vimeoVideoId}`} className="mb-3 rounded-xl border border-canvas-border bg-canvas/45 p-2.5">
+          <div className="aspect-video max-h-52 w-full overflow-hidden rounded-lg bg-black">
+            <iframe
+              id="vt-vimeo-iframe"
+              src={vimeoEmbedUrl}
+              title="Предпросмотр видео Vimeo"
+              className="h-full w-full border-0"
+              allow="autoplay; fullscreen; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
+        </div>
+      )}
+
       {/* Action Buttons: Clean Frame Capture + Timecode + Multi-Screenshot Upload */}
       <div className="mb-3.5 flex flex-wrap items-center gap-2">
         <button
           id="btn-capture-clean-frame"
           type="button"
           onClick={handleCaptureClick}
-          disabled={isCapturing || !youtubeVideoId}
+          disabled={isCapturing || !canCapture}
           className="vt-btn-secondary py-1.5 px-3 text-xs"
           title="Захватить чистый кадр видео с текущей паузы без элементов интерфейса плеера"
         >
@@ -323,7 +343,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
           <span>Сделать скриншот кадра</span>
         </button>
 
-        {youtubeVideoId && (
+        {canCapture && (
           <input
             id="input-capture-timecode"
             type="text"

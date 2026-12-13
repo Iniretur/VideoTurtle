@@ -6,6 +6,9 @@ import {
   Image as ImageIcon,
   Instagram,
   Loader2,
+  Rocket,
+  Trash2,
+  Video,
   Youtube,
 } from 'lucide-react';
 import type { FreeReverseSearchLink, RankedOriginSource } from '../types';
@@ -18,6 +21,7 @@ interface OriginResultsProps {
   hasSearched: boolean;
   activeSourceUrl?: string;
   onUseSource: (source: RankedOriginSource) => void;
+  onClearSources?: () => void;
 }
 
 const PlatformBadgeIcon: React.FC<{ platform: string }> = ({ platform }) => {
@@ -41,6 +45,12 @@ const PlatformBadgeIcon: React.FC<{ platform: string }> = ({ platform }) => {
         T
       </span>
     );
+  }
+  if (p === 'vimeo') {
+    return <Video className="h-4 w-4 shrink-0 text-sky-500" />;
+  }
+  if (p === 'kickstarter' || p === 'indiegogo') {
+    return <Rocket className="h-4 w-4 shrink-0 text-emerald-600" />;
   }
   return <Globe className="h-4 w-4 shrink-0 text-brand-600" />;
 };
@@ -76,29 +86,44 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
   hasSearched,
   activeSourceUrl,
   onUseSource,
+  onClearSources,
 }) => {
   const topTitle = confirmedTitle || sources[0]?.title;
 
   return (
     <section
       className="vt-panel p-4 sm:p-5"
-      aria-label="Поиск первоисточника (YouTube, Instagram, Facebook, TikTok, Web)"
+      aria-label="Поиск первоисточника (YouTube, Instagram, Facebook, TikTok, Vimeo, Kickstarter, Web)"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-bold text-ink">
-          2. Поиск первоисточника (YouTube, Instagram, Facebook, TikTok, Web)
+          2. Поиск первоисточника (YouTube, Instagram, TikTok, Vimeo, Kickstarter, Web)
         </h2>
         {sources.length > 0 && (
-          <span className="rounded-md bg-canvas-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary">
-            Найдено: {sources.length}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="rounded-md bg-canvas-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary">
+              Найдено: {sources.length}
+            </span>
+            {onClearSources && (
+              <button
+                id="btn-clear-origin-sources"
+                type="button"
+                onClick={onClearSources}
+                className="inline-flex items-center gap-1 rounded-md border border-canvas-border px-2 py-0.5 text-xs font-medium text-ink-muted hover:border-red-300 hover:text-red-600"
+                title="Очистить список найденных источников"
+              >
+                <Trash2 className="h-3 w-3" />
+                <span>Очистить</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
 
       {isSearching ? (
         <div className="flex items-center justify-center gap-2.5 rounded-lg border border-canvas-border bg-canvas/50 py-8 text-sm text-ink-secondary">
           <Loader2 className="h-4 w-4 animate-spin text-brand-600" />
-          <span>Ищем первоисточник на YouTube, Instagram, Facebook, TikTok и в Web...</span>
+          <span>Ищем первоисточник на YouTube, Instagram, TikTok, Facebook, Vimeo, Kickstarter и в Web...</span>
         </div>
       ) : sources.length === 0 ? (
         <div className="rounded-lg border border-dashed border-canvas-border bg-canvas/40 px-4 py-6 text-center text-xs text-ink-muted">

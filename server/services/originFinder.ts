@@ -161,6 +161,20 @@ function detectPlatformAndHandle(
       };
     }
 
+    if (domain === 'vimeo.com' || domain.endsWith('.vimeo.com')) {
+      const parts = u.pathname.split('/').filter(Boolean);
+      const user =
+        parts[0] && !/^\d+$/.test(parts[0]) && !['channels', 'groups', 'search', 'watch'].includes(parts[0])
+          ? parts[0]
+          : '';
+      const author = user || sourceName || 'Vimeo';
+      return {
+        platform: 'Vimeo',
+        handle: `@${author.replace(/^@/, '').replace(/\s+/g, '')}`,
+        author,
+      };
+    }
+
     if (domain.includes('kickstarter.com')) {
       const brand = sourceName || title?.split(/[-–|:]/)[0]?.trim() || 'Kickstarter';
       return {
@@ -269,6 +283,8 @@ export function rankOriginCandidates(
       score += 40;
     } else if (platform === 'Instagram' || platform === 'TikTok') {
       score += 32;
+    } else if (platform === 'Vimeo') {
+      score += 30;
     } else if (platform === 'Facebook') {
       score += 28;
     } else if (platform === 'Kickstarter' || platform === 'Indiegogo') {
@@ -592,6 +608,199 @@ async function searchDuckDuckGoHtmlFree(
   }
 }
 
+async function searchBraveApi(
+  query: string,
+  braveApiKey: string,
+  fetchFn: FetchLike,
+  foundViaLabel = 'Brave Search API'
+): Promise<RawOriginCandidate[]> {
+  if (!query || !braveApiKey) return [];
+  try {
+    const endpoint = `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(
+      query
+    )}&count=15`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetchFn(endpoint, {
+      headers: {
+        Accept: 'application/json',
+        'X-Subscription-Token': braveApiKey,
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return [];
+
+    const json = (await res.json()) as {
+      web?: {
+        results?: Array<{
+          title?: string;
+          url?: string;
+          profile?: { name?: string };
+          thumbnail?: { src?: string };
+        }>;
+      };
+    };
+
+    const out: RawOriginCandidate[] = [];
+    for (const item of json.web?.results || []) {
+      if (!item.url || !/^https?:\/\//i.test(item.url)) continue;
+      out.push({
+        title: item.title || item.url,
+        url: item.url,
+        sourceName: item.profile?.name,
+        thumbnailUrl: item.thumbnail?.src,
+        foundVia: foundViaLabel,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function searchGoogleCustomSearch(
+  query: string,
+  apiKey: string,
+  cx: string,
+  fetchFn: FetchLike,
+  foundViaLabel = 'Google Custom Search'
+): Promise<RawOriginCandidate[]> {
+  if (!query || !apiKey || !cx) return [];
+  try {
+    const url = new URL('https://www.googleapis.com/customsearch/v1');
+    url.searchParams.set('key', apiKey);
+    url.searchParams.set('cx', cx);
+    url.searchParams.set('q', query);
+    url.searchParams.set('num', '10');
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetchFn(url.toString(), { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) return [];
+
+    const json = (await res.json()) as {
+      items?: Array<{
+        title?: string;
+        link?: string;
+        displayLink?: string;
+        pagemap?: {
+          cse_thumbnail?: Array<{ src?: string }>;
+          cse_image?: Array<{ src?: string }>;
+        };
+      }>;
+    };
+
+    const out: RawOriginCandidate[] = [];
+    for (const item of json.items || []) {
+      if (!item.link || !/^https?:\/\//i.test(item.link)) continue;
+      out.push({
+        title: item.title || item.link,
+        url: item.link,
+        sourceName: item.displayLink,
+        thumbnailUrl:
+          item.pagemap?.cse_thumbnail?.[0]?.src ||
+          item.pagemap?.cse_image?.[0]?.src,
+        foundVia: foundViaLabel,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function searchKickstarterPublic(
+  query: string,
+  fetchFn: FetchLike
+): Promise<RawOriginCandidate[]> {
+  if (!query) return [];
+  try {
+    const endpoint = `https://www.kickstarter.com/projects/search.json?term=${encodeURIComponent(
+      query
+    )}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetchFn(endpoint, {
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return [];
+
+    const json = (await res.json()) as {
+      projects?: Array<{
+        name?: string;
+        creator?: { name?: string };
+        photo?: { med?: string; full?: string };
+        urls?: { web?: { project?: string } };
+      }>;
+    };
+
+    const out: RawOriginCandidate[] = [];
+    for (const proj of (json.projects || []).slice(0, 8)) {
+      const projUrl = proj.urls?.web?.project;
+      if (!projUrl || !/^https?:\/\//i.test(projUrl)) continue;
+      out.push({
+        title: proj.name || projUrl,
+        url: projUrl,
+        sourceName: proj.creator?.name || 'Kickstarter',
+        thumbnailUrl: proj.photo?.med || proj.photo?.full,
+        foundVia: 'Kickstarter (прямой поиск)',
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function searchVimeoPublic(
+  query: string,
+  fetchFn: FetchLike
+): Promise<RawOriginCandidate[]> {
+  if (!query) return [];
+  try {
+    const endpoint = `https://vimeo.com/search?q=${encodeURIComponent(query)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetchFn(endpoint, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return [];
+
+    const html = await res.text();
+    const out: RawOriginCandidate[] = [];
+    const seen = new Set<string>();
+    const rx = /"uri":"\/videos\/(\d+)"[\s\S]{0,400}?"name":"([^"]{2,180})"/g;
+    let m: RegExpExecArray | null;
+    while ((m = rx.exec(html)) !== null && out.length < 8) {
+      const id = m[1];
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const title = m[2].replace(/\\"/g, '"').replace(/\\u0026/g, '&');
+      out.push({
+        title,
+        url: `https://vimeo.com/${id}`,
+        sourceName: 'Vimeo',
+        foundVia: 'Vimeo (прямой поиск)',
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 async function enrichYouTubeSourcesWithSubscribers(
   sources: RankedOriginSource[],
   youtubeApiKey: string,
@@ -758,6 +967,9 @@ export interface FindOriginOptions {
   imageUrl: string;
   uploadsDir: string;
   youtubeApiKey: string;
+  braveApiKey?: string;
+  googleCseApiKey?: string;
+  googleCseCx?: string;
   hintQuery?: string;
   videoTitle?: string;
   videoDescription?: string;
@@ -845,13 +1057,13 @@ async function identifyOriginsWithSelectedAi(
       : '';
 
   const prompt = [
-    'Ты помогаешь контент-исследователю найти точное название продукта/гаджета и его официальные первоисточники (официальный сайт бренда, официальный YouTube-канал, Instagram, TikTok, Facebook).',
+    'Ты помогаешь контент-исследователю найти точное название продукта/гаджета и его официальные первоисточники (официальный сайт бренда, официальный YouTube-канал, Instagram, TikTok, Facebook, Kickstarter, Vimeo).',
     timecodeRule,
     options.videoTitle ? `Название видео: ${options.videoTitle}` : '',
     options.hintQuery ? `Подсказка / тема: ${options.hintQuery}` : '',
     focusedDescription ? `Фрагмент описания видео:\n${focusedDescription.slice(0, 1200)}` : '',
     'Верни СТРОГО валидный JSON без markdown-обёрток:',
-    '{"productName":"точное название продукта и бренда","searchQuery":"короткий поисковый запрос для YouTube/Google","officialWebsite":"https://... или пусто","youtubeUrl":"https://... или пусто","instagramUrl":"https://... или пусто","tiktokUrl":"https://... или пусто","facebookUrl":"https://... или пусто"}',
+    '{"productName":"точное название продукта и бренда","searchQuery":"короткий поисковый запрос для YouTube/Google","officialWebsite":"https://... или пусто","youtubeUrl":"https://... или пусто","instagramUrl":"https://... или пусто","tiktokUrl":"https://... или пусто","facebookUrl":"https://... или пусто","kickstarterUrl":"https://... или пусто","vimeoUrl":"https://... или пусто"}',
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -943,6 +1155,8 @@ async function identifyOriginsWithSelectedAi(
       instagramUrl?: string;
       tiktokUrl?: string;
       facebookUrl?: string;
+      kickstarterUrl?: string;
+      vimeoUrl?: string;
     };
 
     const candidates: RawOriginCandidate[] = [];
@@ -964,6 +1178,8 @@ async function identifyOriginsWithSelectedAi(
     addCandidate(parsed.instagramUrl, 'ИИ: Instagram');
     addCandidate(parsed.tiktokUrl, 'ИИ: TikTok');
     addCandidate(parsed.facebookUrl, 'ИИ: Facebook');
+    addCandidate(parsed.kickstarterUrl, 'ИИ: Kickstarter');
+    addCandidate(parsed.vimeoUrl, 'ИИ: Vimeo');
 
     return {
       searchQuery: (parsed.searchQuery || parsed.productName || '').trim(),
@@ -975,12 +1191,15 @@ async function identifyOriginsWithSelectedAi(
 }
 
 /**
- * 100% Free-Forever Origin Finder:
- * 1. Uses the selected AI model (Gemini/Ollama) with 5-10s timecode focus to identify the product & official accounts.
- * 2. Extracts creator/brand URLs directly from the focused video description window.
- * 3. Searches YouTube (API + open search fallback) and DuckDuckGo HTML (official Web + Instagram/TikTok/Facebook).
- * 4. Uploads local screenshots to a free temp host so Google Lens / Bing / Yandex work 1-click.
- * 5. Returns strictly up to 25 ranked sources.
+ * Multi-Channel Origin Finder:
+ * Runs all configured and free public channels simultaneously:
+ * 1. Selected AI model (Gemini/Ollama) with 5-10s timecode focus.
+ * 2. Video description link extraction.
+ * 3. YouTube (Data API v3 / free fallback).
+ * 4. Brave Search API (if configured) — web + social/platform queries.
+ * 5. Google Custom Search JSON API (if configured) — web + social/platform queries.
+ * 6. Public Kickstarter & Vimeo discovery + DuckDuckGo web & social fallback.
+ * 7. Returns strictly up to 25 ranked sources.
  */
 export async function findImageOrigin(
   options: FindOriginOptions
@@ -1003,26 +1222,62 @@ export async function findImageOrigin(
   ]);
 
   const query = (aiDiscovery.searchQuery || options.hintQuery || options.videoTitle || '').trim();
+  const socialQuery = query
+    ? `${query} site:instagram.com OR site:tiktok.com OR site:facebook.com OR site:vimeo.com OR site:kickstarter.com`
+    : '';
 
-  const [descCandidates, ytCandidates, ddgCandidates, webCandidates, socialCandidates] =
-    await Promise.all([
-      Promise.resolve(extractOriginLinksFromDescription(focusedDescription)),
-      searchYouTubeFree(query, options.youtubeApiKey, fetchFn),
-      searchDuckDuckGoInstantFree(query, fetchFn),
-      searchDuckDuckGoHtmlFree(query, 'Веб-поиск (официальные сайты)', fetchFn),
-      searchDuckDuckGoHtmlFree(
-        query
-          ? `${query} site:instagram.com OR site:tiktok.com OR site:facebook.com`
-          : '',
-        'Соцсети (Instagram / TikTok / Facebook)',
-        fetchFn
-      ),
-    ]);
+  const [
+    descCandidates,
+    ytCandidates,
+    braveWebCandidates,
+    braveSocialCandidates,
+    googleCseWebCandidates,
+    googleCseSocialCandidates,
+    kickstarterCandidates,
+    vimeoCandidates,
+    ddgCandidates,
+    webCandidates,
+    socialCandidates,
+  ] = await Promise.all([
+    Promise.resolve(extractOriginLinksFromDescription(focusedDescription)),
+    searchYouTubeFree(query, options.youtubeApiKey, fetchFn),
+    searchBraveApi(query, options.braveApiKey || '', fetchFn, 'Brave Search (Web)'),
+    searchBraveApi(socialQuery, options.braveApiKey || '', fetchFn, 'Brave Search (Соцсети/Платформы)'),
+    searchGoogleCustomSearch(
+      query,
+      options.googleCseApiKey || '',
+      options.googleCseCx || '',
+      fetchFn,
+      'Google Custom Search (Web)'
+    ),
+    searchGoogleCustomSearch(
+      socialQuery,
+      options.googleCseApiKey || '',
+      options.googleCseCx || '',
+      fetchFn,
+      'Google Custom Search (Соцсети/Платформы)'
+    ),
+    searchKickstarterPublic(query, fetchFn),
+    searchVimeoPublic(query, fetchFn),
+    searchDuckDuckGoInstantFree(query, fetchFn),
+    searchDuckDuckGoHtmlFree(query, 'Веб-поиск (официальные сайты)', fetchFn),
+    searchDuckDuckGoHtmlFree(
+      socialQuery,
+      'Соцсети и платформы (Instagram / TikTok / Facebook / Vimeo / Kickstarter)',
+      fetchFn
+    ),
+  ]);
 
   const combined = [
     ...aiDiscovery.candidates,
     ...descCandidates,
+    ...braveWebCandidates,
+    ...braveSocialCandidates,
+    ...googleCseWebCandidates,
+    ...googleCseSocialCandidates,
     ...ytCandidates,
+    ...kickstarterCandidates,
+    ...vimeoCandidates,
     ...socialCandidates,
     ...webCandidates,
     ...ddgCandidates,

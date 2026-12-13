@@ -63,9 +63,11 @@ In **Settings → 0. Appearance & Language**, you can switch at any time:
 <details>
 <summary><strong>Free API Setup (Google Cloud, Gemini, OAuth credentials.json)</strong></summary>
 
-1. **Google Cloud (`console.cloud.google.com`):** Enable **YouTube Data API v3**, **Google Docs API**, and **Google Drive API**. Create an API key for YouTube.
+1. **Google Cloud (`console.cloud.google.com`):** Enable **YouTube Data API v3**, **Google Docs API**, **Google Drive API**, and (optional) **Custom Search API**. Create an API key for YouTube / Custom Search.
 2. **OAuth Consent Screen:** Choose *External* and **add your Gmail to Test users** (prevents Error 403). Create a *Web application* OAuth Client ID with redirect URI `http://localhost:3000/api/auth/google/callback`, download JSON, and upload via **«Загрузить credentials.json»** in Settings.
 3. **Google Gemini (`aistudio.google.com/apikey`):** Create a free API key (no credit card required).
+4. **Brave Search API (optional, free 2,000 req/month):** Create a free token at `api.search.brave.com` and paste it in Settings to search Instagram, TikTok, Facebook, Vimeo, Kickstarter, and brand websites simultaneously with YouTube.
+5. **Google Custom Search JSON API (optional, free 100 req/day):** Create a Programmable Search Engine ("Search the entire web") at `programmablesearchengine.google.com`, copy the Search Engine ID (`cx`), and paste both API Key and `cx` in Settings.
 
 </details>
 

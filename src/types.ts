@@ -66,6 +66,9 @@ export const DEFAULT_DOC_FORMATTING: DocFormattingConfig = {
 
 export interface AppSettings {
   youtubeApiKey: string;
+  braveApiKey?: string;
+  googleCseApiKey?: string;
+  googleCseCx?: string;
   aiProvider: AiProvider;
   geminiApiKey: string;
   geminiModel: string;
@@ -98,6 +101,8 @@ export interface HealthResponse {
     youtube: boolean;
     ai: boolean;
     googleOAuth: boolean;
+    brave?: boolean;
+    googleCse?: boolean;
   };
 }
 

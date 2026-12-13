@@ -80,7 +80,12 @@
    - В **Credentials → + Create Credentials → API key** создайте ключ и вставьте в *Настройки*.
 2. **Google Gemini API (бесплатный тариф):**
    - Откройте `aistudio.google.com/apikey`, нажмите **Create API key** и вставьте ключ в *Настройки* (модель по умолчанию: `gemini-3.5-flash-lite`).
-3. **Google OAuth 2.0 (`credentials.json`) для экспорта в Google Docs:**
+3. **Brave Search API (бесплатно 2 000 запросов/мес, по желанию):**
+   - Зарегистрируйтесь на `api.search.brave.com`, выберите тариф **Free**, создайте токен в разделе *API Keys* и вставьте в *Настройки*. Это существенно улучшает поиск по Instagram, TikTok, Facebook, Vimeo, Kickstarter и официальным сайтам брендов.
+4. **Google Custom Search JSON API (бесплатно 100 запросов/день, по желанию):**
+   - В `console.cloud.google.com` включите **Custom Search API** и используйте ваш API-ключ.
+   - На `programmablesearchengine.google.com` создайте поисковую систему с опцией **Search the entire web** («Поиск по всему интернету»), скопируйте **Search engine ID (`cx`)** и вставьте оба поля в *Настройки*.
+5. **Google OAuth 2.0 (`credentials.json`) для экспорта в Google Docs:**
    - В **OAuth consent screen** выберите *External* и **ОБЯЗАТЕЛЬНО добавьте свой Gmail в список «Test users»** (иначе будет ошибка 403).
    - В **Credentials → OAuth client ID (Web application)** добавьте Redirect URI `http://localhost:3000/api/auth/google/callback`, скачайте JSON и нажмите **«Загрузить credentials.json»** в *Настройках*.
 

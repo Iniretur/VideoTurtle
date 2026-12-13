@@ -121,6 +121,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
                 ? Boolean(settings.ollamaUrl)
                 : Boolean(settings.geminiApiKey),
           googleOAuth: Boolean(settings.googleClientId && settings.googleClientSecret),
+          brave: Boolean(settings.braveApiKey),
+          googleCse: Boolean(settings.googleCseApiKey && settings.googleCseCx),
         },
       });
     } catch (err) {
@@ -196,11 +198,62 @@ export function createApp(options: CreateAppOptions = {}): Express {
     async (req: Request, res: Response) => {
       try {
         const { target, draft } = (req.body || {}) as {
-          target?: 'youtube' | 'gemini' | 'ollama' | 'oauth';
+          target?: 'youtube' | 'gemini' | 'ollama' | 'oauth' | 'brave' | 'googleCse';
           draft?: Partial<AppSettings>;
         };
         const current = configManager.getSettings();
         const effective: AppSettings = { ...current, ...(draft || {}) };
+
+        if (target === 'brave') {
+          if (!effective.braveApiKey) {
+            res.status(400).json({ ok: false, error: 'Введите Brave Search API Key.' });
+            return;
+          }
+          const r = await fetchFn(
+            'https://api.search.brave.com/res/v1/web/search?q=test&count=1',
+            {
+              headers: {
+                Accept: 'application/json',
+                'X-Subscription-Token': effective.braveApiKey,
+              },
+            }
+          );
+          if (!r.ok) {
+            res.status(400).json({
+              ok: false,
+              error: `Brave Search API отклонил ключ (код ${r.status}). Проверьте токен в кабинете Brave Search API.`,
+            });
+            return;
+          }
+          res.json({ ok: true, message: 'Подключение к Brave Search API работает исправно!' });
+          return;
+        }
+
+        if (target === 'googleCse') {
+          if (!effective.googleCseApiKey || !effective.googleCseCx) {
+            res.status(400).json({
+              ok: false,
+              error: 'Укажите оба поля: Google Custom Search API Key и Search Engine ID (cx).',
+            });
+            return;
+          }
+          const url = `https://www.googleapis.com/customsearch/v1?key=${encodeURIComponent(
+            effective.googleCseApiKey
+          )}&cx=${encodeURIComponent(effective.googleCseCx)}&q=test&num=1`;
+          const r = await fetchFn(url);
+          if (!r.ok) {
+            res.status(400).json({
+              ok: false,
+              error: `Google Custom Search API вернул ошибку (код ${r.status}). Проверьте API Key, CX ID и включён ли Custom Search API в Google Cloud.`,
+            });
+            return;
+          }
+          res.json({
+            ok: true,
+            message: 'Подключение к Google Custom Search JSON API работает исправно!',
+          });
+          return;
+        }
 
         if (target === 'youtube') {
           if (!effective.youtubeApiKey) {
@@ -480,7 +533,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
       const seekSec = Math.max(0, Number(timestampSeconds) || 0);
       const execFileAsync = promisify(execFile);
 
-      // 1. Resolve direct clean video stream URL via yt-dlp (no UI, no subtitles)
+      configManager.ensureDirectories();
+      const id = `capture-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+      const savedName = `${id}.jpg`;
+      const outPath = path.join(configManager.uploadsDir, savedName);
+
+      // 1. Fast path: resolve direct stream URL via yt-dlp and extract 1 frame with ffmpeg
       let streamUrl = '';
       try {
         const { stdout } = await execFileAsync(
@@ -488,75 +546,121 @@ export function createApp(options: CreateAppOptions = {}): Express {
           [
             '--no-playlist',
             '--no-warnings',
+            '--no-check-certificates',
+            '--extractor-args',
+            'youtube:player_client=android,ios,web',
             '-g',
             '-f',
-            'bestvideo[height<=1080][ext=mp4]/best[height<=1080][ext=mp4]/best',
+            'bestvideo[height<=1080][ext=mp4]/best[height<=1080][ext=mp4]/best[height<=1080]/best',
             targetUrl,
           ],
           { timeout: 20000 }
         );
-        streamUrl = String(stdout || '')
-          .split(/\r?\n/)
-          .map((s) => s.trim())
-          .find((s) => /^https?:\/\//i.test(s)) || '';
-      } catch (ytErr) {
-        res.status(400).json({
-          error: `Не удалось получить поток видео для точного кадра (${
-            ytErr instanceof Error ? ytErr.message : 'yt-dlp недоступен'
-          }). Вставьте скриншот через Ctrl+V или загрузите файл.`,
-        });
-        return;
+        streamUrl =
+          String(stdout || '')
+            .split(/\r?\n/)
+            .map((s) => s.trim())
+            .find((s) => /^https?:\/\//i.test(s)) || '';
+      } catch {
+        streamUrl = '';
       }
 
-      if (!streamUrl) {
-        res.status(400).json({
-          error:
-            'Не удалось получить прямой видеопоток для точного кадра. Вставьте скриншот через Ctrl+V или загрузите файл.',
-        });
-        return;
+      if (streamUrl) {
+        try {
+          await execFileAsync(
+            'ffmpeg',
+            [
+              '-reconnect',
+              '1',
+              '-reconnect_streamed',
+              '1',
+              '-reconnect_delay_max',
+              '2',
+              '-ss',
+              seekSec.toFixed(3),
+              '-i',
+              streamUrl,
+              '-frames:v',
+              '1',
+              '-q:v',
+              '2',
+              '-y',
+              outPath,
+            ],
+            { timeout: 25000 }
+          );
+        } catch {
+          // Fall through to --download-sections fallback below
+        }
       }
 
-      // 2. Extract single raw frame at exact paused timestamp via ffmpeg
-      configManager.ensureDirectories();
-      const id = `capture-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-      const savedName = `${id}.jpg`;
-      const outPath = path.join(configManager.uploadsDir, savedName);
-
-      try {
-        await execFileAsync(
-          'ffmpeg',
-          [
-            '-reconnect',
-            '1',
-            '-reconnect_streamed',
-            '1',
-            '-reconnect_delay_max',
-            '2',
-            '-ss',
-            seekSec.toFixed(3),
-            '-i',
-            streamUrl,
-            '-frames:v',
-            '1',
-            '-q:v',
-            '2',
-            '-y',
-            outPath,
-          ],
-          { timeout: 25000 }
-        );
-      } catch (ffErr) {
-        res.status(400).json({
-          error: `Не удалось извлечь кадр на ${Math.floor(seekSec)}с через ffmpeg (${
-            ffErr instanceof Error ? ffErr.message : 'ошибка ffmpeg'
-          }). Вставьте скриншот через Ctrl+V.`,
-        });
-        return;
+      // 2. Reliable fallback: download a tiny 2-second clip around seekSec with yt-dlp and extract frame locally
+      if (!fs.existsSync(outPath) || fs.statSync(outPath).size < 1000) {
+        const tempClipPath = path.join(configManager.uploadsDir, `${id}-clip.mp4`);
+        const clipStart = Math.max(0, Math.floor(seekSec));
+        const clipEnd = clipStart + 2;
+        try {
+          await execFileAsync(
+            'yt-dlp',
+            [
+              '--no-playlist',
+              '--no-warnings',
+              '--no-check-certificates',
+              '--extractor-args',
+              'youtube:player_client=android,ios,web',
+              '--download-sections',
+              `*${clipStart}-${clipEnd}`,
+              '--force-keyframes-at-cuts',
+              '-f',
+              'best[height<=720][ext=mp4]/best[height<=720]/best',
+              '-o',
+              tempClipPath,
+              targetUrl,
+            ],
+            { timeout: 35000 }
+          );
+          if (fs.existsSync(tempClipPath)) {
+            const offsetInClip = Math.max(0, seekSec - clipStart);
+            await execFileAsync(
+              'ffmpeg',
+              [
+                '-ss',
+                offsetInClip.toFixed(3),
+                '-i',
+                tempClipPath,
+                '-frames:v',
+                '1',
+                '-q:v',
+                '2',
+                '-y',
+                outPath,
+              ],
+              { timeout: 15000 }
+            );
+          }
+        } catch (clipErr) {
+          if (!fs.existsSync(outPath) || fs.statSync(outPath).size < 1000) {
+            res.status(400).json({
+              error: `Не удалось захватить кадр на ${Math.floor(seekSec)}с (${
+                clipErr instanceof Error ? clipErr.message : 'ошибка yt-dlp/ffmpeg'
+              }). Вставьте скриншот через Ctrl+V или загрузите файл.`,
+            });
+            return;
+          }
+        } finally {
+          if (fs.existsSync(tempClipPath)) {
+            try {
+              fs.unlinkSync(tempClipPath);
+            } catch {
+              // ignore cleanup error
+            }
+          }
+        }
       }
 
       if (!fs.existsSync(outPath) || fs.statSync(outPath).size < 1000) {
         res.status(400).json({
-          error: 'Извлечённый кадр оказался пустым. Вставьте скриншот через Ctrl+V.',
+          error: 'Извлечённый кадр оказался пустым. Вставьте скриншот через Ctrl+V или используйте захват экрана.',
         });
         return;
       }
@@ -606,6 +710,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
         imageUrl: (imageUrl || '').trim(),
         uploadsDir: configManager.uploadsDir,
         youtubeApiKey: settings.youtubeApiKey,
+        braveApiKey: settings.braveApiKey,
+        googleCseApiKey: settings.googleCseApiKey,
+        googleCseCx: settings.googleCseCx,
         hintQuery,
         videoTitle,
         videoDescription,

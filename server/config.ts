@@ -72,6 +72,9 @@ export const DEFAULT_DOC_FORMATTING: DocFormattingConfig = {
 
 export interface AppSettings {
   youtubeApiKey: string;
+  braveApiKey: string;
+  googleCseApiKey: string;
+  googleCseCx: string;
   aiProvider: AiProvider;
   geminiApiKey: string;
   geminiModel: string;
@@ -254,6 +257,9 @@ export class ConfigManager {
 
     return {
       youtubeApiKey: saved.youtubeApiKey ?? process.env.YOUTUBE_API_KEY ?? '',
+      braveApiKey: saved.braveApiKey ?? process.env.BRAVE_API_KEY ?? '',
+      googleCseApiKey: saved.googleCseApiKey ?? process.env.GOOGLE_CSE_API_KEY ?? '',
+      googleCseCx: saved.googleCseCx ?? process.env.GOOGLE_CSE_CX ?? '',
       aiProvider,
       geminiApiKey: saved.geminiApiKey ?? process.env.GEMINI_API_KEY ?? '',
       geminiModel:
@@ -318,6 +324,18 @@ export class ConfigManager {
         patch.youtubeApiKey !== undefined
           ? String(patch.youtubeApiKey).trim()
           : (currentFile.youtubeApiKey ?? currentEffective.youtubeApiKey),
+      braveApiKey:
+        patch.braveApiKey !== undefined
+          ? String(patch.braveApiKey).trim()
+          : (currentFile.braveApiKey ?? currentEffective.braveApiKey),
+      googleCseApiKey:
+        patch.googleCseApiKey !== undefined
+          ? String(patch.googleCseApiKey).trim()
+          : (currentFile.googleCseApiKey ?? currentEffective.googleCseApiKey),
+      googleCseCx:
+        patch.googleCseCx !== undefined
+          ? String(patch.googleCseCx).trim()
+          : (currentFile.googleCseCx ?? currentEffective.googleCseCx),
       aiProvider: nextProvider,
       geminiApiKey:
         patch.geminiApiKey !== undefined

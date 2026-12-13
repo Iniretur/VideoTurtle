@@ -162,10 +162,12 @@ export const HelpModal: React.FC<HelpModalProps> = ({
                 </div>
 
                 <div className="rounded-lg border border-canvas-border bg-canvas/50 p-3">
-                  <p className="font-semibold text-ink">3. Поиск первоисточника (100% бесплатно)</p>
-                  <p className="mt-0.5">
-                    VideoTurtle сам извлекает ссылки авторов из описания ролика, ищет официальные каналы через бесплатный YouTube Data API v3 и открытые веб-справочники, а также даёт кнопки 1-клик проверки в Google Lens и Яндекс Картинках. Никаких платных API!
-                  </p>
+                  <p className="font-semibold text-ink">3. Многоканальный поиск первоисточника (YouTube, соцсети, веб, Kickstarter, Vimeo)</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-4">
+                    <li>VideoTurtle автоматически ищет одновременно через все доступные каналы: YouTube Data API v3, открытый поиск Kickstarter и Vimeo, DuckDuckGo, а также через настроенные вами ключи <strong>Brave Search API</strong> и <strong>Google Custom Search JSON API</strong>.</li>
+                    <li><strong>Brave Search API (по желанию):</strong> зарегистрируйтесь на <code>api.search.brave.com</code> (бесплатный тариф — 2 000 запросов/мес), создайте токен и вставьте в Настройках.</li>
+                    <li><strong>Google Custom Search JSON API (по желанию):</strong> включите <em>Custom Search API</em> в Google Cloud (100 бесплатных запросов/день), создайте поисковую систему «Search the entire web» на <code>programmablesearchengine.google.com</code> и укажите API Key + Search Engine ID (<code>cx</code>) в Настройках.</li>
+                  </ul>
                 </div>
               </div>
             </div>

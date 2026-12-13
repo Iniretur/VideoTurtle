@@ -73,7 +73,7 @@ export const apiClient = {
     }),
 
   testConnection: (
-    target: 'youtube' | 'gemini' | 'ollama' | 'oauth',
+    target: 'youtube' | 'gemini' | 'ollama' | 'oauth' | 'brave' | 'googleCse',
     draft?: Partial<AppSettings>
   ) =>
     requestJson<{ ok: boolean; message: string }>('/api/settings/test-connection', {

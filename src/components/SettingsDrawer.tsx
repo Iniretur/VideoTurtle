@@ -53,7 +53,7 @@ interface SettingsDrawerProps {
   }) => void;
 }
 
-type TestTarget = 'youtube' | 'gemini' | 'ollama' | 'oauth';
+type TestTarget = 'youtube' | 'gemini' | 'ollama' | 'oauth' | 'brave' | 'googleCse';
 type SettingsSection = 'appearance' | 'cursors' | 'formatting' | 'ai' | 'google' | 'system';
 
 interface TestStatus {
@@ -198,6 +198,9 @@ const SecretKeyField: React.FC<SecretKeyFieldProps> = ({
 
 const EMPTY_SETTINGS: AppSettings = {
   youtubeApiKey: '',
+  braveApiKey: '',
+  googleCseApiKey: '',
+  googleCseCx: '',
   aiProvider: 'gemini',
   geminiApiKey: '',
   geminiModel: 'gemini-3.5-flash-lite',
@@ -797,6 +800,67 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       'Создайте проект (например, VideoTurtle).',
                       'Перейдите в «APIs & Services» → «Library», найдите «YouTube Data API v3» и нажмите «Enable».',
                       'Перейдите в «Credentials» → «Create Credentials» → «API key» и скопируйте ключ сюда.',
+                    ]}
+                  />
+                </div>
+
+                {/* Brave Search API */}
+                <div className="space-y-2 rounded-xl border border-canvas-border bg-canvas/45 p-4">
+                  <SecretKeyField
+                    id="input-brave-key"
+                    label="Brave Search API Key (поиск по всему вебу и соцсетям)"
+                    value={form.braveApiKey || ''}
+                    placeholder="BSA... (необязательно, но сильно улучшает поиск)"
+                    isConfigured={Boolean(form.braveApiKey)}
+                    helperText="Бесплатный тариф (2 000 запросов/мес). Работает одновременно с YouTube, Instagram, TikTok, Facebook, Vimeo, Kickstarter и официальными сайтами."
+                    testTarget="brave"
+                    testStatus={testStatuses.brave}
+                    onChange={(val) => updateField('braveApiKey', val)}
+                    onTest={handleTest}
+                  />
+                  <HowToGetKeyHint
+                    title="Где бесплатно взять Brave Search API Key?"
+                    steps={[
+                      'Перейдите на api.search.brave.com и создайте бесплатный аккаунт.',
+                      'Выберите тариф Free (2 000 запросов в месяц бесплатно).',
+                      'В разделе «API Keys» создайте токен и вставьте его сюда.',
+                    ]}
+                  />
+                </div>
+
+                {/* Google Custom Search JSON API */}
+                <div className="space-y-2.5 rounded-xl border border-canvas-border bg-canvas/45 p-4">
+                  <SecretKeyField
+                    id="input-google-cse-key"
+                    label="Google Custom Search JSON API Key"
+                    value={form.googleCseApiKey || ''}
+                    placeholder="AIzaSy... (Google Cloud API Key)"
+                    isConfigured={Boolean(form.googleCseApiKey && form.googleCseCx)}
+                    helperText="Бесплатно до 100 запросов в день. Ищет официальные сайты брендов, Kickstarter, Vimeo и соцсети через индекс Google."
+                    testTarget="googleCse"
+                    testStatus={testStatuses.googleCse}
+                    onChange={(val) => updateField('googleCseApiKey', val)}
+                    onTest={handleTest}
+                  />
+                  <div>
+                    <label htmlFor="input-google-cse-cx" className="vt-label">
+                      Google Search Engine ID (cx)
+                    </label>
+                    <input
+                      id="input-google-cse-cx"
+                      type="text"
+                      value={form.googleCseCx || ''}
+                      onChange={(e) => updateField('googleCseCx', e.target.value)}
+                      placeholder="Например: 0123456789abcdef0"
+                      className="vt-input font-mono text-xs"
+                    />
+                  </div>
+                  <HowToGetKeyHint
+                    title="Где бесплатно взять Google Custom Search Key и CX?"
+                    steps={[
+                      'В console.cloud.google.com включите «Custom Search API» (Library → Custom Search API → Enable) и создайте API Key.',
+                      'Откройте programmablesearchengine.google.com, создайте поисковую систему с опцией «Search the entire web» («Поиск по всему интернету»).',
+                      'Скопируйте «Search engine ID» (параметр cx) и вставьте в поле выше.',
                     ]}
                   />
                 </div>
