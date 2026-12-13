@@ -59,12 +59,12 @@ const CopyPreviewButton: React.FC<{
         .replace(/"/g, '&quot;');
 
     const html = `
-      <div style="color:#000000;font-family:Arial,sans-serif;font-size:11pt;line-height:1.45;">
-        <h3 style="color:#000000;font-weight:normal;margin:0 0 4px 0;">${escapeHtml(title)}</h3>
-        ${description ? `<p style="color:#000000;margin:0 0 4px 0;">${escapeHtml(description)}</p>` : ''}
-        <p style="color:#000000;margin:0 0 2px 0;"><a href="${escapeHtml(url || '')}" style="color:#1155cc;">${escapeHtml(url || 'https://youtu.be/...')}</a>${isOriginal ? ' - ориг' : ''}</p>
-        <p style="color:#000000;margin:0 0 2px 0;">credit: ${escapeHtml(credit)}</p>
-        <p style="color:#000000;margin:0;">${escapeHtml(subscribers)}</p>
+      <div style="color:#000000;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12pt;font-weight:normal;line-height:1.45;">
+        <h3 style="color:#000000;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:16pt;font-weight:normal;background-color:transparent;margin:0 0 4px 0;">${escapeHtml(title)}</h3>
+        ${description ? `<p style="color:#000000;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12pt;font-weight:normal;margin:0 0 4px 0;">${escapeHtml(description)}</p>` : ''}
+        <p style="color:#000000;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12pt;font-weight:normal;margin:0 0 2px 0;"><a href="${escapeHtml(url || '')}" style="color:#1155cc;">${escapeHtml(url || 'https://youtu.be/...')}</a>${isOriginal ? ' - ориг' : ''}</p>
+        <p style="color:#000000;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12pt;font-weight:normal;margin:0 0 2px 0;">credit: ${escapeHtml(credit)}</p>
+        <p style="color:#000000;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif;font-size:12pt;font-weight:normal;margin:0;">${escapeHtml(subscribers)}</p>
       </div>
     `.trim();
 
@@ -287,25 +287,42 @@ export const EntryEditor: React.FC<EntryEditorProps> = ({
             />
           </div>
           <div
-            className="vt-docs-preview rounded-lg border border-canvas-border p-3.5 text-xs leading-relaxed"
-            style={{ backgroundColor: '#ffffff', color: '#000000' }}
+            className="vt-docs-preview rounded-lg border border-canvas-border p-3.5 leading-relaxed"
+            style={{
+              backgroundColor: '#ffffff',
+              color: '#000000',
+              fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+              fontSize: '12pt',
+              fontWeight: 400,
+            }}
           >
-            <p className="text-sm font-normal" style={{ color: '#000000' }}>
+            <p
+              className="font-normal"
+              style={{
+                color: '#000000',
+                fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
+                fontSize: '16pt',
+                fontWeight: 400,
+                backgroundColor: 'transparent',
+              }}
+            >
               {itemTitle.trim() || '1) Название пункта'}
             </p>
-            <p className="mt-1" style={{ color: '#000000' }}>
+            <p className="mt-1" style={{ color: '#000000', fontSize: '12pt', fontWeight: 400 }}>
               {description.trim() || '(Здесь появится краткое описание продукта до 2 предложений)'}
             </p>
-            <p className="mt-1 break-all" style={{ color: '#000000' }}>
+            <p className="mt-1 break-all" style={{ color: '#000000', fontSize: '12pt', fontWeight: 400 }}>
               <span className="vt-docs-link underline" style={{ color: '#1155cc' }}>
                 {cleanUrlPreview || 'https://youtu.be/...'}
               </span>
               {isOriginalSource ? ' - ориг' : ''}
             </p>
-            <p className="mt-0.5 font-medium" style={{ color: '#000000' }}>
+            <p className="mt-0.5" style={{ color: '#000000', fontSize: '12pt', fontWeight: 400 }}>
               credit: {cleanCreditPreview}
             </p>
-            <p style={{ color: '#000000' }}>{subscribers.trim() || '000K подписчиков'}</p>
+            <p style={{ color: '#000000', fontSize: '12pt', fontWeight: 400 }}>
+              {subscribers.trim() || '000K подписчиков'}
+            </p>
 
             {selectedFrameUrls.length > 0 && (
               <div className="mt-2.5 flex flex-wrap gap-2">

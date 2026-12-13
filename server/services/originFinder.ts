@@ -462,6 +462,82 @@ async function searchDuckDuckGoInstantFree(
   }
 }
 
+function decodeDdgRedirectUrl(rawHref: string): string {
+  const trimmed = rawHref.trim().replace(/&amp;/g, '&');
+  if (trimmed.startsWith('//')) {
+    return decodeDdgRedirectUrl(`https:${trimmed}`);
+  }
+  try {
+    const u = new URL(trimmed, 'https://html.duckduckgo.com');
+    const uddg = u.searchParams.get('uddg');
+    if (uddg && /^https?:\/\//i.test(uddg)) {
+      return uddg;
+    }
+    if (/^https?:\/\//i.test(u.href) && !u.hostname.includes('duckduckgo.com')) {
+      return u.href;
+    }
+  } catch {
+    // ignore invalid URL
+  }
+  return '';
+}
+
+function stripHtmlTags(input: string): string {
+  return input
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function searchDuckDuckGoHtmlFree(
+  searchQuery: string,
+  foundViaLabel: string,
+  fetchFn: FetchLike
+): Promise<RawOriginCandidate[]> {
+  if (!searchQuery.trim()) return [];
+  try {
+    const endpoint = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(
+      searchQuery.trim()
+    )}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    const res = await fetchFn(endpoint, {
+      headers: {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml',
+      },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return [];
+
+    const html = await res.text();
+    const out: RawOriginCandidate[] = [];
+    const linkRegex =
+      /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
+    let match: RegExpExecArray | null;
+    while ((match = linkRegex.exec(html)) !== null && out.length < 15) {
+      const targetUrl = decodeDdgRedirectUrl(match[1]);
+      const title = stripHtmlTags(match[2]);
+      if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) continue;
+      out.push({
+        title: title || targetUrl,
+        url: targetUrl,
+        foundVia: foundViaLabel,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 async function enrichYouTubeSourcesWithSubscribers(
   sources: RankedOriginSource[],
   youtubeApiKey: string,
@@ -583,18 +659,33 @@ export async function findImageOrigin(
   const fetchFn = options.fetchFn || fetch;
   const query = (options.hintQuery || '').trim();
 
-  const [descCandidates, ytCandidates, ddgCandidates] = await Promise.all([
-    Promise.resolve(extractOriginLinksFromDescription(options.videoDescription)),
-    searchYouTubeFree(query, options.youtubeApiKey, fetchFn),
-    searchDuckDuckGoInstantFree(query, fetchFn),
-  ]);
+  const [descCandidates, ytCandidates, ddgCandidates, webCandidates, socialCandidates] =
+    await Promise.all([
+      Promise.resolve(extractOriginLinksFromDescription(options.videoDescription)),
+      searchYouTubeFree(query, options.youtubeApiKey, fetchFn),
+      searchDuckDuckGoInstantFree(query, fetchFn),
+      searchDuckDuckGoHtmlFree(query, 'Веб-поиск (официальные сайты)', fetchFn),
+      searchDuckDuckGoHtmlFree(
+        query
+          ? `${query} site:instagram.com OR site:tiktok.com OR site:facebook.com`
+          : '',
+        'Соцсети (Instagram / TikTok / Facebook)',
+        fetchFn
+      ),
+    ]);
 
-  const combined = [...descCandidates, ...ytCandidates, ...ddgCandidates];
+  const combined = [
+    ...descCandidates,
+    ...ytCandidates,
+    ...socialCandidates,
+    ...webCandidates,
+    ...ddgCandidates,
+  ];
   const ranked = rankOriginCandidates(combined, query);
   await enrichYouTubeSourcesWithSubscribers(ranked, options.youtubeApiKey, fetchFn);
 
   return {
-    sources: ranked.slice(0, 25),
+    sources: ranked.slice(0, 40),
     freeVisualLinks: buildFreeReverseSearchLinks(options.imageUrl),
   };
 }

@@ -995,11 +995,15 @@ export const App: React.FC = () => {
           productNameQuery={productNameQuery}
           isAnalyzing={isAnalyzing}
           hasScreenshots={frames.length > 0}
+          frames={frames}
+          isUploading={isUploadingFrame}
           t={t}
           onModeChange={setSearchMode}
           onUrlChange={setInputUrl}
           onTopicChange={setTopicOrTimestamp}
           onProductNameChange={setProductNameQuery}
+          onUploadFiles={handleUploadFiles}
+          onRemoveFrame={handleRemoveFrame}
           onAnalyze={handleAnalyze}
           onSearchByScreenshots={handleSearchByScreenshots}
           onSearchByName={handleSearchByName}

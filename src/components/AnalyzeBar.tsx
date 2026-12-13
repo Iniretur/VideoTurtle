@@ -1,12 +1,15 @@
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Clock,
   Image as ImageIcon,
   Link as LinkIcon,
   Loader2,
+  Plus,
   Search,
+  Upload,
+  X,
 } from 'lucide-react';
-import type { SearchMode } from '../types';
+import type { CandidateFrame, SearchMode } from '../types';
 import { UI_STRINGS, type UiStrings } from '../i18n/translations';
 
 interface AnalyzeBarProps {
@@ -16,11 +19,15 @@ interface AnalyzeBarProps {
   productNameQuery: string;
   isAnalyzing: boolean;
   hasScreenshots: boolean;
+  frames?: CandidateFrame[];
+  isUploading?: boolean;
   t?: UiStrings;
   onModeChange: (mode: SearchMode) => void;
   onUrlChange: (val: string) => void;
   onTopicChange: (val: string) => void;
   onProductNameChange: (val: string) => void;
+  onUploadFiles?: (files: FileList) => void;
+  onRemoveFrame?: (id: string) => void;
   onAnalyze: (e: React.FormEvent) => void;
   onSearchByScreenshots: (e: React.FormEvent) => void;
   onSearchByName: (e: React.FormEvent) => void;
@@ -70,15 +77,22 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
   productNameQuery,
   isAnalyzing,
   hasScreenshots,
+  frames = [],
+  isUploading = false,
   t = UI_STRINGS.ru,
   onModeChange,
   onUrlChange,
   onTopicChange,
   onProductNameChange,
+  onUploadFiles,
+  onRemoveFrame,
   onAnalyze,
   onSearchByScreenshots,
   onSearchByName,
 }) => {
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const [isDraggingPhotos, setIsDraggingPhotos] = useState(false);
+
   const handleUrlInput = (nextUrl: string) => {
     onUrlChange(nextUrl);
     const extracted = extractFormattedTimestampFromUrl(nextUrl);
@@ -214,42 +228,140 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
         {mode === 'screenshots' && (
           <form
             onSubmit={onSearchByScreenshots}
-            className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end"
+            className="space-y-3"
           >
-            <div className="md:col-span-8">
-              <label htmlFor="screenshot-hint-input" className="vt-label">
-                Уточнение или название гаджета <span className="font-normal lowercase text-ink-muted">(необязательно)</span>
-              </label>
-              <input
-                id="screenshot-hint-input"
-                type="text"
-                value={productNameQuery}
-                onChange={(e) => onProductNameChange(e.target.value)}
-                placeholder="Загрузите 1–4 скриншота ниже и при желании добавьте подсказку..."
-                className="vt-input"
-                disabled={isAnalyzing}
-              />
+            <input
+              ref={photoInputRef}
+              id="analyze-screenshots-file-input"
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files && e.target.files.length > 0 && onUploadFiles) {
+                  onUploadFiles(e.target.files);
+                }
+                e.target.value = '';
+              }}
+            />
+
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingPhotos(true);
+              }}
+              onDragLeave={() => setIsDraggingPhotos(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDraggingPhotos(false);
+                if (e.dataTransfer.files && e.dataTransfer.files.length > 0 && onUploadFiles) {
+                  onUploadFiles(e.dataTransfer.files);
+                }
+              }}
+              className={`rounded-xl border border-dashed p-3 transition-colors ${
+                isDraggingPhotos
+                  ? 'border-brand-600 bg-brand-50/40'
+                  : 'border-canvas-borderStrong bg-canvas/45'
+              }`}
+            >
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-ink-secondary">
+                  Фотографии товара для поиска (1–4 фото, можно перетащить или вставить Ctrl+V)
+                </span>
+                <button
+                  type="button"
+                  disabled={isUploading}
+                  onClick={() => photoInputRef.current?.click()}
+                  className="vt-btn-secondary py-1 px-2.5 text-[11px]"
+                >
+                  {isUploading ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Upload className="h-3 w-3 text-brand-600" />
+                  )}
+                  <span>Загрузить фото</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {[0, 1, 2, 3].map((idx) => {
+                  const frame = frames[idx];
+                  if (!frame) {
+                    return (
+                      <button
+                        key={`search-photo-slot-${idx}`}
+                        type="button"
+                        onClick={() => photoInputRef.current?.click()}
+                        className="flex aspect-video flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-canvas-borderStrong bg-white/60 p-2 text-center text-ink-muted transition-colors hover:border-brand-600 hover:text-brand-700"
+                      >
+                        <Plus className="h-4 w-4" />
+                        <span className="text-[11px] font-medium">Фото {idx + 1}</span>
+                      </button>
+                    );
+                  }
+                  return (
+                    <div
+                      key={frame.id}
+                      className="group relative aspect-video overflow-hidden rounded-lg border border-canvas-border bg-white"
+                    >
+                      <img
+                        src={frame.url}
+                        alt={frame.label || `Фото ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                      {onRemoveFrame && (
+                        <button
+                          type="button"
+                          onClick={() => onRemoveFrame(frame.id)}
+                          className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-ink/75 text-white hover:bg-red-600"
+                          title="Удалить фото"
+                          aria-label="Удалить фото"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="md:col-span-4">
-              <button
-                id="btn-search-by-screenshots"
-                type="submit"
-                disabled={isAnalyzing || !hasScreenshots}
-                className="vt-btn-primary w-full py-2.5"
-              >
-                {isAnalyzing ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Распознаём...</span>
-                  </>
-                ) : (
-                  <>
-                    <Search className="h-4 w-4" />
-                    <span>Найти продукт по фото</span>
-                  </>
-                )}
-              </button>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
+              <div className="md:col-span-8">
+                <label htmlFor="screenshot-hint-input" className="vt-label">
+                  Уточнение или название гаджета <span className="font-normal lowercase text-ink-muted">(необязательно)</span>
+                </label>
+                <input
+                  id="screenshot-hint-input"
+                  type="text"
+                  value={productNameQuery}
+                  onChange={(e) => onProductNameChange(e.target.value)}
+                  placeholder="Необязательно: добавьте бренд или ключевое слово..."
+                  className="vt-input"
+                  disabled={isAnalyzing}
+                />
+              </div>
+
+              <div className="md:col-span-4">
+                <button
+                  id="btn-search-by-screenshots"
+                  type="submit"
+                  disabled={isAnalyzing || !hasScreenshots}
+                  className="vt-btn-primary w-full py-2.5"
+                >
+                  {isAnalyzing ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>Распознаём...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Search className="h-4 w-4" />
+                      <span>Найти продукт по фото</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </form>
         )}

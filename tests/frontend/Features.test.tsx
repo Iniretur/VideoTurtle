@@ -176,9 +176,12 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
 
     await screen.findByText('Подключить Google');
 
-    // Switch to Screenshots mode
+    // Switch to Screenshots mode and verify 1-4 photo upload slots
     await user.click(screen.getByRole('tab', { name: /Поиск по скриншотам/i }));
     expect(screen.getByLabelText(/Уточнение или название гаджета/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Загрузить фото/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Фото 1/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Фото 4/i })).toBeInTheDocument();
 
     // Switch to Product Name mode
     await user.click(screen.getByRole('tab', { name: /Поиск по названию продукта/i }));
@@ -370,6 +373,10 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     expect(previewEl).not.toBeNull();
     expect(previewEl!.style.backgroundColor).toBe('rgb(255, 255, 255)');
     expect(previewEl!.style.color).toBe('rgb(0, 0, 0)');
+    expect(previewEl!.style.fontFamily).toContain('Helvetica Neue');
+    const headingEl = previewEl!.querySelector('p') as HTMLElement;
+    expect(headingEl.style.fontSize).toBe('16pt');
+    expect(headingEl.style.fontWeight).toBe('400');
 
     await user.click(screen.getByRole('button', { name: /Настройки/i }));
     const scaleInput = (await screen.findByLabelText(/Масштаб интерфейса/i)) as HTMLInputElement;

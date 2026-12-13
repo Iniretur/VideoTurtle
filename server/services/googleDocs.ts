@@ -229,7 +229,7 @@ export function buildGoogleDocAppendRequests(
     },
   });
 
-  // 2. Style Heading 3 on the numbered item title with normal (non-bold) weight
+  // 2. Style Heading 3 on the numbered item title: Helvetica Neue, 16pt, normal weight, no background fill
   requests.push({
     updateParagraphStyle: {
       range: { startIndex: hStart, endIndex: hEnd },
@@ -241,13 +241,18 @@ export function buildGoogleDocAppendRequests(
     requests.push({
       updateTextStyle: {
         range: { startIndex: hStart, endIndex: hEnd - 1 },
-        textStyle: { bold: false },
-        fields: 'bold',
+        textStyle: {
+          weightedFontFamily: { fontFamily: 'Helvetica Neue', weight: 400 },
+          fontSize: { magnitude: 16, unit: 'PT' },
+          bold: false,
+          backgroundColor: {},
+        },
+        fields: 'weightedFontFamily,fontSize,bold,backgroundColor',
       },
     });
   }
 
-  // 3. Ensure body lines use NORMAL_TEXT and don't inherit Heading 3
+  // 3. Ensure body lines use NORMAL_TEXT, Helvetica Neue 12pt, and don't inherit Heading 3
   requests.push({
     updateParagraphStyle: {
       range: { startIndex: dStart, endIndex: sEnd },
@@ -255,6 +260,18 @@ export function buildGoogleDocAppendRequests(
       fields: 'namedStyleType',
     },
   });
+  if (sEnd - 1 > dStart) {
+    requests.push({
+      updateTextStyle: {
+        range: { startIndex: dStart, endIndex: sEnd - 1 },
+        textStyle: {
+          weightedFontFamily: { fontFamily: 'Helvetica Neue', weight: 400 },
+          fontSize: { magnitude: 12, unit: 'PT' },
+        },
+        fields: 'weightedFontFamily,fontSize',
+      },
+    });
+  }
 
   // 4. Make the URL clickable while leaving optional " - ориг" unlinked plain text
   if (/^https?:\/\//i.test(cleanUrl) && lUrlEnd > lStart) {

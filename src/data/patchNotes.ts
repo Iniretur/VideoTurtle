@@ -6,6 +6,15 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.1.5',
+    date: '13.12.2026',
+    changes: [
+      'Поиск первоисточников расширен до 40 результатов и теперь ищет не только на YouTube, но и в Instagram, TikTok, Facebook и на официальных сайтах брендов.',
+      'В режиме «Поиск по скриншотам» добавлена зона загрузки и 4 слота для 1–4 фотографий товара (клик, перетаскивание, Ctrl+V).',
+      'Строгое форматирование в предпросмотре и Google Docs: Helvetica Neue 16 pt (Заголовок 3, без жирного и заливки) и 12 pt для основного текста.',
+    ],
+  },
+  {
     version: '1.1.4',
     date: '13.12.2026',
     changes: [
