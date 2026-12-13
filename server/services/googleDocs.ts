@@ -9,6 +9,12 @@ import { FetchLike } from './videoAnalyzer.js';
 
 export const MAX_DOC_IMAGE_WIDTH_PT = 450;
 
+export interface DocExportImage {
+  uri: string;
+  widthPt?: number;
+  heightPt?: number;
+}
+
 export interface DocExportEntry {
   itemTitle: string;
   itemNumber?: number;
@@ -20,6 +26,7 @@ export interface DocExportEntry {
   imageUri?: string;
   imageWidthPt?: number;
   imageHeightPt?: number;
+  images?: DocExportImage[];
 }
 
 export interface ImageDimensions {
@@ -253,34 +260,53 @@ export function buildGoogleDocAppendRequests(
     });
   }
 
-  // 5. Append resized inline image right after the subscribers line
-  if (entry.imageUri) {
+  // 5. Append 1 or 2 resized inline images right after the subscribers line
+  const imagesToInsert: DocExportImage[] =
+    entry.images && entry.images.length > 0
+      ? entry.images.slice(0, 2)
+      : entry.imageUri
+        ? [
+            {
+              uri: entry.imageUri,
+              widthPt: entry.imageWidthPt,
+              heightPt: entry.imageHeightPt,
+            },
+          ]
+        : [];
+
+  let cursor = sEnd;
+  for (const img of imagesToInsert) {
+    const maxW = imagesToInsert.length > 1 ? 220 : MAX_DOC_IMAGE_WIDTH_PT;
     const widthPt = Math.min(
-      MAX_DOC_IMAGE_WIDTH_PT,
-      entry.imageWidthPt && entry.imageWidthPt > 0
-        ? entry.imageWidthPt
-        : MAX_DOC_IMAGE_WIDTH_PT
+      maxW,
+      img.widthPt && img.widthPt > 0 ? img.widthPt : maxW
     );
 
     const objectSize: docs_v1.Schema$Size = {
       width: { magnitude: widthPt, unit: 'PT' },
     };
-    if (entry.imageHeightPt && entry.imageHeightPt > 0) {
-      objectSize.height = { magnitude: entry.imageHeightPt, unit: 'PT' };
+    if (img.heightPt && img.heightPt > 0) {
+      const scaledH =
+        img.widthPt && img.widthPt > 0
+          ? Math.max(40, Math.round((img.heightPt / img.widthPt) * widthPt))
+          : img.heightPt;
+      objectSize.height = { magnitude: scaledH, unit: 'PT' };
     }
 
     requests.push({
       insertInlineImage: {
-        location: { index: sEnd },
-        uri: entry.imageUri,
+        location: { index: cursor },
+        uri: img.uri,
         objectSize,
       },
     });
+    cursor += 1;
+  }
 
-    // Add newline after inline image (image occupies 1 index unit in Google Docs)
+  if (imagesToInsert.length > 0) {
     requests.push({
       insertText: {
-        location: { index: sEnd + 1 },
+        location: { index: cursor },
         text: '\n',
       },
     });
@@ -404,6 +430,7 @@ export interface ExportToGoogleDocInput {
   credit: string;
   subscribers: string;
   selectedFrameUrl?: string;
+  selectedFrameUrls?: string[];
   uploadsDir: string;
   fetchFn?: FetchLike;
 }
@@ -460,30 +487,41 @@ export async function exportEntryToGoogleDoc(
   const usedNumberMatch = formattedHeading.match(/^(\d+)\)/);
   const usedNumber = usedNumberMatch ? Number(usedNumberMatch[1]) : detectedNextNum;
 
-  let imageUri: string | undefined;
-  let imageWidthPt: number | undefined;
-  let imageHeightPt: number | undefined;
-  let tempDriveCleanup: (() => Promise<void>) | undefined;
+  const frameUrls = (
+    input.selectedFrameUrls && input.selectedFrameUrls.length > 0
+      ? input.selectedFrameUrls
+      : input.selectedFrameUrl
+        ? [input.selectedFrameUrl]
+        : []
+  )
+    .map((u) => u.trim())
+    .filter(Boolean)
+    .slice(0, 2);
 
-  if (input.selectedFrameUrl) {
+  const uploadedImages: DocExportImage[] = [];
+  const cleanups: Array<() => Promise<void>> = [];
+
+  for (const frameUrl of frameUrls) {
     const { buffer, mimeType } = await loadImageBuffer(
-      input.selectedFrameUrl,
+      frameUrl,
       input.uploadsDir,
       fetchFn
     );
     const dims = readImageDimensions(buffer);
-    const scaled = calculateScaledDocDimensionsPt(dims, MAX_DOC_IMAGE_WIDTH_PT);
-    imageWidthPt = scaled.widthPt;
-    imageHeightPt = scaled.heightPt;
+    const maxW = frameUrls.length > 1 ? 220 : MAX_DOC_IMAGE_WIDTH_PT;
+    const scaled = calculateScaledDocDimensionsPt(dims, maxW);
 
-    // Upload via Google Drive API so Google Docs servers can reliably fetch the image
     const uploaded = await uploadTemporaryPublicDriveImage(
       input.authClient,
       buffer,
       mimeType
     );
-    imageUri = uploaded.publicUrl;
-    tempDriveCleanup = uploaded.cleanup;
+    uploadedImages.push({
+      uri: uploaded.publicUrl,
+      widthPt: scaled.widthPt,
+      heightPt: scaled.heightPt,
+    });
+    cleanups.push(uploaded.cleanup);
   }
 
   try {
@@ -496,9 +534,7 @@ export async function exportEntryToGoogleDoc(
         isOriginalSource: input.isOriginalSource,
         credit: input.credit,
         subscribers: input.subscribers,
-        imageUri,
-        imageWidthPt,
-        imageHeightPt,
+        images: uploadedImages,
       },
       insertionIndex
     );
@@ -508,10 +544,7 @@ export async function exportEntryToGoogleDoc(
       requestBody: { requests },
     });
   } finally {
-    // Once Google Docs embeds the inline image bytes into the document, delete temporary Drive staging file
-    if (tempDriveCleanup) {
-      await tempDriveCleanup();
-    }
+    await Promise.all(cleanups.map((fn) => fn().catch(() => undefined)));
   }
 
   return {

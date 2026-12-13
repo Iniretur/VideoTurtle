@@ -8,7 +8,6 @@ import { OriginResults } from './components/OriginResults';
 import { EntryEditor } from './components/EntryEditor';
 import { GoogleDocExport } from './components/GoogleDocExport';
 import { SettingsDrawer } from './components/SettingsDrawer';
-import { HistoryDrawer } from './components/HistoryDrawer';
 import { HelpModal, HelpTab } from './components/HelpModal';
 import { PatchNotesModal } from './components/PatchNotesModal';
 import type {
@@ -18,6 +17,7 @@ import type {
   HealthResponse,
   HistoryItem,
   RankedOriginSource,
+  SearchMode,
   VideoAnalysisResult,
 } from './types';
 
@@ -32,7 +32,6 @@ export const App: React.FC = () => {
   const [defaultPrompt, setDefaultPrompt] = useState('');
   const [oauthRedirectUri, setOauthRedirectUri] = useState('');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isPatchNotesOpen, setIsPatchNotesOpen] = useState(false);
   const [helpTab, setHelpTab] = useState<HelpTab>('quickstart');
@@ -44,14 +43,21 @@ export const App: React.FC = () => {
   const [activeHistoryId, setActiveHistoryId] = useState<string | undefined>(undefined);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Search Mode & Inputs
+  const [searchMode, setSearchMode] = useState<SearchMode>('url');
   const [inputUrl, setInputUrl] = useState('');
   const [topicOrTimestamp, setTopicOrTimestamp] = useState('');
+  const [productNameQuery, setProductNameQuery] = useState('');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [analysis, setAnalysis] = useState<VideoAnalysisResult | null>(null);
-  const [frames, setFrames] = useState<CandidateFrame[]>([]);
-  const [selectedFrameUrl, setSelectedFrameUrl] = useState('');
-  const [isUploadingFrame, setIsUploadingFrame] = useState(false);
 
+  // Visual Frames (1-4 slots, 1-2 selected for export)
+  const [frames, setFrames] = useState<CandidateFrame[]>([]);
+  const [selectedFrameUrls, setSelectedFrameUrls] = useState<string[]>([]);
+  const [isUploadingFrame, setIsUploadingFrame] = useState(false);
+  const [isCapturingFrame, setIsCapturingFrame] = useState(false);
+
+  // Origin Tracing
   const [originSources, setOriginSources] = useState<RankedOriginSource[]>([]);
   const [freeVisualLinks, setFreeVisualLinks] = useState<FreeReverseSearchLink[]>([]);
   const [isSearchingOrigin, setIsSearchingOrigin] = useState(false);
@@ -59,6 +65,7 @@ export const App: React.FC = () => {
   const [activeOriginUrl, setActiveOriginUrl] = useState('');
   const [activeOriginTitle, setActiveOriginTitle] = useState('');
 
+  // Editable Fields
   const [nextItemNumber, setNextItemNumber] = useState(1);
   const [itemTitle, setItemTitle] = useState('1) ');
   const [description, setDescription] = useState('');
@@ -68,6 +75,7 @@ export const App: React.FC = () => {
   const [subscribers, setSubscribers] = useState('');
   const [isGeneratingDesc, setIsGeneratingDesc] = useState(false);
 
+  // Google Docs Export
   const [targetDocId, setTargetDocId] = useState('');
   const [isCreatingDoc, setIsCreatingDoc] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -130,7 +138,8 @@ export const App: React.FC = () => {
     }
   }, [loadBootstrapData]);
 
-  // Persist current draft to history (debounced) whenever meaningful research data exists
+  const primaryFrameUrl = selectedFrameUrls[0] || frames[0]?.url || '';
+
   const persistCurrentDraft = useCallback(
     async (override?: Partial<HistoryItem>) => {
       const urlVal = override?.inputUrl ?? inputUrl;
@@ -150,7 +159,7 @@ export const App: React.FC = () => {
           isOriginalSource: override?.isOriginalSource ?? isOriginalSource,
           credit: override?.credit ?? credit,
           subscribers: override?.subscribers ?? subscribers,
-          selectedFrameUrl: override?.selectedFrameUrl ?? selectedFrameUrl,
+          selectedFrameUrl: override?.selectedFrameUrl ?? primaryFrameUrl,
           frames: override?.frames ?? frames,
           exportedDocUrl: override?.exportedDocUrl,
         });
@@ -173,7 +182,7 @@ export const App: React.FC = () => {
       isOriginalSource,
       credit,
       subscribers,
-      selectedFrameUrl,
+      primaryFrameUrl,
       frames,
     ]
   );
@@ -196,7 +205,7 @@ export const App: React.FC = () => {
     isOriginalSource,
     credit,
     subscribers,
-    selectedFrameUrl,
+    primaryFrameUrl,
     frames,
     persistCurrentDraft,
   ]);
@@ -212,13 +221,14 @@ export const App: React.FC = () => {
     setCredit(item.credit);
     setSubscribers(item.subscribers);
     setFrames(item.frames || []);
-    setSelectedFrameUrl(item.selectedFrameUrl || item.frames?.[0]?.url || '');
+    const restoredFrame = item.selectedFrameUrl || item.frames?.[0]?.url || '';
+    setSelectedFrameUrls(restoredFrame ? [restoredFrame] : []);
     if (item.exportedDocUrl) {
       setLastExportedDocUrl(item.exportedDocUrl);
     }
     setNotice({
       type: 'success',
-      text: 'Черновик восстановлен из истории.',
+      text: 'Черновик восстановлен из истории поисков.',
     });
   };
 
@@ -226,9 +236,7 @@ export const App: React.FC = () => {
     try {
       await apiClient.deleteHistoryItem(id);
       setHistoryItems((prev) => prev.filter((i) => i.id !== id));
-      if (activeHistoryId === id) {
-        setActiveHistoryId(undefined);
-      }
+      if (activeHistoryId === id) setActiveHistoryId(undefined);
     } catch {
       // ignore
     }
@@ -249,7 +257,7 @@ export const App: React.FC = () => {
     try {
       await apiClient.shutdownApp();
     } catch {
-      // Server may close connection immediately
+      // Server closes connection immediately
     }
     setIsStopped(true);
   };
@@ -283,6 +291,34 @@ export const App: React.FC = () => {
     }
   };
 
+  const handleToggleSelectFrame = (url: string) => {
+    setSelectedFrameUrls((prev) => {
+      if (prev.includes(url)) {
+        return prev.length > 1 ? prev.filter((u) => u !== url) : prev;
+      }
+      if (prev.length >= 2) {
+        return [prev[1], url];
+      }
+      return [...prev, url];
+    });
+  };
+
+  const handleRemoveFrame = (id: string) => {
+    const target = frames.find((f) => f.id === id);
+    const nextFrames = frames.filter((f) => f.id !== id);
+    setFrames(nextFrames);
+    if (target) {
+      setSelectedFrameUrls((prev) => {
+        const filtered = prev.filter((u) => u !== target.url);
+        if (filtered.length === 0 && nextFrames[0]) {
+          return [nextFrames[0].url];
+        }
+        return filtered;
+      });
+    }
+  };
+
+  // Mode 1: By Video URL
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputUrl.trim()) return;
@@ -300,11 +336,11 @@ export const App: React.FC = () => {
     try {
       const res = await apiClient.analyzeVideo(inputUrl.trim(), topicOrTimestamp.trim());
       setAnalysis(res);
-      setFrames(res.frames);
-      const firstFrame = res.frames[0]?.url || '';
-      setSelectedFrameUrl(firstFrame);
+      const topFrames = res.frames.slice(0, 4);
+      setFrames(topFrames);
+      const firstFrame = topFrames[0]?.url || '';
+      setSelectedFrameUrls(firstFrame ? [firstFrame] : []);
 
-      // Automatically surface URL-extracted timecode in the topic/timecode field if empty
       const effectiveTopicOrTimecode =
         topicOrTimestamp.trim() || res.parsed.formattedTimestamp || '';
       if (!topicOrTimestamp.trim() && res.parsed.formattedTimestamp) {
@@ -323,19 +359,20 @@ export const App: React.FC = () => {
         setNotice({ type: 'warning', text: res.warnings[0] });
       }
 
-      // Save immediately to history
-      const saved = await apiClient.saveHistory({
-        inputUrl: inputUrl.trim(),
-        topicOrTimestamp: effectiveTopicOrTimecode,
-        itemTitle: nextTitle,
-        description,
-        videoUrl: res.parsed.timestampedUrl,
-        isOriginalSource: false,
-        credit: res.credit,
-        subscribers: res.subscribersFormatted || '',
-        selectedFrameUrl: firstFrame,
-        frames: res.frames,
-      }).catch(() => null);
+      const saved = await apiClient
+        .saveHistory({
+          inputUrl: inputUrl.trim(),
+          topicOrTimestamp: effectiveTopicOrTimecode,
+          itemTitle: nextTitle,
+          description,
+          videoUrl: res.parsed.timestampedUrl,
+          isOriginalSource: false,
+          credit: res.credit,
+          subscribers: res.subscribersFormatted || '',
+          selectedFrameUrl: firstFrame,
+          frames: topFrames,
+        })
+        .catch(() => null);
       if (saved?.item) {
         setActiveHistoryId(saved.item.id);
         setHistoryItems((prev) => [
@@ -353,55 +390,189 @@ export const App: React.FC = () => {
     }
   };
 
-  const handleCaptureDataUrl = useCallback(async (filename: string, dataUrl: string) => {
+  // Mode 2: Search by 1-4 Screenshots
+  const handleSearchByScreenshots = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (frames.length === 0) {
+      setNotice({
+        type: 'warning',
+        text: 'Сначала загрузите 1–4 скриншота продукта ниже.',
+      });
+      return;
+    }
+
+    setIsAnalyzing(true);
+    setIsSearchingOrigin(true);
+    setNotice(null);
+    const hint = productNameQuery.trim() || itemTitle.replace(/^\d+\)\s*/, '').trim();
+    if (hint) {
+      setItemTitle(`${nextItemNumber}) ${hint}`);
+    }
+
+    try {
+      const [originRes, aiRes] = await Promise.all([
+        apiClient.findOrigin(
+          primaryFrameUrl,
+          hint || 'gadget product',
+          analysis?.description
+        ),
+        apiClient
+          .generateDescription({
+            videoTitle: hint || 'Устройство на скриншотах',
+            topicHint: hint,
+            selectedFrameUrls: frames.slice(0, 4).map((f) => f.url),
+          })
+          .catch(() => null),
+      ]);
+      setOriginSources(originRes.sources);
+      setFreeVisualLinks(originRes.freeVisualLinks || []);
+      setHasSearchedOrigin(true);
+      if (aiRes?.description) {
+        setDescription(aiRes.description);
+      }
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Не удалось выполнить поиск по фото.',
+      });
+    } finally {
+      setIsAnalyzing(false);
+      setIsSearchingOrigin(false);
+    }
+  };
+
+  // Mode 3: Search by Product Name
+  const handleSearchByName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = productNameQuery.trim();
+    if (!q) return;
+
+    setIsAnalyzing(true);
+    setIsSearchingOrigin(true);
+    setNotice(null);
+    setItemTitle(`${nextItemNumber}) ${q}`);
+
+    try {
+      const [originRes, aiRes] = await Promise.all([
+        apiClient.findOrigin(primaryFrameUrl, q),
+        apiClient
+          .generateDescription({
+            videoTitle: q,
+            topicHint: q,
+            selectedFrameUrls: frames.slice(0, 4).map((f) => f.url),
+          })
+          .catch(() => null),
+      ]);
+      setOriginSources(originRes.sources);
+      setFreeVisualLinks(originRes.freeVisualLinks || []);
+      setHasSearchedOrigin(true);
+      if (aiRes?.description) {
+        setDescription(aiRes.description);
+      }
+      if (originRes.sources[0]) {
+        setActiveOriginTitle(originRes.sources[0].title);
+      }
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Ошибка поиска по названию.',
+      });
+    } finally {
+      setIsAnalyzing(false);
+      setIsSearchingOrigin(false);
+    }
+  };
+
+  const handleUploadFiles = useCallback(async (fileList: FileList) => {
+    const filesToProcess = Array.from(fileList).slice(0, 4);
+    if (filesToProcess.length === 0) return;
+
     setIsUploadingFrame(true);
     setNotice(null);
     try {
-      const res = await apiClient.uploadCustomFrame(filename, dataUrl);
-      setFrames((prev) => [res.frame, ...prev]);
-      setSelectedFrameUrl(res.frame.url);
+      const uploadedFrames: CandidateFrame[] = [];
+      for (const file of filesToProcess) {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('Не удалось прочитать файл.'));
+          reader.readAsDataURL(file);
+        });
+        const res = await apiClient.uploadCustomFrame(file.name, dataUrl);
+        uploadedFrames.push(res.frame);
+      }
+
+      setFrames((prev) => [...uploadedFrames, ...prev].slice(0, 4));
+      setSelectedFrameUrls((prev) => {
+        if (prev.length >= 2) return prev;
+        const needed = 2 - prev.length;
+        const additions = uploadedFrames.slice(0, needed).map((f) => f.url);
+        return [...prev, ...additions];
+      });
       setNotice({
         type: 'success',
-        text: 'Кадр захвачен и выбран активным.',
+        text: `Загружено скриншотов: ${uploadedFrames.length}.`,
       });
     } catch (err) {
       setNotice({
         type: 'error',
-        text: err instanceof Error ? err.message : 'Ошибка загрузки кадра.',
+        text: err instanceof Error ? err.message : 'Ошибка загрузки скриншота.',
       });
     } finally {
       setIsUploadingFrame(false);
     }
   }, []);
 
-  const handleUploadFrameFile = useCallback(
-    async (file: File) => {
-      setIsUploadingFrame(true);
+  const handleCaptureCleanFrame = useCallback(
+    async (localCanvasDataUrl?: string) => {
+      setIsCapturingFrame(true);
       setNotice(null);
       try {
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result || ''));
-          reader.onerror = () => reject(new Error('Не удалось прочитать выбранный файл.'));
-          reader.readAsDataURL(file);
+        let capturedFrame: CandidateFrame;
+        if (localCanvasDataUrl) {
+          const res = await apiClient.uploadCustomFrame('clean-frame.jpg', localCanvasDataUrl);
+          capturedFrame = res.frame;
+        } else {
+          const res = await apiClient.captureFrame({
+            videoId:
+              analysis?.parsed.platform === 'youtube' ? analysis.parsed.videoId : undefined,
+            timestampSeconds: analysis?.parsed.timestampSeconds,
+            fallbackUrl: primaryFrameUrl || undefined,
+          });
+          capturedFrame = res.frame;
+        }
+        setFrames((prev) => [capturedFrame, ...prev].slice(0, 4));
+        setSelectedFrameUrls((prev) =>
+          prev.length < 2 ? [...prev, capturedFrame.url] : [capturedFrame.url, prev[1]]
+        );
+        setNotice({
+          type: 'success',
+          text: 'Чистый кадр захвачен без элементов плеера и добавлен в сетку.',
         });
-        await handleCaptureDataUrl(file.name, dataUrl);
       } catch (err) {
         setNotice({
           type: 'error',
-          text: err instanceof Error ? err.message : 'Ошибка загрузки скриншота.',
+          text: err instanceof Error ? err.message : 'Не удалось захватить кадр.',
         });
-        setIsUploadingFrame(false);
+      } finally {
+        setIsCapturingFrame(false);
       }
     },
-    [handleCaptureDataUrl]
+    [analysis, primaryFrameUrl]
   );
 
   const handleFindOrigin = async () => {
-    if (!selectedFrameUrl) {
+    const hint =
+      productNameQuery.trim() ||
+      analysis?.parsed.topicHint ||
+      topicOrTimestamp ||
+      analysis?.title ||
+      itemTitle.replace(/^\d+\)\s*/, '').trim();
+
+    if (!primaryFrameUrl && !hint) {
       setNotice({
         type: 'warning',
-        text: 'Сначала выберите кадр или загрузите свой скриншот.',
+        text: 'Выберите хотя бы один скриншот или введите название продукта.',
       });
       return;
     }
@@ -409,10 +580,8 @@ export const App: React.FC = () => {
     setIsSearchingOrigin(true);
     setNotice(null);
     try {
-      const hint =
-        analysis?.parsed.topicHint || topicOrTimestamp || analysis?.title || itemTitle;
       const res = await apiClient.findOrigin(
-        selectedFrameUrl,
+        primaryFrameUrl,
         hint,
         analysis?.description
       );
@@ -452,12 +621,13 @@ export const App: React.FC = () => {
     setNotice(null);
     try {
       const res = await apiClient.generateDescription({
-        videoTitle: analysis?.title || itemTitle,
+        videoTitle: analysis?.title || productNameQuery || itemTitle,
         videoDescription: analysis?.description,
-        topicHint: analysis?.parsed.topicHint || topicOrTimestamp,
+        topicHint: productNameQuery || analysis?.parsed.topicHint || topicOrTimestamp,
         originTitle: activeOriginTitle,
         creatorCredit: credit,
-        selectedFrameUrl: selectedFrameUrl || undefined,
+        selectedFrameUrl: primaryFrameUrl || undefined,
+        selectedFrameUrls: frames.slice(0, 4).map((f) => f.url),
       });
       setDescription(res.description);
       if (res.fallbackNotice) {
@@ -524,7 +694,8 @@ export const App: React.FC = () => {
         isOriginalSource,
         credit,
         subscribers,
-        selectedFrameUrl: selectedFrameUrl || undefined,
+        selectedFrameUrl: selectedFrameUrls[0] || undefined,
+        selectedFrameUrls: selectedFrameUrls.slice(0, 2),
       });
 
       await persistCurrentDraft({ exportedDocUrl: res.documentUrl });
@@ -576,9 +747,11 @@ export const App: React.FC = () => {
     <div className="min-h-screen flex flex-col">
       <Header
         health={health}
-        historyCount={historyItems.length}
+        historyItems={historyItems}
         onOpenSettings={() => setIsSettingsOpen(true)}
-        onOpenHistory={() => setIsHistoryOpen(true)}
+        onRestoreHistory={handleRestoreHistoryItem}
+        onDeleteHistory={handleDeleteHistoryItem}
+        onClearHistory={handleClearHistory}
         onOpenPatchNotes={() => setIsPatchNotesOpen(true)}
         onOpenHelp={(tab = 'quickstart') => {
           setHelpTab(tab);
@@ -591,12 +764,10 @@ export const App: React.FC = () => {
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 py-5 sm:px-6">
         {hasUnconfigured && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-canvas-border bg-white px-4 py-2.5 text-xs text-ink-secondary shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-canvas-border bg-white px-4 py-2 text-xs text-ink-secondary shadow-sm">
             <div className="flex flex-wrap items-center gap-2">
               <Info className="h-4 w-4 shrink-0 text-brand-600" />
-              <span className="font-medium text-ink">
-                Приложение готово к работе! Статус модулей:
-              </span>
+              <span className="font-medium text-ink">Статус модулей:</span>
               {statusChips.map((chip) => (
                 <span
                   key={chip.label}
@@ -615,7 +786,7 @@ export const App: React.FC = () => {
               onClick={() => setIsSettingsOpen(true)}
               className="vt-btn-secondary py-1 px-3 text-xs font-semibold"
             >
-              Настроить (инструкция внутри)
+              Настроить
             </button>
           </div>
         )}
@@ -655,30 +826,39 @@ export const App: React.FC = () => {
         )}
 
         <AnalyzeBar
+          mode={searchMode}
           url={inputUrl}
           topicOrTimestamp={topicOrTimestamp}
+          productNameQuery={productNameQuery}
           isAnalyzing={isAnalyzing}
+          hasScreenshots={frames.length > 0}
+          onModeChange={setSearchMode}
           onUrlChange={setInputUrl}
           onTopicChange={setTopicOrTimestamp}
+          onProductNameChange={setProductNameQuery}
           onAnalyze={handleAnalyze}
+          onSearchByScreenshots={handleSearchByScreenshots}
+          onSearchByName={handleSearchByName}
         />
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
           <div className="space-y-4 lg:col-span-7">
             <FrameSelector
               frames={frames}
-              selectedFrameUrl={selectedFrameUrl}
+              selectedFrameUrls={selectedFrameUrls}
               youtubeVideoId={
                 analysis?.parsed.platform === 'youtube' ? analysis.parsed.videoId : undefined
               }
               urlTimestampSeconds={analysis?.parsed.timestampSeconds}
               urlFormattedTimestamp={analysis?.parsed.formattedTimestamp}
               isUploading={isUploadingFrame}
+              isCapturing={isCapturingFrame}
               isSearchingOrigin={isSearchingOrigin}
               isGeneratingDesc={isGeneratingDesc}
-              onSelectFrame={setSelectedFrameUrl}
-              onUploadFile={handleUploadFrameFile}
-              onCaptureDataUrl={handleCaptureDataUrl}
+              onToggleSelectFrame={handleToggleSelectFrame}
+              onRemoveFrame={handleRemoveFrame}
+              onUploadFiles={handleUploadFiles}
+              onCaptureCleanFrame={handleCaptureCleanFrame}
               onFindOrigin={handleFindOrigin}
               onGenerateDescription={handleGenerateDescription}
             />
@@ -686,6 +866,7 @@ export const App: React.FC = () => {
             <OriginResults
               sources={originSources}
               freeVisualLinks={freeVisualLinks}
+              confirmedTitle={activeOriginTitle || analysis?.title}
               isSearching={isSearchingOrigin}
               hasSearched={hasSearchedOrigin}
               activeSourceUrl={activeOriginUrl}
@@ -701,7 +882,7 @@ export const App: React.FC = () => {
               isOriginalSource={isOriginalSource}
               credit={credit}
               subscribers={subscribers}
-              selectedFrameUrl={selectedFrameUrl}
+              selectedFrameUrls={selectedFrameUrls}
               isGeneratingDesc={isGeneratingDesc}
               onItemTitleChange={setItemTitle}
               onDescriptionChange={setDescription}
@@ -737,15 +918,6 @@ export const App: React.FC = () => {
         </div>
       </main>
 
-      <HistoryDrawer
-        isOpen={isHistoryOpen}
-        items={historyItems}
-        onClose={() => setIsHistoryOpen(false)}
-        onRestore={handleRestoreHistoryItem}
-        onDelete={handleDeleteHistoryItem}
-        onClearAll={handleClearHistory}
-      />
-
       <SettingsDrawer
         isOpen={isSettingsOpen}
         initialSettings={settings}
@@ -770,7 +942,7 @@ export const App: React.FC = () => {
 
       <PatchNotesModal
         isOpen={isPatchNotesOpen}
-        currentVersion={health?.version || '1.0.7'}
+        currentVersion={health?.version || '1.0.8'}
         onClose={() => {
           setIsPatchNotesOpen(false);
           if (health?.version) {

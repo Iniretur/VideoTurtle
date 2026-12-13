@@ -33,6 +33,7 @@ export interface RankedOriginSource {
   badgeRu: string;
   foundVia?: string;
   score: number;
+  confidencePercent: number;
   thumbnailUrl?: string;
 }
 
@@ -146,6 +147,20 @@ function detectPlatformAndHandle(
       return { platform: 'X', handle: `@${author.replace(/^@/, '')}`, author };
     }
 
+    if (domain === 'facebook.com' || domain === 'fb.watch' || domain.endsWith('.facebook.com')) {
+      const parts = u.pathname.split('/').filter(Boolean);
+      const user =
+        parts[0] && !['watch', 'reel', 'share', 'video.php', 'groups', 'events'].includes(parts[0])
+          ? parts[0]
+          : '';
+      const author = user || sourceName || 'Facebook';
+      return {
+        platform: 'Facebook',
+        handle: `@${author.replace(/^@/, '').replace(/\s+/g, '')}`,
+        author,
+      };
+    }
+
     if (domain.includes('kickstarter.com')) {
       const brand = sourceName || title?.split(/[-–|:]/)[0]?.trim() || 'Kickstarter';
       return {
@@ -254,6 +269,8 @@ export function rankOriginCandidates(
       score += 40;
     } else if (platform === 'Instagram' || platform === 'TikTok') {
       score += 32;
+    } else if (platform === 'Facebook') {
+      score += 28;
     } else if (platform === 'Kickstarter' || platform === 'Indiegogo') {
       score += 36;
       isOfficial = true;
@@ -308,17 +325,18 @@ export function rankOriginCandidates(
       badgeRu = 'Возможный перезалив';
     } else if (isOfficial && platform === 'YouTube') {
       badgeRu = 'Официальный YouTube';
-    } else if (isOfficial && (platform === 'Instagram' || platform === 'TikTok')) {
+    } else if (isOfficial && (platform === 'Instagram' || platform === 'TikTok' || platform === 'Facebook')) {
       badgeRu = `Официальный ${platform}`;
     } else if (isOfficial) {
       badgeRu = 'Официальный бренд';
     } else if (platform === 'YouTube') {
       badgeRu = 'YouTube-канал';
-    } else if (platform === 'Instagram' || platform === 'TikTok' || platform === 'X') {
+    } else if (platform === 'Instagram' || platform === 'TikTok' || platform === 'Facebook' || platform === 'X') {
       badgeRu = `Профиль ${platform}`;
     }
 
     const serviceLabel = platform === 'Сайт бренда' ? domain : platform;
+    const confidencePercent = Math.max(35, Math.min(99, Math.round((score / 135) * 100)));
 
     ranked.push({
       id: `origin-${index}-${ranked.length}`,
@@ -334,6 +352,7 @@ export function rankOriginCandidates(
       badgeRu,
       foundVia: cand.foundVia,
       score,
+      confidencePercent,
       thumbnailUrl: cand.thumbnailUrl,
     });
   });
@@ -494,23 +513,24 @@ async function enrichYouTubeSourcesWithSubscribers(
 export function buildFreeReverseSearchLinks(imageUrl: string): FreeReverseSearchLink[] {
   if (!/^https?:\/\//i.test(imageUrl) || /localhost|127\.0\.0\.1/i.test(imageUrl)) {
     return [
-      { label: 'Открыть Google Lens', url: 'https://lens.google.com/' },
-      { label: 'Открыть Яндекс Картинки', url: 'https://yandex.ru/images/' },
+      { label: 'Google Lens', url: 'https://lens.google.com/' },
+      { label: 'Bing Visual Search', url: 'https://www.bing.com/visualsearch' },
+      { label: 'Яндекс Картинки', url: 'https://yandex.ru/images/' },
     ];
   }
   const encoded = encodeURIComponent(imageUrl);
   return [
     {
-      label: 'Проверить в Google Lens (бесплатно)',
+      label: 'Google Lens',
       url: `https://lens.google.com/uploadbyurl?url=${encoded}`,
     },
     {
-      label: 'Проверить в Яндекс Картинках (бесплатно)',
-      url: `https://yandex.ru/images/search?rpt=imageview&url=${encoded}`,
+      label: 'Bing Visual Search',
+      url: `https://www.bing.com/images/search?view=detailv2&iss=sbi&q=imgurl:${encoded}`,
     },
     {
-      label: 'Проверить в TinEye',
-      url: `https://tineye.com/search?url=${encoded}`,
+      label: 'Яндекс Картинки',
+      url: `https://yandex.ru/images/search?rpt=imageview&url=${encoded}`,
     },
   ];
 }

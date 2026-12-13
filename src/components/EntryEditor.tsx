@@ -8,7 +8,7 @@ interface EntryEditorProps {
   isOriginalSource: boolean;
   credit: string;
   subscribers: string;
-  selectedFrameUrl: string;
+  selectedFrameUrls: string[];
   isGeneratingDesc: boolean;
   onItemTitleChange: (val: string) => void;
   onDescriptionChange: (val: string) => void;
@@ -37,7 +37,7 @@ export const EntryEditor: React.FC<EntryEditorProps> = ({
   isOriginalSource,
   credit,
   subscribers,
-  selectedFrameUrl,
+  selectedFrameUrls,
   isGeneratingDesc,
   onItemTitleChange,
   onDescriptionChange,
@@ -208,13 +208,20 @@ export const EntryEditor: React.FC<EntryEditorProps> = ({
             <p className="mt-0.5 font-medium text-ink">credit: {cleanCreditPreview}</p>
             <p className="text-ink-secondary">{subscribers.trim() || '000K подписчиков'}</p>
 
-            {selectedFrameUrl && (
-              <div className="mt-2.5 overflow-hidden rounded border border-canvas-border bg-white max-w-[260px]">
-                <img
-                  src={selectedFrameUrl}
-                  alt="Выбранный скриншот для экспорта"
-                  className="h-auto w-full object-contain"
-                />
+            {selectedFrameUrls.length > 0 && (
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {selectedFrameUrls.slice(0, 2).map((frameUrl, idx) => (
+                  <div
+                    key={`${frameUrl}-${idx}`}
+                    className="overflow-hidden rounded border border-canvas-border bg-white max-w-[190px]"
+                  >
+                    <img
+                      src={frameUrl}
+                      alt={`Выбранный скриншот ${idx + 1} для экспорта`}
+                      className="h-auto w-full object-contain"
+                    />
+                  </div>
+                ))}
               </div>
             )}
           </div>

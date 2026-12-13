@@ -193,12 +193,16 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     // Verify Russian UI controls & version/update indicators
     expect(await screen.findByText('Google подключен')).toBeInTheDocument();
     expect(screen.getByText('v1.0.0')).toBeInTheDocument();
-    expect(screen.getByText('Доступно обновление v1.2.0')).toBeInTheDocument();
+    expect(screen.getByText('v1.2.0')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Настройки/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /По ссылке на видео/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Поиск по скриншотам/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Поиск по названию продукта/i })).toBeInTheDocument();
 
-    // 1. Analyze Video URL
+    // 1. Analyze Video URL with embedded timestamp
     const urlInput = screen.getByLabelText(/Ссылка на видео/i);
-    await user.type(urlInput, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    await user.type(urlInput, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=84');
+    expect(screen.getByLabelText(/Таймкод \(напр\. 12:45\)/i)).toHaveValue('1:24');
     await user.click(screen.getByRole('button', { name: /Анализировать/i }));
 
     // 2. Select Second Candidate Frame
@@ -208,7 +212,7 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     await user.click(secondFrameBtn);
 
     // 3. Find Origin & Apply Official Source
-    await user.click(screen.getByRole('button', { name: /Найти первоисточник/i }));
+    await user.click(screen.getByRole('button', { name: /Найти первоисточник по фото и названию/i }));
     const useSourceBtn = await screen.findByRole('button', {
       name: /Использовать как источник/i,
     });

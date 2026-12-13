@@ -100,6 +100,16 @@ export const apiClient = {
       body: JSON.stringify({ filename, dataUrl }),
     }),
 
+  captureFrame: (payload: {
+    videoId?: string;
+    timestampSeconds?: number;
+    fallbackUrl?: string;
+  }) =>
+    requestJson<{ frame: CandidateFrame }>('/api/capture-frame', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   findOrigin: (imageUrl: string, hintQuery?: string, videoDescription?: string) =>
     requestJson<{
       provider: string;
@@ -117,6 +127,7 @@ export const apiClient = {
     originTitle?: string;
     creatorCredit?: string;
     selectedFrameUrl?: string;
+    selectedFrameUrls?: string[];
   }) =>
     requestJson<{
       description: string;
@@ -150,6 +161,7 @@ export const apiClient = {
     credit: string;
     subscribers: string;
     selectedFrameUrl?: string;
+    selectedFrameUrls?: string[];
   }) =>
     requestJson<ExportDocResponse>('/api/export-doc', {
       method: 'POST',

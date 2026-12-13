@@ -109,6 +109,7 @@ export interface GenerateDescriptionInput {
   originTitle?: string;
   creatorCredit?: string;
   selectedFrameUrl?: string;
+  selectedFrameUrls?: string[];
   uploadsDir?: string;
   fetchFn?: FetchLike;
 }
@@ -259,18 +260,29 @@ export async function generateProductDescription(
     .trim()
     .replace(/^models\//i, '');
   const parts: Array<Record<string, unknown>> = [{ text: userMessage }];
-  const inlineImage = await loadOptionalFrameInlineData(
-    input.selectedFrameUrl,
-    input.uploadsDir,
-    fetchFn
-  );
-  if (inlineImage) {
-    parts.push({
-      inlineData: {
-        mimeType: inlineImage.mimeType,
-        data: inlineImage.data,
-      },
-    });
+
+  const frameList = (
+    input.selectedFrameUrls && input.selectedFrameUrls.length > 0
+      ? input.selectedFrameUrls
+      : input.selectedFrameUrl
+        ? [input.selectedFrameUrl]
+        : []
+  ).slice(0, 4);
+
+  for (const fUrl of frameList) {
+    const inlineImage = await loadOptionalFrameInlineData(
+      fUrl,
+      input.uploadsDir,
+      fetchFn
+    );
+    if (inlineImage) {
+      parts.push({
+        inlineData: {
+          mimeType: inlineImage.mimeType,
+          data: inlineImage.data,
+        },
+      });
+    }
   }
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(

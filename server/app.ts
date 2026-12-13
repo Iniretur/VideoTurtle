@@ -450,6 +450,82 @@ export function createApp(options: CreateAppOptions = {}): Express {
     }
   });
 
+  // 4b. Clean Raw Frame Capture (no player UI overlays)
+  app.post('/api/capture-frame', async (req: Request, res: Response) => {
+    try {
+      const { videoId, timestampSeconds, fallbackUrl } = (req.body || {}) as {
+        videoId?: string;
+        timestampSeconds?: number;
+        fallbackUrl?: string;
+      };
+
+      const candidateUrls: string[] = [];
+      if (videoId) {
+        // Choose clean storyboard/frame URLs based on timestamp bucket when available
+        const t = typeof timestampSeconds === 'number' ? timestampSeconds : 0;
+        if (t > 120) {
+          candidateUrls.push(
+            `https://i.ytimg.com/vi/${videoId}/hq2.jpg`,
+            `https://i.ytimg.com/vi/${videoId}/hq3.jpg`,
+            `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`
+          );
+        } else if (t > 20) {
+          candidateUrls.push(
+            `https://i.ytimg.com/vi/${videoId}/hq1.jpg`,
+            `https://i.ytimg.com/vi/${videoId}/hq2.jpg`,
+            `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`
+          );
+        } else {
+          candidateUrls.push(
+            `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`,
+            `https://i.ytimg.com/vi/${videoId}/sddefault.jpg`,
+            `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+          );
+        }
+      }
+      if (fallbackUrl) {
+        candidateUrls.push(fallbackUrl);
+      }
+
+      for (const targetUrl of candidateUrls) {
+        try {
+          const r = await fetchFn(targetUrl);
+          if (!r.ok) continue;
+          const arr = await r.arrayBuffer();
+          if (arr.byteLength < 1000) continue;
+          const buf = Buffer.from(arr);
+          const id = `capture-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+          const savedName = `${id}.jpg`;
+          configManager.ensureDirectories();
+          fs.writeFileSync(path.join(configManager.uploadsDir, savedName), buf);
+          res.json({
+            frame: {
+              id,
+              url: `/uploads/${savedName}`,
+              label:
+                typeof timestampSeconds === 'number' && timestampSeconds > 0
+                  ? `Скриншот (${Math.floor(timestampSeconds / 60)}:${String(
+                      Math.floor(timestampSeconds % 60)
+                    ).padStart(2, '0')})`
+                  : 'Захваченный кадр',
+              isCustom: true,
+            },
+          });
+          return;
+        } catch {
+          // Try next candidate
+        }
+      }
+
+      res.status(400).json({
+        error:
+          'Не удалось захватить чистый кадр автоматически. Используйте «Загрузить свои скриншоты» или вставьте кадр через Ctrl+V.',
+      });
+    } catch (err) {
+      res.status(400).json({ error: translateUnexpectedErrorRu(err) });
+    }
+  });
+
   // 5. Free Built-In Origin Finder (Description Links + YouTube Free Search + Open Web + Free Visual Links)
   app.post('/api/find-origin', async (req: Request, res: Response) => {
     try {
@@ -458,16 +534,16 @@ export function createApp(options: CreateAppOptions = {}): Express {
         hintQuery?: string;
         videoDescription?: string;
       };
-      if (!imageUrl || !imageUrl.trim()) {
+      if (!imageUrl && !hintQuery) {
         res.status(400).json({
-          error: 'Сначала выберите кадр из списка или загрузите свой скриншот.',
+          error: 'Укажите название продукта или выберите хотя бы один скриншот.',
         });
         return;
       }
 
       const settings = configManager.getSettings();
       const result = await findImageOrigin({
-        imageUrl: imageUrl.trim(),
+        imageUrl: (imageUrl || '').trim(),
         uploadsDir: configManager.uploadsDir,
         youtubeApiKey: settings.youtubeApiKey,
         hintQuery,
@@ -495,6 +571,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         originTitle,
         creatorCredit,
         selectedFrameUrl,
+        selectedFrameUrls,
       } = (req.body || {}) as {
         videoTitle?: string;
         videoDescription?: string;
@@ -502,6 +579,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         originTitle?: string;
         creatorCredit?: string;
         selectedFrameUrl?: string;
+        selectedFrameUrls?: string[];
       };
 
       const settings = configManager.getSettings();
@@ -518,6 +596,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         originTitle,
         creatorCredit,
         selectedFrameUrl,
+        selectedFrameUrls,
         uploadsDir: configManager.uploadsDir,
         fetchFn,
       });
@@ -561,6 +640,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         credit,
         subscribers,
         selectedFrameUrl,
+        selectedFrameUrls,
       } = (req.body || {}) as Partial<ExportToGoogleDocInput>;
 
       if (!itemTitle || !itemTitle.trim()) {
@@ -590,11 +670,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
         credit: (credit || '').trim(),
         subscribers: (subscribers || '').trim(),
         selectedFrameUrl: selectedFrameUrl?.trim() || undefined,
+        selectedFrameUrls: Array.isArray(selectedFrameUrls)
+          ? selectedFrameUrls.slice(0, 2)
+          : undefined,
         uploadsDir: configManager.uploadsDir,
         fetchFn,
       });
 
-      // Remember last used Google Doc ID automatically
       configManager.updateSettings({ defaultGoogleDocId: exported.documentId });
 
       res.json({

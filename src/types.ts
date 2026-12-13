@@ -1,4 +1,5 @@
 export type AiProvider = 'gemini' | 'ollama' | 'builtin';
+export type SearchMode = 'url' | 'screenshots' | 'name';
 
 export interface AppSettings {
   youtubeApiKey: string;
@@ -87,6 +88,7 @@ export interface RankedOriginSource {
   badgeRu: string;
   foundVia?: string;
   score: number;
+  confidencePercent: number;
   thumbnailUrl?: string;
 }
 

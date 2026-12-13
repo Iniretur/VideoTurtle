@@ -6,6 +6,14 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.0.8',
+    date: '13.12.2026',
+    changes: [
+      'Добавлен переключатель 3 режимов поиска (по ссылке, по 1–4 скриншотам, по названию продукта) и компактное меню «История поисков» в шапке.',
+      'Добавлены 4 слота для ракурсов (с выбором 1–2 фото для экспорта в Google Docs), кнопка чистого захвата кадра и процент совпадения по YouTube, Instagram, Facebook, TikTok и Web.',
+    ],
+  },
+  {
     version: '1.0.7',
     date: '12.12.2026',
     changes: [
