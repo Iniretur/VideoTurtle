@@ -6,6 +6,15 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.2.0',
+    date: '14.12.2026',
+    changes: [
+      'Добавлен захват скриншота через YouTube IFrame API и HTML Canvas («Скриншот на Canvas (YT API)»): пауза на нужном кадре, перенос на Canvas и сохранение в сетку.',
+      'Добавлены кнопки управления YouTube IFrame API под плеером: «Плей / Пауза» и пошаговая перемотка (-5с, -1с, +1с, +5с).',
+      'Обновлена встроенная справка и документация с инструкцией по настройке и использованию.',
+    ],
+  },
+  {
     version: '1.1.9',
     date: '13.12.2026',
     changes: [

@@ -3,12 +3,16 @@ import {
   Camera,
   Check,
   Loader2,
+  Monitor,
+  Pause,
+  Play,
   Plus,
   Sparkles,
   Upload,
   X,
 } from 'lucide-react';
 import type { CandidateFrame } from '../types';
+import { captureElementToCanvasDataUrl } from '../utils/canvasCapture';
 
 interface FrameSelectorProps {
   frames: CandidateFrame[];
@@ -25,6 +29,8 @@ interface FrameSelectorProps {
   onRemoveFrame: (id: string) => void;
   onUploadFiles: (files: FileList) => void;
   onCaptureCleanFrame: (pausedTimestampSeconds?: number) => void;
+  onCaptureCanvasFrame?: (dataUrl: string, pausedTimestampSeconds?: number) => Promise<void> | void;
+  onCaptureError?: (message: string) => void;
   onGenerateDescription: () => void;
 }
 
@@ -57,6 +63,10 @@ function parseTimecodeInput(raw: string): number | null {
 
 interface YtPlayerLike {
   getCurrentTime?: () => number;
+  pauseVideo?: () => void;
+  playVideo?: () => void;
+  seekTo?: (seconds: number, allowSeekAhead?: boolean) => void;
+  getPlayerState?: () => number;
   destroy?: () => void;
 }
 
@@ -68,7 +78,7 @@ declare global {
         opts?: {
           events?: {
             onReady?: (e: { target: YtPlayerLike }) => void;
-            onStateChange?: (e: { target: YtPlayerLike }) => void;
+            onStateChange?: (e: { target: YtPlayerLike; data?: number }) => void;
           };
         }
       ) => YtPlayerLike;
@@ -91,14 +101,20 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
   onRemoveFrame,
   onUploadFiles,
   onCaptureCleanFrame,
+  onCaptureCanvasFrame,
+  onCaptureError,
   onGenerateDescription,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const playerBoxRef = useRef<HTMLDivElement | null>(null);
+  const captureCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const ytPlayerRef = useRef<YtPlayerLike | null>(null);
   const ytCurrentTimeRef = useRef<number | null>(null);
   const [trackedTimeSec, setTrackedTimeSec] = useState<number | null>(null);
   const [manualTimeInput, setManualTimeInput] = useState<string>('');
+  const [isYtPlaying, setIsYtPlaying] = useState(false);
+  const [isCanvasCapturing, setIsCanvasCapturing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
   const visibleFrames = frames.slice(0, 4);
@@ -108,6 +124,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     ytCurrentTimeRef.current = initSec;
     setTrackedTimeSec(initSec);
     setManualTimeInput(initSec !== null ? formatSecondsLabel(initSec) : '');
+    setIsYtPlaying(false);
   }, [youtubeVideoId, vimeoVideoId, urlTimestampSeconds]);
 
   // Attach official YouTube IFrame API to track exact paused/scrubbed currentTime
@@ -125,6 +142,10 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
           setTrackedTimeSec(t);
           setManualTimeInput(formatSecondsLabel(t));
         }
+        const st = player?.getPlayerState?.();
+        if (typeof st === 'number') {
+          setIsYtPlaying(st === 1);
+        }
       } catch {
         // player not ready
       }
@@ -139,6 +160,9 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
               syncFromPlayer(e.target);
             },
             onStateChange: (e) => {
+              if (typeof e.data === 'number') {
+                setIsYtPlaying(e.data === 1);
+              }
               syncFromPlayer(e.target);
             },
           },
@@ -230,7 +254,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     return () => window.removeEventListener('paste', onPaste);
   }, [onUploadFiles]);
 
-  const handleCaptureClick = () => {
+  const getExactSeconds = (): number => {
     let liveSec: number | null = null;
     try {
       const t = ytPlayerRef.current?.getCurrentTime?.();
@@ -241,17 +265,80 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
       // ignore
     }
     const parsedManual = parseTimecodeInput(manualTimeInput);
-    const exactSeconds =
-      liveSec !== null
-        ? liveSec
-        : parsedManual !== null
-          ? parsedManual
-          : ytCurrentTimeRef.current !== null
-            ? ytCurrentTimeRef.current
-            : typeof urlTimestampSeconds === 'number'
-              ? urlTimestampSeconds
-              : 0;
-    onCaptureCleanFrame(exactSeconds);
+    return liveSec !== null
+      ? liveSec
+      : parsedManual !== null
+        ? parsedManual
+        : ytCurrentTimeRef.current !== null
+          ? ytCurrentTimeRef.current
+          : typeof urlTimestampSeconds === 'number'
+            ? urlTimestampSeconds
+            : 0;
+  };
+
+  const handleToggleYtPlay = () => {
+    const player = ytPlayerRef.current;
+    if (!player) return;
+    try {
+      if (isYtPlaying) {
+        player.pauseVideo?.();
+        setIsYtPlaying(false);
+      } else {
+        player.playVideo?.();
+        setIsYtPlaying(true);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSeekRelative = (deltaSec: number) => {
+    const player = ytPlayerRef.current;
+    const nextSec = Math.max(0, getExactSeconds() + deltaSec);
+    ytCurrentTimeRef.current = nextSec;
+    setTrackedTimeSec(nextSec);
+    setManualTimeInput(formatSecondsLabel(nextSec));
+    try {
+      player?.seekTo?.(nextSec, true);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleCaptureClick = () => {
+    try {
+      ytPlayerRef.current?.pauseVideo?.();
+      setIsYtPlaying(false);
+    } catch {
+      // ignore
+    }
+    onCaptureCleanFrame(getExactSeconds());
+  };
+
+  const handleCaptureCanvasClick = async () => {
+    if (!playerBoxRef.current || !captureCanvasRef.current || !onCaptureCanvasFrame) return;
+    setIsCanvasCapturing(true);
+    try {
+      try {
+        ytPlayerRef.current?.pauseVideo?.();
+        setIsYtPlaying(false);
+      } catch {
+        // ignore if player not ready
+      }
+      await new Promise((r) => setTimeout(r, 120));
+      const exactSeconds = getExactSeconds();
+      const { dataUrl } = await captureElementToCanvasDataUrl(
+        playerBoxRef.current,
+        captureCanvasRef.current
+      );
+      await onCaptureCanvasFrame(dataUrl, exactSeconds);
+    } catch (err) {
+      onCaptureError?.(
+        err instanceof Error ? err.message : 'Не удалось перенести кадр на Canvas.'
+      );
+    } finally {
+      setIsCanvasCapturing(false);
+    }
   };
 
   const originParam =
@@ -283,10 +370,16 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
         )}
       </div>
 
+      {/* Hidden HTML Canvas used to capture and export the paused video frame */}
+      <canvas ref={captureCanvasRef} className="hidden" aria-hidden="true" />
+
       {/* Optional Embedded Video Preview Player */}
       {youtubeEmbedUrl && (
-        <div key={`yt-wrap-${youtubeVideoId}`} className="mb-3 rounded-xl border border-canvas-border bg-canvas/45 p-2.5">
-          <div className="aspect-video max-h-52 w-full overflow-hidden rounded-lg bg-black">
+        <div key={`yt-wrap-${youtubeVideoId}`} className="mb-3 rounded-xl border border-canvas-border bg-canvas/45 p-2.5 space-y-2">
+          <div
+            ref={playerBoxRef}
+            className="aspect-video max-h-52 w-full overflow-hidden rounded-lg bg-black"
+          >
             <iframe
               id="vt-yt-iframe"
               ref={iframeRef}
@@ -307,12 +400,49 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
               }}
             />
           </div>
+
+          {/* YouTube IFrame API playback & frame-step controls */}
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <button
+              id="btn-yt-toggle-play"
+              type="button"
+              onClick={handleToggleYtPlay}
+              className="vt-btn-secondary py-1 px-2 text-[11px]"
+              title="Поставить на паузу или продолжить воспроизведение через YouTube IFrame API"
+            >
+              {isYtPlaying ? (
+                <>
+                  <Pause className="h-3 w-3 text-brand-600" />
+                  <span>Пауза (YT API)</span>
+                </>
+              ) : (
+                <>
+                  <Play className="h-3 w-3 text-brand-600" />
+                  <span>Плей / Пауза</span>
+                </>
+              )}
+            </button>
+            {[-5, -1, 1, 5].map((delta) => (
+              <button
+                key={delta}
+                type="button"
+                onClick={() => handleSeekRelative(delta)}
+                className="rounded-md border border-canvas-border bg-white px-2 py-1 font-mono text-[11px] font-medium text-ink-secondary hover:border-brand-600 hover:text-ink"
+                title={`Перемотать на ${delta > 0 ? `+${delta}` : delta} сек`}
+              >
+                {delta > 0 ? `+${delta}с` : `${delta}с`}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
       {!youtubeEmbedUrl && vimeoEmbedUrl && (
         <div key={`vimeo-wrap-${vimeoVideoId}`} className="mb-3 rounded-xl border border-canvas-border bg-canvas/45 p-2.5">
-          <div className="aspect-video max-h-52 w-full overflow-hidden rounded-lg bg-black">
+          <div
+            ref={playerBoxRef}
+            className="aspect-video max-h-52 w-full overflow-hidden rounded-lg bg-black"
+          >
             <iframe
               id="vt-vimeo-iframe"
               src={vimeoEmbedUrl}
@@ -325,7 +455,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
         </div>
       )}
 
-      {/* Action Buttons: Clean Frame Capture + Timecode + Multi-Screenshot Upload */}
+      {/* Action Buttons: Clean Frame Capture + Canvas Capture + Timecode + Multi-Screenshot Upload */}
       <div className="mb-3.5 flex flex-wrap items-center gap-2">
         <button
           id="btn-capture-clean-frame"
@@ -333,7 +463,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
           onClick={handleCaptureClick}
           disabled={isCapturing || !canCapture}
           className="vt-btn-secondary py-1.5 px-3 text-xs"
-          title="Захватить чистый кадр видео с текущей паузы без элементов интерфейса плеера"
+          title="Пауза через YouTube IFrame API + чистый кадр с сервера без интерфейса плеера"
         >
           {isCapturing ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -342,6 +472,24 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
           )}
           <span>Сделать скриншот кадра</span>
         </button>
+
+        {(youtubeEmbedUrl || vimeoEmbedUrl) && onCaptureCanvasFrame && (
+          <button
+            id="btn-capture-canvas-frame"
+            type="button"
+            onClick={handleCaptureCanvasClick}
+            disabled={isCanvasCapturing || isUploading}
+            className="vt-btn-secondary py-1.5 px-3 text-xs"
+            title="Поставить на паузу через YouTube IFrame API и перенести кадр на HTML Canvas в браузере"
+          >
+            {isCanvasCapturing ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Monitor className="h-3.5 w-3.5 text-brand-600" />
+            )}
+            <span>Скриншот на Canvas (YT API)</span>
+          </button>
+        )}
 
         {canCapture && (
           <input

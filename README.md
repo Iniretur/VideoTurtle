@@ -75,6 +75,15 @@ In **Settings → 0. Appearance & Language**, you can switch at any time:
 </details>
 
 <details>
+<summary><strong>YouTube IFrame API + HTML Canvas Frame Capture</strong></summary>
+
+- Use the **Play / Pause** and `-5s / -1s / +1s / +5s` controls below the embedded player (powered by **YouTube IFrame API**) to pause at the exact frame.
+- Click **«Скриншот на Canvas (YT API)»** to pause via YouTube IFrame API, capture the player region onto an HTML `<canvas>` element in the browser (Chrome/Edge/Firefox on `http://localhost:3000` will prompt to share the current tab), and save it to the 4-slot grid.
+- Or click **«Сделать скриншот кадра»** to extract a clean raw frame server-side (`yt-dlp` + `ffmpeg`) without player UI overlays.
+
+</details>
+
+<details>
 <summary><strong>Local Ollama Container + Basic UI on Port 3001</strong></summary>
 
 Run **`start-ollama.bat`** (or `start.bat --ollama`) to start `videoturtle` (`3000`), `ollama` (`11434`), and `ollama-ui` (**port `3001`**). Open `http://localhost:3001` to pull models like `qwen2.5:3b` and select **Local Ollama** in Settings.

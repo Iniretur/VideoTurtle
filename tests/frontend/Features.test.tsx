@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
+import { FrameSelector } from '../../src/components/FrameSelector';
 import { MascotLogo } from '../../src/components/MascotLogo';
 import { SettingsDrawer } from '../../src/components/SettingsDrawer';
 import { UpdateTurtleBanner } from '../../src/components/UpdateTurtleBanner';
@@ -501,6 +502,91 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
       );
       expect(saveCall).toBeTruthy();
       expect(String(saveCall?.[1]?.body || '')).toContain('BSA-pasted-secret-123');
+    });
+  });
+
+  it('pauses video via YouTube IFrame API and captures frame onto HTML Canvas', async () => {
+    const user = userEvent.setup();
+    const pauseVideoMock = vi.fn();
+    const playVideoMock = vi.fn();
+    const seekToMock = vi.fn();
+
+    vi.stubGlobal('YT', {
+      Player: vi.fn((_el: unknown, opts?: { events?: { onReady?: (e: { target: unknown }) => void } }) => {
+        const instance = {
+          getCurrentTime: () => 42.5,
+          pauseVideo: pauseVideoMock,
+          playVideo: playVideoMock,
+          seekTo: seekToMock,
+          getPlayerState: () => 1,
+        };
+        setTimeout(() => opts?.events?.onReady?.({ target: instance }), 0);
+        return instance;
+      }),
+    });
+
+    const stopTrackMock = vi.fn();
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      mediaDevices: {
+        getDisplayMedia: vi.fn().mockResolvedValue({
+          getVideoTracks: () => [{ stop: stopTrackMock }],
+          getTracks: () => [{ stop: stopTrackMock }],
+        }),
+      },
+    });
+
+    const drawImageMock = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: drawImageMock,
+    } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(
+      'data:image/jpeg;base64,ZmFrZWNhbnZhcw=='
+    );
+
+    const origCreateElement = document.createElement.bind(document);
+    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+      const el = origCreateElement(tagName);
+      if (tagName.toLowerCase() === 'video') {
+        Object.defineProperty(el, 'videoWidth', { value: 1280 });
+        Object.defineProperty(el, 'videoHeight', { value: 720 });
+        Object.defineProperty(el, 'play', { value: vi.fn().mockResolvedValue(undefined) });
+        setTimeout(() => {
+          el.dispatchEvent(new Event('loadedmetadata'));
+        }, 0);
+      }
+      return el;
+    });
+
+    const onCaptureCanvasFrame = vi.fn().mockResolvedValue(undefined);
+    render(
+      <FrameSelector
+        frames={[]}
+        selectedFrameUrls={[]}
+        youtubeVideoId="dQw4w9WgXcQ"
+        urlTimestampSeconds={42}
+        isUploading={false}
+        isCapturing={false}
+        isGeneratingDesc={false}
+        onToggleSelectFrame={vi.fn()}
+        onRemoveFrame={vi.fn()}
+        onUploadFiles={vi.fn()}
+        onCaptureCleanFrame={vi.fn()}
+        onCaptureCanvasFrame={onCaptureCanvasFrame}
+        onGenerateDescription={vi.fn()}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /Скриншот на Canvas \(YT API\)/i }));
+
+    await waitFor(() => {
+      expect(pauseVideoMock).toHaveBeenCalled();
+      expect(drawImageMock).toHaveBeenCalled();
+      expect(onCaptureCanvasFrame).toHaveBeenCalledWith(
+        'data:image/jpeg;base64,ZmFrZWNhbnZhcw==',
+        42.5
+      );
+      expect(stopTrackMock).toHaveBeenCalled();
     });
   });
 });
