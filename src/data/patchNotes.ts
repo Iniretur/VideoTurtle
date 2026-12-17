@@ -6,6 +6,14 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.2.1',
+    date: '17.12.2026',
+    changes: [
+      'Автовосстановление Docker в start.bat: при сбое Docker Desktop (read-only file system / WSL2) или если он не запущен, скрипт сам перезапустит WSL2 и Docker Desktop, очистит временный кэш без потери настроек и запустит приложение.',
+      'Исправлена ошибка заголовка окна в start.bat («Launch is not recognized»).',
+    ],
+  },
+  {
     version: '1.2.0',
     date: '14.12.2026',
     changes: [

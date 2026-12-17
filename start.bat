@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title VideoTurtle - Auto-Install, Update & Launch
+title VideoTurtle - Auto-Install, Update and Launch
 cd /d "%~dp0"
 
 echo ========================================================
@@ -21,7 +21,7 @@ where docker >nul 2>nul
 if errorlevel 1 goto try_node
 
 echo [2/4] Proverka Docker Desktop...
-docker info >nul 2>nul
+call :ensure_docker_running
 if errorlevel 1 goto docker_not_running
 
 set "COMPOSE_PROFILE_ARG="
@@ -31,8 +31,30 @@ echo [3/4] Proverka konfliktov i zapusk Docker-konteinerov VideoTurtle...
 if not "%COMPOSE_PROFILE_ARG%"=="" echo (Vklyucheny konteinery Ollama + Ollama UI na portu 3001)
 docker rm -f videoturtle videoturtle-ollama videoturtle-ollama-ui >nul 2>nul
 docker compose %COMPOSE_PROFILE_ARG% up -d --build
+if not errorlevel 1 goto launch_ready
+
+echo.
+echo [!] Obnaruzhen sboi Docker Desktop (vozmozhno read-only file system / WSL2).
+echo [!] Vypolnyayu avtomaticheskoe vosstanovlenie (perezapusk WSL2 i Docker)...
+taskkill /IM "Docker Desktop.exe" /F >nul 2>nul
+wsl --shutdown >nul 2>nul
+timeout /t 4 /nobreak >nul
+call :ensure_docker_running
 if errorlevel 1 goto docker_failed
 
+docker rm -f videoturtle videoturtle-ollama videoturtle-ollama-ui >nul 2>nul
+docker compose %COMPOSE_PROFILE_ARG% up -d --build
+if not errorlevel 1 goto launch_ready
+
+echo.
+echo [!] Ochistka vremennyh failov sborki Docker (vashi nastroiki sohranyatsya)...
+docker builder prune -f >nul 2>nul
+docker system prune -f >nul 2>nul
+docker rm -f videoturtle videoturtle-ollama videoturtle-ollama-ui >nul 2>nul
+docker compose %COMPOSE_PROFILE_ARG% up -d --build
+if errorlevel 1 goto docker_failed
+
+:launch_ready
 echo [4/4] Ozhidanie gotovnosti http://localhost:3000 ...
 timeout /t 3 /nobreak >nul
 start "" "http://localhost:3000"
@@ -47,12 +69,32 @@ echo.
 pause
 exit /b 0
 
+:ensure_docker_running
+docker info >nul 2>nul
+if not errorlevel 1 exit /b 0
+set "DOCKER_EXE="
+if exist "%ProgramFiles%\Docker\Docker\Docker Desktop.exe" set "DOCKER_EXE=%ProgramFiles%\Docker\Docker\Docker Desktop.exe"
+if "%DOCKER_EXE%"=="" if exist "%LocalAppData%\Programs\Docker\Docker\Docker Desktop.exe" set "DOCKER_EXE=%LocalAppData%\Programs\Docker\Docker\Docker Desktop.exe"
+if "%DOCKER_EXE%"=="" exit /b 1
+echo [!] Zapuskayu Docker Desktop i zhdu gotovnosti (do 90 sek)...
+start "" "%DOCKER_EXE%"
+set /a DOCKER_WAIT=0
+:wait_docker_loop
+timeout /t 3 /nobreak >nul
+docker info >nul 2>nul
+if not errorlevel 1 exit /b 0
+set /a DOCKER_WAIT+=1
+if %DOCKER_WAIT% GEQ 30 exit /b 1
+goto wait_docker_loop
+
 :docker_not_running
-echo [!] Docker Desktop ne zapushchen. Zapustite Docker Desktop ili ispolzuem Node.js...
+echo [!] Docker Desktop ne zapushchen ili ne naiden. Probuyu zapustit cherez Node.js...
 goto try_node
 
 :docker_failed
-echo [OSHIBKA] Ne udalos zapustit Docker-konteiner.
+echo.
+echo [OSHIBKA] Ne udalos zapustit Docker-konteiner dazhe posle avtovosstanovleniya.
+echo Proverte svobodnoe mesto na diske C: (nuzhno hotya by 5 GB) ili perezagruzite PK.
 pause
 exit /b 1
 
