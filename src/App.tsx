@@ -14,6 +14,7 @@ import { UpdateTurtleBanner } from './components/UpdateTurtleBanner';
 import { UI_STRINGS } from './i18n/translations';
 import { applyCursorStyles } from './utils/cursors';
 import { readAppearanceCache, writeAppearanceCache } from './utils/appearanceCache';
+import { buildClientVisualSearchLinks } from './utils/visualSearchLinks';
 import {
   DEFAULT_DOC_FORMATTING,
   type AppLanguage,
@@ -1194,7 +1195,13 @@ export const App: React.FC = () => {
 
             <OriginResults
               sources={originSources}
-              freeVisualLinks={freeVisualLinks}
+              freeVisualLinks={
+                freeVisualLinks.length > 0
+                  ? freeVisualLinks
+                  : primaryFrameUrl
+                    ? buildClientVisualSearchLinks(primaryFrameUrl)
+                    : []
+              }
               confirmedTitle={activeOriginTitle || analysis?.title}
               isSearching={isSearchingOrigin}
               hasSearched={hasSearchedOrigin}

@@ -6,6 +6,14 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.3.5',
+    date: '18.12.2026',
+    changes: [
+      'Все 13 систем визуального поиска (Google Lens, Яндекс Картинки, Bing, Google Картинки, TinEye, Baidu, 360, Sogou, SauceNAO, IQDB, Ascii2D, Karma Decay, ImgOps) и кнопка «Открыть все сразу» теперь отображаются сразу при выборе кадра, не дожидаясь нажатия «Найти первоисточник».',
+      'Добавлено определение блокировки всплывающих окон в кнопке «Открыть все сразу» с подсказкой, как разрешить открытие всех вкладок в браузере.',
+    ],
+  },
+  {
     version: '1.3.4',
     date: '18.12.2026',
     changes: [

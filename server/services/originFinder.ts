@@ -859,9 +859,11 @@ export function buildFreeReverseSearchLinks(imageUrl: string): FreeReverseSearch
       { label: 'TinEye', url: 'https://tineye.com/' },
       { label: 'Baidu 识图', url: 'https://graph.baidu.com/' },
       { label: '360 识图', url: 'https://st.so.com/' },
+      { label: 'Sogou 识图', url: 'https://pic.sogou.com/' },
       { label: 'SauceNAO', url: 'https://saucenao.com/' },
       { label: 'IQDB', url: 'https://iqdb.org/' },
       { label: 'Ascii2D', url: 'https://ascii2d.net/' },
+      { label: 'Karma Decay', url: 'https://karmadecay.com/' },
       { label: 'ImgOps', url: 'https://imgops.com/' },
     ];
   }
@@ -896,6 +898,10 @@ export function buildFreeReverseSearchLinks(imageUrl: string): FreeReverseSearch
       url: `https://st.so.com/r?src=st_www&imgurl=${encoded}`,
     },
     {
+      label: 'Sogou 识图',
+      url: `https://pic.sogou.com/ris?query=${encoded}&flag=1`,
+    },
+    {
       label: 'SauceNAO',
       url: `https://saucenao.com/search.php?url=${encoded}`,
     },
@@ -906,6 +912,10 @@ export function buildFreeReverseSearchLinks(imageUrl: string): FreeReverseSearch
     {
       label: 'Ascii2D',
       url: `https://ascii2d.net/search/url/${encoded}`,
+    },
+    {
+      label: 'Karma Decay',
+      url: `https://karmadecay.com/search?q=${encoded}`,
     },
     {
       label: 'ImgOps',

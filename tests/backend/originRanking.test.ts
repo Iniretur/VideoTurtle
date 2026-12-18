@@ -159,16 +159,18 @@ describe('Origin Source Prioritization & Ranking Logic', () => {
     expect(urls).toContain('https://vimeo.com/11223344');
   });
 
-  it('builds reverse image search links for 11 visual search engines', () => {
+  it('builds reverse image search links for 13 visual search engines', () => {
     const links = buildFreeReverseSearchLinks('https://example.com/frame.jpg');
-    expect(links).toHaveLength(11);
+    expect(links).toHaveLength(13);
     const labels = links.map((l) => l.label);
     expect(labels).toContain('Google Lens');
     expect(labels).toContain('Яндекс Картинки');
     expect(labels).toContain('Bing Visual Search');
     expect(labels).toContain('TinEye');
     expect(labels).toContain('Baidu 识图');
+    expect(labels).toContain('Sogou 识图');
     expect(labels).toContain('SauceNAO');
+    expect(labels).toContain('Karma Decay');
     expect(labels).toContain('ImgOps');
     for (const l of links) {
       expect(l.url).toMatch(/^https:\/\//);

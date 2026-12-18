@@ -830,7 +830,10 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
   });
 
   it('renders expanded visual search engines and opens all tabs at once via "Открыть все сразу"', async () => {
-    const openMock = vi.fn();
+    const openMock = vi
+      .fn()
+      .mockReturnValueOnce({}) // 1st tab opens
+      .mockReturnValue(null); // remaining tabs blocked by browser popup blocker
     vi.stubGlobal('open', openMock);
     const user = userEvent.setup();
 
@@ -856,7 +859,8 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
 
     expect(openMock).toHaveBeenCalledTimes(4);
     for (const lnk of links) {
-      expect(openMock).toHaveBeenCalledWith(lnk.url, '_blank', 'noopener,noreferrer');
+      expect(openMock).toHaveBeenCalledWith(lnk.url, '_blank');
     }
+    expect(screen.getByText(/Браузер заблокировал 3 из 4 вкладок/i)).toBeInTheDocument();
   });
 });

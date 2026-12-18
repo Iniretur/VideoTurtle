@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   CheckCircle2,
   ExternalLink,
@@ -95,6 +95,7 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
   onFindOrigin,
   onClearSources,
 }) => {
+  const [popupBlockedCount, setPopupBlockedCount] = useState(0);
   const topTitle = confirmedTitle || sources[0]?.title;
   const effectiveSelectedUrls =
     selectedSourceUrls && selectedSourceUrls.length > 0
@@ -263,37 +264,59 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
       )}
 
       {freeVisualLinks.length > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-canvas-border pt-3">
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-secondary">
-            <ImageIcon className="h-3.5 w-3.5 text-brand-600" />
-            <span>Визуальный поиск по кадру:</span>
-          </span>
-          <button
-            id="btn-open-all-visual-search"
-            type="button"
-            onClick={() => {
-              for (const lnk of freeVisualLinks) {
-                window.open(lnk.url, '_blank', 'noopener,noreferrer');
-              }
-            }}
-            className="inline-flex items-center gap-1 rounded-md bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"
-            title="Открыть поиск сразу во всех сервисах в новых вкладках (разрешите всплывающие окна, если браузер заблокирует)"
-          >
-            <Search className="h-3 w-3" />
-            <span>Открыть все сразу ({freeVisualLinks.length})</span>
-          </button>
-          {freeVisualLinks.map((lnk) => (
-            <a
-              key={lnk.url}
-              href={lnk.url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 rounded-md border border-canvas-border bg-canvas/70 px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-brand-600 hover:text-brand-700"
+        <div className="mt-3 space-y-2 border-t border-canvas-border pt-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-secondary">
+              <ImageIcon className="h-3.5 w-3.5 text-brand-600" />
+              <span>Визуальный поиск по кадру:</span>
+            </span>
+            <button
+              id="btn-open-all-visual-search"
+              type="button"
+              onClick={() => {
+                let blocked = 0;
+                for (const lnk of freeVisualLinks) {
+                  const w = window.open(lnk.url, '_blank');
+                  if (w) {
+                    try {
+                      w.opener = null;
+                    } catch {
+                      // cross-origin opener guard
+                    }
+                  } else {
+                    blocked += 1;
+                  }
+                }
+                setPopupBlockedCount(blocked);
+              }}
+              className="inline-flex items-center gap-1 rounded-md bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"
+              title="Открыть поиск сразу во всех сервисах в новых вкладках (разрешите всплывающие окна, если браузер заблокирует)"
             >
-              <span>{lnk.label}</span>
-              <ExternalLink className="h-3 w-3" />
-            </a>
-          ))}
+              <Search className="h-3 w-3" />
+              <span>Открыть все сразу ({freeVisualLinks.length})</span>
+            </button>
+            {freeVisualLinks.map((lnk) => (
+              <a
+                key={lnk.url}
+                href={lnk.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 rounded-md border border-canvas-border bg-canvas/70 px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-brand-600 hover:text-brand-700"
+              >
+                <span>{lnk.label}</span>
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            ))}
+          </div>
+
+          {popupBlockedCount > 0 && (
+            <div
+              id="visual-search-popup-warning"
+              className="rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2 text-xs text-amber-950"
+            >
+              Браузер заблокировал {popupBlockedCount} из {freeVisualLinks.length} вкладок (встроенный блокировщик всплывающих окон оставляет только первую вкладку). Нажмите на значок заблокированного окна в адресной строке браузера → <strong>«Всегда разрешать всплывающие окна»</strong> и нажмите кнопку ещё раз, либо открывайте нужные сервисы по одному.
+            </div>
+          )}
         </div>
       )}
     </section>
