@@ -537,11 +537,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
             '--no-playlist',
             '--no-warnings',
             '--no-check-certificates',
+            '--user-agent',
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
             '--extractor-args',
             'youtube:player_client=android,ios,web',
             '-g',
             '-f',
-            'best[height<=720][ext=mp4]/best[height<=720]/best[ext=mp4]/best',
+            'best[ext=mp4][height<=720]/best[ext=mp4]/best[height<=720]/best',
             rawUrl,
           ],
           { timeout: 20000 }
@@ -562,7 +564,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
         });
       }
 
-      const upstreamHeaders: Record<string, string> = {};
+      const upstreamHeaders: Record<string, string> = {
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      };
       if (typeof req.headers.range === 'string' && req.headers.range) {
         upstreamHeaders.Range = req.headers.range;
       }

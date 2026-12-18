@@ -6,6 +6,14 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.2.5',
+    date: '18.12.2026',
+    changes: [
+      'Исправлено переключение обратно с YouTube-плеера на HTML5-плеер (сброс кэша потока и понятное уведомление, если поток недоступен).',
+      'Исправлены кнопки управления YouTube-плеером («Плей / Пауза», -5с, -1с, +1с, +5с) после переключения с HTML5-плеера.',
+    ],
+  },
+  {
     version: '1.2.4',
     date: '18.12.2026',
     changes: [

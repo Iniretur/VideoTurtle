@@ -734,4 +734,65 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     expect(fakeAudioCtx).toHaveBeenCalled();
     expect(startMock).toHaveBeenCalled();
   });
+
+  it('switches between HTML5 player and YouTube player and keeps YT API controls working', async () => {
+    const user = userEvent.setup();
+    const playVideoMock = vi.fn();
+    const pauseVideoMock = vi.fn();
+    const seekToMock = vi.fn();
+
+    vi.stubGlobal('YT', {
+      Player: vi.fn((_el: unknown, opts?: { events?: { onReady?: (e: { target: unknown }) => void } }) => {
+        const instance = {
+          getCurrentTime: () => 10,
+          pauseVideo: pauseVideoMock,
+          playVideo: playVideoMock,
+          seekTo: seekToMock,
+          getPlayerState: () => 2,
+        };
+        setTimeout(() => opts?.events?.onReady?.({ target: instance }), 0);
+        return instance;
+      }),
+    });
+
+    const { container } = render(
+      <FrameSelector
+        frames={[]}
+        selectedFrameUrls={[]}
+        videoUrl="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        youtubeVideoId="dQw4w9WgXcQ"
+        isUploading={false}
+        isCapturing={false}
+        isGeneratingDesc={false}
+        onToggleSelectFrame={vi.fn()}
+        onRemoveFrame={vi.fn()}
+        onUploadFiles={vi.fn()}
+        onCaptureCleanFrame={vi.fn()}
+        onGenerateDescription={vi.fn()}
+      />
+    );
+
+    expect(container.querySelector('#vt-html5-video')).toBeTruthy();
+
+    // Switch to YouTube IFrame player
+    await user.click(screen.getByRole('button', { name: /Встроенный плеер/i }));
+    expect(container.querySelector('#vt-yt-iframe')).toBeTruthy();
+
+    // YT.Player should mount on the newly rendered iframe and controls should work
+    await waitFor(() => {
+      expect(window.YT?.Player).toHaveBeenCalled();
+    });
+
+    await user.click(screen.getByRole('button', { name: /\+5с/i }));
+    expect(seekToMock).toHaveBeenCalledWith(15, true);
+
+    await user.click(screen.getByRole('button', { name: /Плей \/ Пауза/i }));
+    expect(playVideoMock).toHaveBeenCalled();
+
+    // Switch back to HTML5 player
+    await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
+    const videoEl = container.querySelector('#vt-html5-video') as HTMLVideoElement;
+    expect(videoEl).toBeTruthy();
+    expect(videoEl.getAttribute('src')).toContain('&r=1');
+  });
 });

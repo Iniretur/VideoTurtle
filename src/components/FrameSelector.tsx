@@ -122,9 +122,17 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
   const [isYtPlaying, setIsYtPlaying] = useState(false);
   const [isCanvasCapturing, setIsCanvasCapturing] = useState(false);
   const [useIframeFallback, setUseIframeFallback] = useState(false);
+  const [html5RetryKey, setHtml5RetryKey] = useState(0);
+  const [html5ErrorMsg, setHtml5ErrorMsg] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
   const visibleFrames = frames.slice(0, 4);
+  const useHtml5Video = Boolean(videoUrl && !useIframeFallback);
+  const html5StreamSrc = videoUrl
+    ? `/api/video-stream?url=${encodeURIComponent(videoUrl)}${
+        html5RetryKey > 0 ? `&r=${html5RetryKey}` : ''
+      }`
+    : '';
 
   useEffect(() => {
     const initSec = typeof urlTimestampSeconds === 'number' ? urlTimestampSeconds : null;
@@ -133,12 +141,14 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     setManualTimeInput(initSec !== null ? formatSecondsLabel(initSec) : '');
     setIsYtPlaying(false);
     setUseIframeFallback(false);
+    setHtml5RetryKey(0);
+    setHtml5ErrorMsg(null);
     setVideoDurationSec(0);
   }, [youtubeVideoId, vimeoVideoId, videoUrl, urlTimestampSeconds]);
 
   // Attach official YouTube IFrame API to track exact paused/scrubbed currentTime
   useEffect(() => {
-    if (!youtubeVideoId || typeof window === 'undefined') return;
+    if (!youtubeVideoId || useHtml5Video || typeof window === 'undefined') return;
 
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     let disposed = false;
@@ -203,7 +213,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
       if (pollTimer) clearInterval(pollTimer);
       ytPlayerRef.current = null;
     };
-  }, [youtubeVideoId]);
+  }, [youtubeVideoId, useHtml5Video]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -263,10 +273,16 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     return () => window.removeEventListener('paste', onPaste);
   }, [onUploadFiles]);
 
-  const useHtml5Video = Boolean(videoUrl && !useIframeFallback);
-  const html5StreamSrc = videoUrl
-    ? `/api/video-stream?url=${encodeURIComponent(videoUrl)}`
-    : '';
+  const sendYtCommand = (func: string, args: unknown[] = []) => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: 'command', func, args }),
+        '*'
+      );
+    } catch {
+      // ignore cross-origin postMessage errors
+    }
+  };
 
   const getExactSeconds = (): number => {
     if (useHtml5Video && htmlVideoRef.current) {
@@ -309,13 +325,14 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
       return;
     }
     const player = ytPlayerRef.current;
-    if (!player) return;
     try {
       if (isYtPlaying) {
-        player.pauseVideo?.();
+        player?.pauseVideo?.();
+        sendYtCommand('pauseVideo');
         setIsYtPlaying(false);
       } else {
-        player.playVideo?.();
+        player?.playVideo?.();
+        sendYtCommand('playVideo');
         setIsYtPlaying(true);
       }
     } catch {
@@ -334,6 +351,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     }
     try {
       ytPlayerRef.current?.seekTo?.(nextSec, true);
+      sendYtCommand('seekTo', [nextSec, true]);
     } catch {
       // ignore
     }
@@ -521,6 +539,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
               onPause={() => setIsYtPlaying(false)}
               onError={() => {
                 if (youtubeEmbedUrl || vimeoEmbedUrl) {
+                  setHtml5ErrorMsg('HTML5-поток недоступен для этого ролика — открыт YouTube-плеер.');
                   setUseIframeFallback(true);
                 }
               }}
@@ -662,14 +681,24 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
             </div>
             {videoUrl && (
               <button
+                id="btn-switch-html5-player"
                 type="button"
-                onClick={() => setUseIframeFallback(false)}
+                onClick={() => {
+                  setHtml5ErrorMsg(null);
+                  setHtml5RetryKey((k) => k + 1);
+                  setUseIframeFallback(false);
+                }}
                 className="text-[11px] text-ink-muted underline hover:text-ink"
               >
                 HTML5-плеер
               </button>
             )}
           </div>
+          {html5ErrorMsg && (
+            <p className="text-[11px] text-amber-600 dark:text-amber-400">
+              {html5ErrorMsg}
+            </p>
+          )}
         </div>
       )}
 
