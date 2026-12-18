@@ -1143,6 +1143,7 @@ export const App: React.FC = () => {
               isOriginalSource={isOriginalSource}
               credit={credit}
               subscribers={subscribers}
+              docFormatting={docFormatting}
               lastExportedDocUrl={lastExportedDocUrl}
               lastExportedMessage={lastExportedMessage}
               onDocIdChange={setTargetDocId}

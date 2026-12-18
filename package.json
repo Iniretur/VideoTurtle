@@ -1,6 +1,6 @@
 {
   "name": "videoturtle",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Human-in-the-Loop Content Research & Compilation Web Application for YouTube Researchers",
   "type": "module",
   "scripts": {

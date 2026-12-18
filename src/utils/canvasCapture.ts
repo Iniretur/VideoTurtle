@@ -23,6 +23,37 @@ function waitForFrame(): Promise<void> {
 }
 
 /**
+ * Captures the exact current frame of a same-origin HTML5 <video> element directly onto
+ * an HTML <canvas> without any player UI overlays or screen-share prompts.
+ */
+export function captureHtmlVideoToCanvasDataUrl(
+  video: HTMLVideoElement,
+  canvas: HTMLCanvasElement
+): CanvasCaptureResult {
+  const vw = video.videoWidth || 1280;
+  const vh = video.videoHeight || 720;
+  if (!vw || !vh) {
+    throw new Error('Видеопоток ещё не загружен для захвата кадра.');
+  }
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Не удалось получить 2D-контекст HTML Canvas.');
+  }
+
+  canvas.width = vw;
+  canvas.height = vh;
+  ctx.drawImage(video, 0, 0, vw, vh);
+
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+  if (!dataUrl || !dataUrl.startsWith('data:image/')) {
+    throw new Error('Не удалось экспортировать кадр из Canvas.');
+  }
+
+  return { dataUrl, width: vw, height: vh };
+}
+
+/**
  * Captures a target player element (e.g. YouTube IFrame container) onto an HTML <canvas>
  * using the browser Screen Capture API (getDisplayMedia + Region Capture CropTarget when supported,
  * with bounding-box fallback), and exports it as a JPEG data URL.

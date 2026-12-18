@@ -5,6 +5,7 @@ import {
   type DocFormattingConfig,
   type DocLineStyle,
 } from '../types';
+import { copyFormattedDocEntryToClipboard } from '../utils/docClipboard';
 
 interface EntryEditorProps {
   itemTitle: string;
@@ -36,10 +37,6 @@ function countApproxSentences(text: string): number {
   return parts.length;
 }
 
-function toInlineCss(style: DocLineStyle): string {
-  return `color:${style.color};font-family:'${style.fontFamily}',Helvetica,Arial,sans-serif;font-size:${style.fontSizePt}pt;font-weight:${style.bold ? 'bold' : 'normal'};font-style:${style.italic ? 'italic' : 'normal'};text-decoration:${style.underline ? 'underline' : 'none'};background-color:transparent;`;
-}
-
 function toReactStyle(style: DocLineStyle): React.CSSProperties {
   return {
     color: style.color,
@@ -64,53 +61,18 @@ const CopyPreviewButton: React.FC<{
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
-    const linkLine = `${url || 'https://youtu.be/...'}${isOriginal ? ' - ориг' : ''}`;
-    const plainLines = [
+    const ok = await copyFormattedDocEntryToClipboard({
       title,
       description,
-      linkLine,
-      `credit: ${credit}`,
+      url,
+      isOriginal,
+      credit,
       subscribers,
-    ].filter((l) => l !== '');
-    const plainText = plainLines.join('\n');
-
-    const escapeHtml = (s: string) =>
-      s
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-
-    const html = `
-      <div style="color:#000000;background-color:#ffffff;line-height:1.45;">
-        <h3 style="${toInlineCss(fmt.heading)}margin:0 0 4px 0;">${escapeHtml(title)}</h3>
-        ${description ? `<p style="${toInlineCss(fmt.description)}margin:0 0 4px 0;">${escapeHtml(description)}</p>` : ''}
-        <p style="${toInlineCss(fmt.link)}margin:0 0 2px 0;"><a href="${escapeHtml(url || '')}" style="color:${fmt.link.color};text-decoration:${fmt.link.underline ? 'underline' : 'none'};">${escapeHtml(url || 'https://youtu.be/...')}</a>${isOriginal ? ' - ориг' : ''}</p>
-        <p style="${toInlineCss(fmt.credit)}margin:0 0 2px 0;">credit: ${escapeHtml(credit)}</p>
-        <p style="${toInlineCss(fmt.subscribers)}margin:0;">${escapeHtml(subscribers)}</p>
-      </div>
-    `.trim();
-
-    try {
-      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
-        const item = new ClipboardItem({
-          'text/html': new Blob([html], { type: 'text/html' }),
-          'text/plain': new Blob([plainText], { type: 'text/plain' }),
-        });
-        await navigator.clipboard.write([item]);
-      } else {
-        await navigator.clipboard.writeText(plainText);
-      }
+      formatting: fmt,
+    });
+    if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
-    } catch {
-      try {
-        await navigator.clipboard.writeText(plainText);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1800);
-      } catch {
-        // clipboard unavailable
-      }
     }
   };
 

@@ -3,6 +3,7 @@ import {
   Camera,
   Check,
   Loader2,
+  Maximize2,
   Monitor,
   Pause,
   Play,
@@ -12,7 +13,10 @@ import {
   X,
 } from 'lucide-react';
 import type { CandidateFrame } from '../types';
-import { captureElementToCanvasDataUrl } from '../utils/canvasCapture';
+import {
+  captureElementToCanvasDataUrl,
+  captureHtmlVideoToCanvasDataUrl,
+} from '../utils/canvasCapture';
 
 interface FrameSelectorProps {
   frames: CandidateFrame[];
@@ -107,14 +111,17 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const htmlVideoRef = useRef<HTMLVideoElement | null>(null);
   const playerBoxRef = useRef<HTMLDivElement | null>(null);
   const captureCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const ytPlayerRef = useRef<YtPlayerLike | null>(null);
   const ytCurrentTimeRef = useRef<number | null>(null);
   const [trackedTimeSec, setTrackedTimeSec] = useState<number | null>(null);
+  const [videoDurationSec, setVideoDurationSec] = useState<number>(0);
   const [manualTimeInput, setManualTimeInput] = useState<string>('');
   const [isYtPlaying, setIsYtPlaying] = useState(false);
   const [isCanvasCapturing, setIsCanvasCapturing] = useState(false);
+  const [useIframeFallback, setUseIframeFallback] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
   const visibleFrames = frames.slice(0, 4);
@@ -125,7 +132,9 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     setTrackedTimeSec(initSec);
     setManualTimeInput(initSec !== null ? formatSecondsLabel(initSec) : '');
     setIsYtPlaying(false);
-  }, [youtubeVideoId, vimeoVideoId, urlTimestampSeconds]);
+    setUseIframeFallback(false);
+    setVideoDurationSec(0);
+  }, [youtubeVideoId, vimeoVideoId, videoUrl, urlTimestampSeconds]);
 
   // Attach official YouTube IFrame API to track exact paused/scrubbed currentTime
   useEffect(() => {
@@ -254,7 +263,18 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     return () => window.removeEventListener('paste', onPaste);
   }, [onUploadFiles]);
 
+  const useHtml5Video = Boolean(videoUrl && !useIframeFallback);
+  const html5StreamSrc = videoUrl
+    ? `/api/video-stream?url=${encodeURIComponent(videoUrl)}`
+    : '';
+
   const getExactSeconds = (): number => {
+    if (useHtml5Video && htmlVideoRef.current) {
+      const t = htmlVideoRef.current.currentTime;
+      if (typeof t === 'number' && Number.isFinite(t) && t >= 0) {
+        return t;
+      }
+    }
     let liveSec: number | null = null;
     try {
       const t = ytPlayerRef.current?.getCurrentTime?.();
@@ -276,7 +296,18 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
             : 0;
   };
 
-  const handleToggleYtPlay = () => {
+  const handleTogglePlay = () => {
+    if (useHtml5Video && htmlVideoRef.current) {
+      const v = htmlVideoRef.current;
+      if (v.paused) {
+        void v.play().catch(() => undefined);
+        setIsYtPlaying(true);
+      } else {
+        v.pause();
+        setIsYtPlaying(false);
+      }
+      return;
+    }
     const player = ytPlayerRef.current;
     if (!player) return;
     try {
@@ -292,20 +323,70 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     }
   };
 
-  const handleSeekRelative = (deltaSec: number) => {
-    const player = ytPlayerRef.current;
-    const nextSec = Math.max(0, getExactSeconds() + deltaSec);
+  const handleSeekToSeconds = (targetSec: number) => {
+    const nextSec = Math.max(0, targetSec);
     ytCurrentTimeRef.current = nextSec;
     setTrackedTimeSec(nextSec);
     setManualTimeInput(formatSecondsLabel(nextSec));
+    if (useHtml5Video && htmlVideoRef.current) {
+      htmlVideoRef.current.currentTime = nextSec;
+      return;
+    }
     try {
-      player?.seekTo?.(nextSec, true);
+      ytPlayerRef.current?.seekTo?.(nextSec, true);
     } catch {
       // ignore
     }
   };
 
-  const handleCaptureClick = () => {
+  const handleSeekRelative = (deltaSec: number) => {
+    handleSeekToSeconds(getExactSeconds() + deltaSec);
+  };
+
+  const handleToggleFullscreen = () => {
+    const target = htmlVideoRef.current || playerBoxRef.current;
+    if (!target) return;
+    try {
+      if (document.fullscreenElement) {
+        void document.exitFullscreen?.();
+      } else {
+        void target.requestFullscreen?.();
+      }
+    } catch {
+      // ignore fullscreen errors
+    }
+  };
+
+  const handleCaptureClick = async () => {
+    // Fast, 100% clean zero-CORS Canvas capture when native HTML5 <video> is ready
+    if (
+      useHtml5Video &&
+      htmlVideoRef.current &&
+      htmlVideoRef.current.readyState >= 2 &&
+      htmlVideoRef.current.videoWidth > 0 &&
+      captureCanvasRef.current &&
+      onCaptureCanvasFrame
+    ) {
+      setIsCanvasCapturing(true);
+      try {
+        htmlVideoRef.current.pause();
+        setIsYtPlaying(false);
+        const exactSeconds = htmlVideoRef.current.currentTime || getExactSeconds();
+        const { dataUrl } = captureHtmlVideoToCanvasDataUrl(
+          htmlVideoRef.current,
+          captureCanvasRef.current
+        );
+        await onCaptureCanvasFrame(dataUrl, exactSeconds);
+      } catch (err) {
+        onCaptureError?.(
+          err instanceof Error ? err.message : 'Не удалось захватить кадр из видео.'
+        );
+      } finally {
+        setIsCanvasCapturing(false);
+      }
+      return;
+    }
+
     try {
       ytPlayerRef.current?.pauseVideo?.();
       setIsYtPlaying(false);
@@ -316,7 +397,36 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
   };
 
   const handleCaptureCanvasClick = async () => {
-    if (!playerBoxRef.current || !captureCanvasRef.current || !onCaptureCanvasFrame) return;
+    if (!captureCanvasRef.current || !onCaptureCanvasFrame) return;
+
+    // Direct zero-prompt <canvas> drawImage when HTML5 <video> is loaded
+    if (
+      useHtml5Video &&
+      htmlVideoRef.current &&
+      htmlVideoRef.current.readyState >= 2 &&
+      htmlVideoRef.current.videoWidth > 0
+    ) {
+      setIsCanvasCapturing(true);
+      try {
+        htmlVideoRef.current.pause();
+        setIsYtPlaying(false);
+        const exactSeconds = htmlVideoRef.current.currentTime || getExactSeconds();
+        const { dataUrl } = captureHtmlVideoToCanvasDataUrl(
+          htmlVideoRef.current,
+          captureCanvasRef.current
+        );
+        await onCaptureCanvasFrame(dataUrl, exactSeconds);
+      } catch (err) {
+        onCaptureError?.(
+          err instanceof Error ? err.message : 'Не удалось перенести кадр на Canvas.'
+        );
+      } finally {
+        setIsCanvasCapturing(false);
+      }
+      return;
+    }
+
+    if (!playerBoxRef.current) return;
     setIsCanvasCapturing(true);
     try {
       try {
@@ -363,9 +473,10 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
         <h2 className="text-sm font-bold text-ink">
           1. Визуальный кадр и мульти-ракурс (1–4 скриншота)
         </h2>
-        {trackedTimeSec !== null && (youtubeEmbedUrl || vimeoEmbedUrl) && (
+        {trackedTimeSec !== null && (useHtml5Video || youtubeEmbedUrl || vimeoEmbedUrl) && (
           <span className="rounded-md bg-canvas-subtle px-2 py-0.5 font-mono text-xs font-medium text-ink-secondary">
             Пауза: {formatSecondsLabel(trackedTimeSec)}
+            {videoDurationSec > 0 ? ` / ${formatSecondsLabel(videoDurationSec)}` : ''}
           </span>
         )}
       </div>
@@ -373,8 +484,122 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
       {/* Hidden HTML Canvas used to capture and export the paused video frame */}
       <canvas ref={captureCanvasRef} className="hidden" aria-hidden="true" />
 
-      {/* Optional Embedded Video Preview Player */}
-      {youtubeEmbedUrl && (
+      {/* Native HTML5 <video> Player (same-origin stream via /api/video-stream — zero overlays, instant Canvas capture) */}
+      {useHtml5Video && (
+        <div key={`html5-wrap-${videoUrl}`} className="mb-3 rounded-xl border border-canvas-border bg-canvas/45 p-2.5 space-y-2">
+          <div
+            ref={playerBoxRef}
+            className="group relative aspect-video max-h-60 w-full overflow-hidden rounded-lg bg-black"
+          >
+            <video
+              id="vt-html5-video"
+              ref={htmlVideoRef}
+              src={html5StreamSrc}
+              playsInline
+              preload="metadata"
+              onClick={handleTogglePlay}
+              onLoadedMetadata={() => {
+                const v = htmlVideoRef.current;
+                if (!v) return;
+                if (Number.isFinite(v.duration) && v.duration > 0) {
+                  setVideoDurationSec(v.duration);
+                }
+                if (typeof urlTimestampSeconds === 'number' && urlTimestampSeconds > 0) {
+                  v.currentTime = urlTimestampSeconds;
+                  setTrackedTimeSec(urlTimestampSeconds);
+                  setManualTimeInput(formatSecondsLabel(urlTimestampSeconds));
+                }
+              }}
+              onTimeUpdate={() => {
+                const v = htmlVideoRef.current;
+                if (!v) return;
+                ytCurrentTimeRef.current = v.currentTime;
+                setTrackedTimeSec(v.currentTime);
+                setManualTimeInput(formatSecondsLabel(v.currentTime));
+              }}
+              onPlay={() => setIsYtPlaying(true)}
+              onPause={() => setIsYtPlaying(false)}
+              onError={() => {
+                if (youtubeEmbedUrl || vimeoEmbedUrl) {
+                  setUseIframeFallback(true);
+                }
+              }}
+              className="h-full w-full cursor-pointer object-contain"
+            />
+          </div>
+
+          {/* Timeline scrubber + playback & fullscreen controls */}
+          {videoDurationSec > 0 && (
+            <input
+              id="vt-html5-scrubber"
+              type="range"
+              min={0}
+              max={videoDurationSec}
+              step={0.1}
+              value={Math.min(videoDurationSec, trackedTimeSec ?? 0)}
+              onChange={(e) => handleSeekToSeconds(Number(e.target.value))}
+              className="w-full accent-brand-600"
+              aria-label="Перемотка видео"
+            />
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                id="btn-yt-toggle-play"
+                type="button"
+                onClick={handleTogglePlay}
+                className="vt-btn-secondary py-1 px-2 text-[11px]"
+                title="Поставить на паузу или воспроизвести"
+              >
+                {isYtPlaying ? (
+                  <>
+                    <Pause className="h-3 w-3 text-brand-600" />
+                    <span>Пауза</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3 w-3 text-brand-600" />
+                    <span>Плей / Пауза</span>
+                  </>
+                )}
+              </button>
+              {[-5, -1, 1, 5].map((delta) => (
+                <button
+                  key={delta}
+                  type="button"
+                  onClick={() => handleSeekRelative(delta)}
+                  className="rounded-md border border-canvas-border bg-white px-2 py-1 font-mono text-[11px] font-medium text-ink-secondary hover:border-brand-600 hover:text-ink"
+                  title={`Перемотать на ${delta > 0 ? `+${delta}` : delta} сек`}
+                >
+                  {delta > 0 ? `+${delta}с` : `${delta}с`}
+                </button>
+              ))}
+              <button
+                id="btn-video-fullscreen"
+                type="button"
+                onClick={handleToggleFullscreen}
+                className="rounded-md border border-canvas-border bg-white px-2 py-1 text-[11px] font-medium text-ink-secondary hover:border-brand-600 hover:text-ink"
+                title="Открыть плеер на весь экран"
+              >
+                <Maximize2 className="h-3 w-3" />
+              </button>
+            </div>
+            {(youtubeEmbedUrl || vimeoEmbedUrl) && (
+              <button
+                type="button"
+                onClick={() => setUseIframeFallback(true)}
+                className="text-[11px] text-ink-muted underline hover:text-ink"
+              >
+                Встроенный плеер
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Optional Embedded YouTube IFrame Fallback Player */}
+      {!useHtml5Video && youtubeEmbedUrl && (
         <div key={`yt-wrap-${youtubeVideoId}`} className="mb-3 rounded-xl border border-canvas-border bg-canvas/45 p-2.5 space-y-2">
           <div
             ref={playerBoxRef}
@@ -402,42 +627,53 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
           </div>
 
           {/* YouTube IFrame API playback & frame-step controls */}
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <button
-              id="btn-yt-toggle-play"
-              type="button"
-              onClick={handleToggleYtPlay}
-              className="vt-btn-secondary py-1 px-2 text-[11px]"
-              title="Поставить на паузу или продолжить воспроизведение через YouTube IFrame API"
-            >
-              {isYtPlaying ? (
-                <>
-                  <Pause className="h-3 w-3 text-brand-600" />
-                  <span>Пауза (YT API)</span>
-                </>
-              ) : (
-                <>
-                  <Play className="h-3 w-3 text-brand-600" />
-                  <span>Плей / Пауза</span>
-                </>
-              )}
-            </button>
-            {[-5, -1, 1, 5].map((delta) => (
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
-                key={delta}
+                id="btn-yt-toggle-play"
                 type="button"
-                onClick={() => handleSeekRelative(delta)}
-                className="rounded-md border border-canvas-border bg-white px-2 py-1 font-mono text-[11px] font-medium text-ink-secondary hover:border-brand-600 hover:text-ink"
-                title={`Перемотать на ${delta > 0 ? `+${delta}` : delta} сек`}
+                onClick={handleTogglePlay}
+                className="vt-btn-secondary py-1 px-2 text-[11px]"
+                title="Поставить на паузу или продолжить воспроизведение через YouTube IFrame API"
               >
-                {delta > 0 ? `+${delta}с` : `${delta}с`}
+                {isYtPlaying ? (
+                  <>
+                    <Pause className="h-3 w-3 text-brand-600" />
+                    <span>Пауза (YT API)</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3 w-3 text-brand-600" />
+                    <span>Плей / Пауза</span>
+                  </>
+                )}
               </button>
-            ))}
+              {[-5, -1, 1, 5].map((delta) => (
+                <button
+                  key={delta}
+                  type="button"
+                  onClick={() => handleSeekRelative(delta)}
+                  className="rounded-md border border-canvas-border bg-white px-2 py-1 font-mono text-[11px] font-medium text-ink-secondary hover:border-brand-600 hover:text-ink"
+                  title={`Перемотать на ${delta > 0 ? `+${delta}` : delta} сек`}
+                >
+                  {delta > 0 ? `+${delta}с` : `${delta}с`}
+                </button>
+              ))}
+            </div>
+            {videoUrl && (
+              <button
+                type="button"
+                onClick={() => setUseIframeFallback(false)}
+                className="text-[11px] text-ink-muted underline hover:text-ink"
+              >
+                HTML5-плеер
+              </button>
+            )}
           </div>
         </div>
       )}
 
-      {!youtubeEmbedUrl && vimeoEmbedUrl && (
+      {!useHtml5Video && !youtubeEmbedUrl && vimeoEmbedUrl && (
         <div key={`vimeo-wrap-${vimeoVideoId}`} className="mb-3 rounded-xl border border-canvas-border bg-canvas/45 p-2.5">
           <div
             ref={playerBoxRef}
@@ -461,11 +697,11 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
           id="btn-capture-clean-frame"
           type="button"
           onClick={handleCaptureClick}
-          disabled={isCapturing || !canCapture}
+          disabled={isCapturing || isCanvasCapturing || !canCapture}
           className="vt-btn-secondary py-1.5 px-3 text-xs"
-          title="Пауза через YouTube IFrame API + чистый кадр с сервера без интерфейса плеера"
+          title="Захватить чистый кадр с текущей паузы через Canvas или сервер без элементов интерфейса плеера"
         >
-          {isCapturing ? (
+          {isCapturing || isCanvasCapturing ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
             <Camera className="h-3.5 w-3.5 text-ink-secondary" />
@@ -473,21 +709,27 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
           <span>Сделать скриншот кадра</span>
         </button>
 
-        {(youtubeEmbedUrl || vimeoEmbedUrl) && onCaptureCanvasFrame && (
+        {(useHtml5Video || youtubeEmbedUrl || vimeoEmbedUrl) && onCaptureCanvasFrame && (
           <button
             id="btn-capture-canvas-frame"
             type="button"
             onClick={handleCaptureCanvasClick}
             disabled={isCanvasCapturing || isUploading}
             className="vt-btn-secondary py-1.5 px-3 text-xs"
-            title="Поставить на паузу через YouTube IFrame API и перенести кадр на HTML Canvas в браузере"
+            title={
+              useHtml5Video
+                ? 'Мгновенный захват чистого кадра с HTML5-видео на Canvas без всплывающих окон'
+                : 'Поставить на паузу через YouTube IFrame API и перенести кадр на HTML Canvas в браузере'
+            }
           >
             {isCanvasCapturing ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
               <Monitor className="h-3.5 w-3.5 text-brand-600" />
             )}
-            <span>Скриншот на Canvas (YT API)</span>
+            <span>
+              {useHtml5Video ? 'Скриншот на Canvas' : 'Скриншот на Canvas (YT API)'}
+            </span>
           </button>
         )}
 

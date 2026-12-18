@@ -2,6 +2,8 @@ import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { Readable } from 'node:stream';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { promisify } from 'node:util';
 import express, { Express, NextFunction, Request, Response } from 'express';
 import cors from 'cors';
@@ -507,6 +509,115 @@ export function createApp(options: CreateAppOptions = {}): Express {
       });
     } catch (err) {
       res.status(400).json({ error: translateUnexpectedErrorRu(err) });
+    }
+  });
+
+  // 4a. Same-origin HTML5 <video> stream proxy (resolves direct MP4 via yt-dlp with Range support)
+  const videoStreamCache = new Map<string, { streamUrl: string; expiresAt: number }>();
+
+  app.get('/api/video-stream', async (req: Request, res: Response) => {
+    try {
+      const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+      if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
+        res.status(400).json({ error: 'Укажите корректную ссылку на видео.' });
+        return;
+      }
+
+      const now = Date.now();
+      let streamUrl = '';
+      const cached = videoStreamCache.get(rawUrl);
+      if (cached && cached.expiresAt > now) {
+        streamUrl = cached.streamUrl;
+      } else {
+        const execFileAsync = promisify(execFile);
+        const { stdout } = await execFileAsync(
+          'yt-dlp',
+          [
+            '--no-playlist',
+            '--no-warnings',
+            '--no-check-certificates',
+            '--extractor-args',
+            'youtube:player_client=android,ios,web',
+            '-g',
+            '-f',
+            'best[height<=720][ext=mp4]/best[height<=720]/best[ext=mp4]/best',
+            rawUrl,
+          ],
+          { timeout: 20000 }
+        );
+        streamUrl =
+          String(stdout || '')
+            .split(/\r?\n/)
+            .map((s) => s.trim())
+            .find((s) => /^https?:\/\//i.test(s)) || '';
+
+        if (!streamUrl) {
+          res.status(404).json({ error: 'Прямой видеопоток не найден.' });
+          return;
+        }
+        videoStreamCache.set(rawUrl, {
+          streamUrl,
+          expiresAt: now + 15 * 60 * 1000,
+        });
+      }
+
+      const upstreamHeaders: Record<string, string> = {};
+      if (typeof req.headers.range === 'string' && req.headers.range) {
+        upstreamHeaders.Range = req.headers.range;
+      }
+
+      const controller = new AbortController();
+      req.on('close', () => controller.abort());
+
+      const upstream = await fetchFn(streamUrl, {
+        headers: upstreamHeaders,
+        signal: controller.signal,
+      });
+
+      if (!upstream.ok && upstream.status !== 206) {
+        videoStreamCache.delete(rawUrl);
+        res.status(502).json({ error: 'Не удалось проксировать видеопоток.' });
+        return;
+      }
+
+      res.status(upstream.status);
+      const forwardHeaders = [
+        'content-type',
+        'content-length',
+        'content-range',
+        'accept-ranges',
+      ];
+      for (const h of forwardHeaders) {
+        const val = upstream.headers.get(h);
+        if (val) res.setHeader(h, val);
+      }
+      if (!upstream.headers.get('content-type')) {
+        res.setHeader('Content-Type', 'video/mp4');
+      }
+      if (!upstream.headers.get('accept-ranges')) {
+        res.setHeader('Accept-Ranges', 'bytes');
+      }
+
+      if (!upstream.body) {
+        res.end();
+        return;
+      }
+
+      const nodeStream = Readable.fromWeb(
+        upstream.body as unknown as NodeReadableStream
+      );
+      nodeStream.on('error', () => {
+        if (!res.headersSent) {
+          res.status(502).end();
+        } else {
+          res.end();
+        }
+      });
+      nodeStream.pipe(res);
+    } catch (err) {
+      if (!res.headersSent) {
+        res.status(400).json({ error: translateUnexpectedErrorRu(err) });
+      }
     }
   });
 

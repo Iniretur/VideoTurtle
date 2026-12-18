@@ -545,12 +545,12 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     );
 
     const origCreateElement = document.createElement.bind(document);
-    vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
+    const createElSpy = vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
       const el = origCreateElement(tagName);
       if (tagName.toLowerCase() === 'video') {
-        Object.defineProperty(el, 'videoWidth', { value: 1280 });
-        Object.defineProperty(el, 'videoHeight', { value: 720 });
-        Object.defineProperty(el, 'play', { value: vi.fn().mockResolvedValue(undefined) });
+        Object.defineProperty(el, 'videoWidth', { value: 1280, configurable: true });
+        Object.defineProperty(el, 'videoHeight', { value: 720, configurable: true });
+        Object.defineProperty(el, 'play', { value: vi.fn().mockResolvedValue(undefined), configurable: true });
         setTimeout(() => {
           el.dispatchEvent(new Event('loadedmetadata'));
         }, 0);
@@ -587,6 +587,107 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
         42.5
       );
       expect(stopTrackMock).toHaveBeenCalled();
+    });
+    createElSpy.mockRestore();
+  });
+
+  it('copies rich HTML with exact Helvetica Neue span styling (no Arial fallback) for Google Docs', async () => {
+    const { copyFormattedDocEntryToClipboard } = await import('../../src/utils/docClipboard');
+    let capturedHtml = '';
+    vi.stubGlobal('Blob', class {
+      public parts: unknown[];
+      constructor(parts: unknown[]) {
+        this.parts = parts;
+      }
+      async text() {
+        return this.parts.map(String).join('');
+      }
+    });
+    vi.stubGlobal('ClipboardItem', class {
+      constructor(items: Record<string, { text: () => Promise<string> }>) {
+        void items['text/html'].text().then((t) => {
+          capturedHtml = t;
+        });
+      }
+    });
+    const writeMock = vi.fn().mockResolvedValue(undefined);
+    const origClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { write: writeMock, writeText: vi.fn() },
+      configurable: true,
+    });
+
+    try {
+      const ok = await copyFormattedDocEntryToClipboard({
+        title: '1) Tennibot',
+        description: 'Робот для сбора мячей.',
+        url: 'https://www.youtube.com/watch?v=dAX1yj6rc4Q',
+        isOriginal: true,
+        credit: '@tennibot / YouTube',
+        subscribers: '897 подписчиков',
+      });
+
+      expect(ok).toBe(true);
+      expect(writeMock).toHaveBeenCalled();
+      await waitFor(() => {
+        expect(capturedHtml).toContain("font-family:'Helvetica Neue'");
+        expect(capturedHtml).not.toContain(',Arial');
+        expect(capturedHtml).toContain('font-size:16pt');
+        expect(capturedHtml).toContain('font-size:12pt');
+      });
+    } finally {
+      if (origClipboard) {
+        Object.defineProperty(navigator, 'clipboard', origClipboard);
+      }
+    }
+  });
+
+  it('captures clean frame directly from native HTML5 <video> onto Canvas without getDisplayMedia', async () => {
+    const user = userEvent.setup();
+    const drawImageMock = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: drawImageMock,
+    } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(
+      'data:image/jpeg;base64,aHRtbDV2aWRlbw=='
+    );
+
+    const onCaptureCanvasFrame = vi.fn().mockResolvedValue(undefined);
+    const { container } = render(
+      <FrameSelector
+        frames={[]}
+        selectedFrameUrls={[]}
+        videoUrl="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        youtubeVideoId="dQw4w9WgXcQ"
+        isUploading={false}
+        isCapturing={false}
+        isGeneratingDesc={false}
+        onToggleSelectFrame={vi.fn()}
+        onRemoveFrame={vi.fn()}
+        onUploadFiles={vi.fn()}
+        onCaptureCleanFrame={vi.fn()}
+        onCaptureCanvasFrame={onCaptureCanvasFrame}
+        onGenerateDescription={vi.fn()}
+      />
+    );
+
+    const videoEl = container.querySelector('#vt-html5-video') as HTMLVideoElement;
+    expect(videoEl).toBeTruthy();
+    vi.spyOn(videoEl, 'readyState', 'get').mockReturnValue(4);
+    vi.spyOn(videoEl, 'videoWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(videoEl, 'videoHeight', 'get').mockReturnValue(720);
+    vi.spyOn(videoEl, 'currentTime', 'get').mockReturnValue(19.4);
+    const pauseSpy = vi.spyOn(videoEl, 'pause').mockImplementation(() => {});
+
+    await user.click(screen.getByRole('button', { name: /Скриншот на Canvas/i }));
+
+    await waitFor(() => {
+      expect(pauseSpy).toHaveBeenCalled();
+      expect(drawImageMock).toHaveBeenCalledWith(videoEl, 0, 0, 1280, 720);
+      expect(onCaptureCanvasFrame).toHaveBeenCalledWith(
+        'data:image/jpeg;base64,aHRtbDV2aWRlbw==',
+        19.4
+      );
     });
   });
 });

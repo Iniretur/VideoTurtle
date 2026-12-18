@@ -6,6 +6,14 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.2.2',
+    date: '18.12.2026',
+    changes: [
+      'Исправлено копирование в буфер обмена для Google Docs: теперь при вставке сохраняется шрифт Helvetica Neue (без подмены на Arial), размеры 16pt / 12pt и Заголовок 3.',
+      'Встроенный видеоплеер переведён на нативный HTML5 <video> с потоком через локальный бэкенд (/api/video-stream): мгновенные чистые скриншоты на Canvas без интерфейса YouTube, без всплывающих окон и с кнопкой полноэкранного режима.',
+    ],
+  },
+  {
     version: '1.2.1',
     date: '17.12.2026',
     changes: [

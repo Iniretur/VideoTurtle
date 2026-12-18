@@ -10,6 +10,8 @@ import {
   Loader2,
   Send,
 } from 'lucide-react';
+import type { DocFormattingConfig } from '../types';
+import { copyFormattedDocEntryToClipboard } from '../utils/docClipboard';
 
 interface GoogleDocExportProps {
   docIdOrUrl: string;
@@ -24,6 +26,7 @@ interface GoogleDocExportProps {
   isOriginalSource: boolean;
   credit: string;
   subscribers: string;
+  docFormatting?: DocFormattingConfig;
   lastExportedDocUrl: string;
   lastExportedMessage: string;
   onDocIdChange: (val: string) => void;
@@ -46,6 +49,7 @@ export const GoogleDocExport: React.FC<GoogleDocExportProps> = ({
   isOriginalSource,
   credit,
   subscribers,
+  docFormatting,
   lastExportedDocUrl,
   lastExportedMessage,
   onDocIdChange,
@@ -58,23 +62,18 @@ export const GoogleDocExport: React.FC<GoogleDocExportProps> = ({
   const [showInlineGuide, setShowInlineGuide] = useState(false);
 
   const handleCopyForDocs = async () => {
-    const cleanUrl = videoUrl.trim().replace(/\s+-\s*ориг\.?$/i, '');
-    const suffix = isOriginalSource ? ' - ориг' : '';
-    const cleanCredit = credit.trim().replace(/^credit:\s*/i, '') || '@unknown';
-    const textBlock = [
-      itemTitle.trim() || '1) Название пункта',
-      description.trim() || '(описание)',
-      `${cleanUrl}${suffix}`,
-      `credit: ${cleanCredit}`,
-      subscribers.trim() || '—',
-    ].join('\n');
-
-    try {
-      await navigator.clipboard.writeText(textBlock);
+    const ok = await copyFormattedDocEntryToClipboard({
+      title: itemTitle.trim() || '1) Название пункта',
+      description: description.trim() || '(описание)',
+      url: videoUrl,
+      isOriginal: isOriginalSource,
+      credit,
+      subscribers: subscribers.trim() || '—',
+      formatting: docFormatting,
+    });
+    if (ok) {
       setCopiedBlock(true);
       setTimeout(() => setCopiedBlock(false), 2000);
-    } catch {
-      // Clipboard blocked
     }
   };
 
