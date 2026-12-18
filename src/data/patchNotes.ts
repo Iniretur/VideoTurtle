@@ -6,6 +6,13 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.3.6',
+    date: '18.12.2026',
+    changes: [
+      'Список систем визуального поиска расширен до 25 мировых сервисов (включая Yandex Global, Lenso.ai, Copyseeker, Trace.moe, IQDB 3D, Berify, DupliChecker, SmallSEOTools, Prepostseo, Labnol, FaceCheck.id и Search4faces).',
+    ],
+  },
+  {
     version: '1.3.5',
     date: '18.12.2026',
     changes: [

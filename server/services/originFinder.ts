@@ -854,17 +854,29 @@ export function buildFreeReverseSearchLinks(imageUrl: string): FreeReverseSearch
     return [
       { label: 'Google Lens', url: 'https://lens.google.com/' },
       { label: 'Яндекс Картинки', url: 'https://yandex.ru/images/' },
+      { label: 'Yandex Global', url: 'https://yandex.com/images/' },
       { label: 'Bing Visual Search', url: 'https://www.bing.com/visualsearch' },
       { label: 'Google Картинки', url: 'https://images.google.com/' },
       { label: 'TinEye', url: 'https://tineye.com/' },
       { label: 'Baidu 识图', url: 'https://graph.baidu.com/' },
       { label: '360 识图', url: 'https://st.so.com/' },
       { label: 'Sogou 识图', url: 'https://pic.sogou.com/' },
+      { label: 'Lenso.ai', url: 'https://lenso.ai/' },
+      { label: 'Copyseeker', url: 'https://copyseeker.net/' },
+      { label: 'ImgOps', url: 'https://imgops.com/' },
+      { label: 'Trace.moe', url: 'https://trace.moe/' },
       { label: 'SauceNAO', url: 'https://saucenao.com/' },
       { label: 'IQDB', url: 'https://iqdb.org/' },
+      { label: 'IQDB 3D', url: 'https://3d.iqdb.org/' },
       { label: 'Ascii2D', url: 'https://ascii2d.net/' },
       { label: 'Karma Decay', url: 'https://karmadecay.com/' },
-      { label: 'ImgOps', url: 'https://imgops.com/' },
+      { label: 'Berify', url: 'https://berify.com/' },
+      { label: 'DupliChecker', url: 'https://www.duplichecker.com/reverse-image-search.php' },
+      { label: 'SmallSEOTools', url: 'https://smallseotools.com/reverse-image-search/' },
+      { label: 'Prepostseo', url: 'https://www.prepostseo.com/reverse-image-search' },
+      { label: 'Labnol', url: 'https://www.labnol.org/reverse/' },
+      { label: 'FaceCheck.id', url: 'https://facecheck.id/' },
+      { label: 'Search4faces', url: 'https://search4faces.com/' },
     ];
   }
   const encoded = encodeURIComponent(imageUrl);
@@ -876,6 +888,10 @@ export function buildFreeReverseSearchLinks(imageUrl: string): FreeReverseSearch
     {
       label: 'Яндекс Картинки',
       url: `https://yandex.ru/images/search?rpt=imageview&url=${encoded}`,
+    },
+    {
+      label: 'Yandex Global',
+      url: `https://yandex.com/images/search?rpt=imageview&url=${encoded}`,
     },
     {
       label: 'Bing Visual Search',
@@ -902,12 +918,32 @@ export function buildFreeReverseSearchLinks(imageUrl: string): FreeReverseSearch
       url: `https://pic.sogou.com/ris?query=${encoded}&flag=1`,
     },
     {
+      label: 'Lenso.ai',
+      url: 'https://lenso.ai/',
+    },
+    {
+      label: 'Copyseeker',
+      url: 'https://copyseeker.net/',
+    },
+    {
+      label: 'ImgOps',
+      url: `https://imgops.com/${imageUrl}`,
+    },
+    {
+      label: 'Trace.moe',
+      url: `https://trace.moe/?url=${encoded}`,
+    },
+    {
       label: 'SauceNAO',
       url: `https://saucenao.com/search.php?url=${encoded}`,
     },
     {
       label: 'IQDB',
       url: `https://iqdb.org/?url=${encoded}`,
+    },
+    {
+      label: 'IQDB 3D',
+      url: `https://3d.iqdb.org/?url=${encoded}`,
     },
     {
       label: 'Ascii2D',
@@ -918,8 +954,32 @@ export function buildFreeReverseSearchLinks(imageUrl: string): FreeReverseSearch
       url: `https://karmadecay.com/search?q=${encoded}`,
     },
     {
-      label: 'ImgOps',
-      url: `https://imgops.com/${imageUrl}`,
+      label: 'Berify',
+      url: 'https://berify.com/',
+    },
+    {
+      label: 'DupliChecker',
+      url: 'https://www.duplichecker.com/reverse-image-search.php',
+    },
+    {
+      label: 'SmallSEOTools',
+      url: 'https://smallseotools.com/reverse-image-search/',
+    },
+    {
+      label: 'Prepostseo',
+      url: 'https://www.prepostseo.com/reverse-image-search',
+    },
+    {
+      label: 'Labnol',
+      url: 'https://www.labnol.org/reverse/',
+    },
+    {
+      label: 'FaceCheck.id',
+      url: 'https://facecheck.id/',
+    },
+    {
+      label: 'Search4faces',
+      url: 'https://search4faces.com/',
     },
   ];
 }
