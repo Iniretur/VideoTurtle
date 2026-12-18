@@ -807,4 +807,19 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     expect(document.documentElement.classList.contains('potuzhna')).toBe(true);
     expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
+
+  it('renders "Ща напишу" button and opens the target YouTube link on click', async () => {
+    const openMock = vi.fn();
+    vi.stubGlobal('open', openMock);
+    const user = userEvent.setup();
+    render(<App />);
+
+    const btn = await screen.findByRole('button', { name: /Ща напишу/i });
+    await user.click(btn);
+    expect(openMock).toHaveBeenCalledWith(
+      'https://youtu.be/hAnjhL4F3hk?t=5',
+      '_blank',
+      'noopener,noreferrer'
+    );
+  });
 });

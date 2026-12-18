@@ -6,6 +6,13 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.2.9',
+    date: '18.12.2026',
+    changes: [
+      'Добавлена кнопка «Ща напишу» в шапке приложения, открывающая видео по ссылке.',
+    ],
+  },
+  {
     version: '1.2.8',
     date: '18.12.2026',
     changes: [

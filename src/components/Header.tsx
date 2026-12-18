@@ -315,6 +315,18 @@ export const Header: React.FC<HeaderProps> = ({
           )}
 
           <button
+            id="btn-shcha-napishu"
+            type="button"
+            onClick={() =>
+              window.open('https://youtu.be/hAnjhL4F3hk?t=5', '_blank', 'noopener,noreferrer')
+            }
+            className="vt-btn-secondary py-1.5 px-2.5 text-xs font-semibold"
+            title="https://youtu.be/hAnjhL4F3hk?t=5"
+          >
+            <span>Ща напишу</span>
+          </button>
+
+          <button
             id="btn-open-help"
             type="button"
             onClick={() => onOpenHelp('quickstart')}
