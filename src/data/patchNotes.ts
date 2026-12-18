@@ -6,6 +6,14 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.3.4',
+    date: '18.12.2026',
+    changes: [
+      'Расширен список бесплатных систем визуального поиска по кадру до 11 сервисов: Google Lens, Яндекс Картинки, Bing Visual Search, Google Картинки, TinEye, Baidu 识图, 360 识图, SauceNAO, IQDB, Ascii2D и ImgOps.',
+      'Добавлена кнопка «Открыть все сразу» для одновременного открытия поиска во всех визуальных сервисах в новых вкладках.',
+    ],
+  },
+  {
     version: '1.3.3',
     date: '18.12.2026',
     changes: [

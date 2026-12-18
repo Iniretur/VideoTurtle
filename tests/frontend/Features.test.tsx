@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
 import { FrameSelector } from '../../src/components/FrameSelector';
+import { OriginResults } from '../../src/components/OriginResults';
 import { MascotLogo } from '../../src/components/MascotLogo';
 import { SettingsDrawer } from '../../src/components/SettingsDrawer';
 import { UpdateTurtleBanner } from '../../src/components/UpdateTurtleBanner';
@@ -826,5 +827,36 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
       '_blank',
       'noopener,noreferrer'
     );
+  });
+
+  it('renders expanded visual search engines and opens all tabs at once via "Открыть все сразу"', async () => {
+    const openMock = vi.fn();
+    vi.stubGlobal('open', openMock);
+    const user = userEvent.setup();
+
+    const links = [
+      { label: 'Google Lens', url: 'https://lens.google.com/uploadbyurl?url=test' },
+      { label: 'Яндекс Картинки', url: 'https://yandex.ru/images/search?rpt=imageview&url=test' },
+      { label: 'TinEye', url: 'https://tineye.com/search?url=test' },
+      { label: 'SauceNAO', url: 'https://saucenao.com/search.php?url=test' },
+    ];
+
+    render(
+      <OriginResults
+        sources={[]}
+        freeVisualLinks={links}
+        isSearching={false}
+        hasSearched={true}
+        onUseSource={vi.fn()}
+      />
+    );
+
+    const openAllBtn = screen.getByRole('button', { name: /Открыть все сразу \(4\)/i });
+    await user.click(openAllBtn);
+
+    expect(openMock).toHaveBeenCalledTimes(4);
+    for (const lnk of links) {
+      expect(openMock).toHaveBeenCalledWith(lnk.url, '_blank', 'noopener,noreferrer');
+    }
   });
 });

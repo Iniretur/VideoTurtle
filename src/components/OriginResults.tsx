@@ -268,6 +268,20 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
             <ImageIcon className="h-3.5 w-3.5 text-brand-600" />
             <span>Визуальный поиск по кадру:</span>
           </span>
+          <button
+            id="btn-open-all-visual-search"
+            type="button"
+            onClick={() => {
+              for (const lnk of freeVisualLinks) {
+                window.open(lnk.url, '_blank', 'noopener,noreferrer');
+              }
+            }}
+            className="inline-flex items-center gap-1 rounded-md bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"
+            title="Открыть поиск сразу во всех сервисах в новых вкладках (разрешите всплывающие окна, если браузер заблокирует)"
+          >
+            <Search className="h-3 w-3" />
+            <span>Открыть все сразу ({freeVisualLinks.length})</span>
+          </button>
           {freeVisualLinks.map((lnk) => (
             <a
               key={lnk.url}
