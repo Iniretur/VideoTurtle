@@ -65,6 +65,21 @@ export function playMascotSound(mascot: AppMascot): void {
         osc.start(now + offset);
         osc.stop(now + offset + 0.17);
       });
+    } else if (mascot === 'phimosis') {
+      // Crisp medical monitor double-beep ("pik-pik!")
+      [0, 0.16].forEach((offset, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(idx === 0 ? 880 : 1046, now + offset);
+        gain.gain.setValueAtTime(0.001, now + offset);
+        gain.gain.exponentialRampToValueAtTime(0.18, now + offset + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.11);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.12);
+      });
     } else {
       // Cute turtle chirp + water bubble pop
       const osc1 = ctx.createOscillator();

@@ -179,6 +179,10 @@ export const App: React.FC = () => {
   }, [theme]);
 
   useEffect(() => {
+    document.documentElement.dataset.mascot = mascot;
+  }, [mascot]);
+
+  useEffect(() => {
     applyCursorStyles(cursorDefault, cursorPointer);
   }, [cursorDefault, cursorPointer]);
 

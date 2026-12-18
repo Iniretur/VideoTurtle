@@ -81,7 +81,13 @@ export const Header: React.FC<HeaderProps> = ({
   };
 
   const mascotSoundText =
-    mascot === 'frog' ? 'Ква-ква!' : mascot === 'seal' ? 'Ау-ау!' : 'Буль!';
+    mascot === 'frog'
+      ? 'Ква-ква!'
+      : mascot === 'seal'
+        ? 'Ау-ау!'
+        : mascot === 'phimosis'
+          ? 'Пик-пик!'
+          : 'Буль!';
 
   const versionLabel = health?.version ? `v${health.version}` : 'v1.0.9';
   const googleConnected = Boolean(health?.googleConnected);

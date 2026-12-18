@@ -303,3 +303,45 @@
 .animate-mascot-seal {
   animation: mascotSealClap 0.7s ease-in-out;
 }
+
+@keyframes mascotPhimosisBounce {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  25% { transform: scale(1.12) translateY(-4px); }
+  55% { transform: scale(0.95) rotate(-5deg); }
+  80% { transform: scale(1.06) rotate(4deg); }
+}
+
+.animate-mascot-phimosis {
+  animation: mascotPhimosisBounce 0.65s ease-in-out;
+}
+
+/* Thematic Clinic Webpage Display when mascot === 'phimosis' */
+html[data-mascot='phimosis'] body {
+  background-color: #f0fdfa;
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(20, 184, 166, 0.08) 0%, transparent 45%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cpath d='M22 18h4v4h4v4h-4v4h-4v-4h-4v-4h4v-4z' fill='%2314b8a6' fill-opacity='0.07'/%3E%3C/svg%3E");
+}
+
+html[data-mascot='phimosis'].dark body {
+  background-color: #081c1d;
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(45, 212, 191, 0.09) 0%, transparent 45%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cpath d='M22 18h4v4h4v4h-4v4h-4v-4h-4v-4h4v-4z' fill='%232dd4bf' fill-opacity='0.07'/%3E%3C/svg%3E");
+}
+
+html[data-mascot='phimosis'] .vt-panel {
+  border-color: rgba(20, 184, 166, 0.35);
+  box-shadow: 0 4px 18px rgba(15, 118, 110, 0.08);
+}
+
+html[data-mascot='phimosis'] header {
+  border-bottom-color: rgba(20, 184, 166, 0.4);
+  background: linear-gradient(90deg, rgba(240, 253, 250, 0.96) 0%, rgba(204, 251, 241, 0.85) 100%);
+}
+
+html[data-mascot='phimosis'].dark header {
+  border-bottom-color: rgba(45, 212, 191, 0.35);
+  background: linear-gradient(90deg, rgba(8, 28, 29, 0.96) 0%, rgba(15, 52, 54, 0.9) 100%);
+}
+

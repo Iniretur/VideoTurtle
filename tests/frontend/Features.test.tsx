@@ -690,4 +690,48 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
       );
     });
   });
+
+  it('supports phimosis mascot with clinic webpage theme, monitor sound, and syringe cursor', async () => {
+    const startMock = vi.fn();
+    const stopMock = vi.fn();
+    const fakeAudioCtx = vi.fn(() => ({
+      currentTime: 0,
+      destination: {},
+      createOscillator: () => ({
+        type: 'sine',
+        frequency: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+        connect: vi.fn(),
+        start: startMock,
+        stop: stopMock,
+      }),
+      createGain: () => ({
+        gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+        connect: vi.fn(),
+      }),
+      close: vi.fn().mockResolvedValue(undefined),
+    }));
+    vi.stubGlobal('AudioContext', fakeAudioCtx);
+
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Настройки/i }));
+    const mascotSelect = (await screen.findByLabelText(/Персонаж \(маскот\)/i)) as HTMLSelectElement;
+    await user.selectOptions(mascotSelect, 'phimosis');
+    expect(document.documentElement.dataset.mascot).toBe('phimosis');
+
+    await user.click(screen.getByRole('button', { name: /Курсоры/i }));
+    const cursorDefaultSelect = (await screen.findByLabelText(/Курсор \(обычный\)/i)) as HTMLSelectElement;
+    await user.selectOptions(cursorDefaultSelect, 'syringe');
+    expect(document.documentElement.style.getPropertyValue('--vt-cursor-default')).toContain(
+      'data:image/svg+xml'
+    );
+
+    await user.click(screen.getByRole('button', { name: /Закрыть настройки/i }));
+    await user.click(screen.getByRole('button', { name: /Анимация и звук маскота/i }));
+
+    expect(await screen.findByText('Пик-пик!')).toBeInTheDocument();
+    expect(fakeAudioCtx).toHaveBeenCalled();
+    expect(startMock).toHaveBeenCalled();
+  });
 });

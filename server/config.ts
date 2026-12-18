@@ -7,7 +7,7 @@ dotenv.config();
 
 export type AiProvider = 'gemini' | 'ollama' | 'builtin';
 export type AppTheme = 'light' | 'dark';
-export type AppMascot = 'turtle' | 'frog' | 'seal';
+export type AppMascot = 'turtle' | 'frog' | 'seal' | 'phimosis';
 export type AppLanguage = 'ru' | 'uk';
 
 export interface DocLineStyle {
@@ -310,7 +310,10 @@ export class ConfigManager {
         : currentEffective.theme;
 
     const nextMascot: AppMascot =
-      patch.mascot === 'frog' || patch.mascot === 'seal' || patch.mascot === 'turtle'
+      patch.mascot === 'frog' ||
+      patch.mascot === 'seal' ||
+      patch.mascot === 'phimosis' ||
+      patch.mascot === 'turtle'
         ? patch.mascot
         : currentEffective.mascot;
 

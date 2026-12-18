@@ -13,7 +13,8 @@ export type CursorPresetId =
   | 'crosshair-pro'
   | 'banana'
   | 'pizza'
-  | 'rocket';
+  | 'rocket'
+  | 'syringe';
 
 export interface CursorPreset {
   id: CursorPresetId;
@@ -83,6 +84,15 @@ export const CURSOR_PRESETS: CursorPreset[] = [
     hotspotY: 16,
     fallback: 'auto',
     svg: `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><ellipse cx="16" cy="18" rx="11" ry="8" fill="#9BB4CC" stroke="#1E293B" stroke-width="1.8"/><circle cx="19" cy="14" r="1.8" fill="#141B1F"/><circle cx="24" cy="14" r="1.8" fill="#141B1F"/><ellipse cx="22" cy="17.5" rx="3" ry="2" fill="#E6EFF7"/><ellipse cx="22" cy="16.5" rx="1.2" ry="0.9" fill="#1E293B"/></svg>`,
+  },
+  {
+    id: 'syringe',
+    labelRu: 'Шприц (медицинский)',
+    labelUk: 'Шприц (медичний)',
+    hotspotX: 3,
+    hotspotY: 3,
+    fallback: 'auto',
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><line x1="3" y1="3" x2="10" y2="10" stroke="#64748B" stroke-width="2" stroke-linecap="round"/><path d="M9 12L12 9L23 20L20 23L9 12Z" fill="#E0F2FE" stroke="#0F172A" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 16L16 13L21 18L18 21L13 16Z" fill="#38BDF8"/><line x1="19" y1="24" x2="24" y2="19" stroke="#0F172A" stroke-width="2" stroke-linecap="round"/><line x1="22" y1="22" x2="27" y2="27" stroke="#0F172A" stroke-width="2.2" stroke-linecap="round"/><line x1="25" y1="29" x2="29" y2="25" stroke="#0F172A" stroke-width="2.2" stroke-linecap="round"/></svg>`,
   },
   {
     id: 'pixel-sword',

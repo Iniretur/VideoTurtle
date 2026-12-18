@@ -10,6 +10,73 @@ export const MascotLogo: React.FC<MascotLogoProps> = ({
   mascot = 'turtle',
   className = 'h-7 w-7',
 }) => {
+  if (mascot === 'phimosis') {
+    return (
+      <svg
+        viewBox="0 0 64 64"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className={className}
+        aria-hidden="true"
+      >
+        {/* Doctor cap */}
+        <path
+          d="M19 20c0-5 5.5-9 13-9s13 4 13 9v3H19v-3Z"
+          fill="#FFFFFF"
+          stroke="#0F766E"
+          strokeWidth="2.2"
+          strokeLinejoin="round"
+        />
+        {/* Red medical cross on cap */}
+        <path
+          d="M30.5 13.5h3v2.5H36v3h-2.5v2.5h-3V19H28v-3h2.5v-2.5Z"
+          fill="#EF4444"
+        />
+        {/* Chibi clinic mascot body */}
+        <rect
+          x="16"
+          y="22"
+          width="32"
+          height="32"
+          rx="15"
+          fill="#CCFBF1"
+          stroke="#0F766E"
+          strokeWidth="2.4"
+        />
+        {/* Bottom scrub uniform */}
+        <path
+          d="M17 41h30v1c0 6.5-6 11-15 11s-15-4.5-15-11v-1Z"
+          fill="#14B8A6"
+          stroke="#0F766E"
+          strokeWidth="2"
+        />
+        {/* Friendly eyes & smile */}
+        <circle cx="26" cy="31" r="2.3" fill="#0F172A" />
+        <circle cx="38" cy="31" r="2.3" fill="#0F172A" />
+        <circle cx="26.7" cy="30.2" r="0.8" fill="#FFFFFF" />
+        <circle cx="38.7" cy="30.2" r="0.8" fill="#FFFFFF" />
+        <path
+          d="M28 36c2.2 1.8 5.8 1.8 8 0"
+          stroke="#0F766E"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+        {/* Cute plaster on cheek */}
+        <rect
+          x="39"
+          y="33"
+          width="7"
+          height="3.5"
+          rx="1.5"
+          transform="rotate(-15 39 33)"
+          fill="#FDE68A"
+          stroke="#D97706"
+          strokeWidth="1"
+        />
+      </svg>
+    );
+  }
+
   if (mascot === 'seal') {
     return (
       <svg

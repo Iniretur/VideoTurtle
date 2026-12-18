@@ -223,7 +223,16 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
               v{latestVersion}
             </text>
           </g>
-          {mascot === 'seal' ? (
+          {mascot === 'phimosis' ? (
+            <>
+              <rect x="20" y="19" width="20" height="19" rx="9" fill="#CCFBF1" stroke="#0F766E" strokeWidth="1.6" />
+              <path d="M22 19c0-3 3.5-5 8-5s8 2 8 5H22Z" fill="#FFFFFF" stroke="#0F766E" strokeWidth="1.4" />
+              <path d="M29.2 15h1.6v1.4h1.4v1.6h-1.4v1.4h-1.6V18h-1.4v-1.6h1.4V15Z" fill="#EF4444" />
+              <circle cx="26.5" cy="26" r="1.4" fill="#0F172A" />
+              <circle cx="33.5" cy="26" r="1.4" fill="#0F172A" />
+              <path d="M27.5 30c1.5 1.2 3.5 1.2 5 0" stroke="#0F766E" strokeWidth="1.4" strokeLinecap="round" />
+            </>
+          ) : mascot === 'seal' ? (
             <>
               <path d="M12 31L6 27C5 30 6 33 9 35L14 33Z" fill="#7D98B3" />
               <ellipse cx="29" cy="31" rx="15" ry="8.5" fill="#9BB4CC" />
