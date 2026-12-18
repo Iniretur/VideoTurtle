@@ -148,6 +148,29 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     setVideoDurationSec(0);
   }, [youtubeVideoId, vimeoVideoId, videoUrl, urlTimestampSeconds]);
 
+  // Prevent infinite loading spinner: auto-fallback to YouTube/Vimeo iframe if HTML5 stream stalls > 10s
+  useEffect(() => {
+    if (!useHtml5Video || !isHtml5Loading) return;
+    if (htmlVideoRef.current && htmlVideoRef.current.readyState >= 2) {
+      setIsHtml5Loading(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (htmlVideoRef.current && htmlVideoRef.current.readyState >= 2) {
+        setIsHtml5Loading(false);
+        return;
+      }
+      setIsHtml5Loading(false);
+      if (youtubeVideoId || vimeoVideoId) {
+        setHtml5ErrorMsg('HTML5-поток загружается слишком долго — переключено на встроенный плеер.');
+        setUseIframeFallback(true);
+      } else {
+        setHtml5ErrorMsg('Не удалось загрузить видеопоток за 10 сек. Используйте скриншот с сервера или Ctrl+V.');
+      }
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, [useHtml5Video, isHtml5Loading, youtubeVideoId, vimeoVideoId]);
+
   // Attach official YouTube IFrame API to track exact paused/scrubbed currentTime
   useEffect(() => {
     if (!youtubeVideoId || useHtml5Video || typeof window === 'undefined') return;
@@ -512,9 +535,27 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
             className="group relative aspect-video max-h-60 w-full overflow-hidden rounded-lg bg-black"
           >
             {isHtml5Loading && (
-              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 bg-black/60 text-xs font-medium text-white">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Загрузка HTML5-видео...</span>
+              <div
+                id="html5-loading-overlay"
+                className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/70 px-4 text-center text-xs font-medium text-white"
+              >
+                <div className="flex items-center gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Загрузка HTML5-видео...</span>
+                </div>
+                {(youtubeEmbedUrl || vimeoEmbedUrl) && (
+                  <button
+                    id="btn-skip-html5-loading"
+                    type="button"
+                    onClick={() => {
+                      setIsHtml5Loading(false);
+                      setUseIframeFallback(true);
+                    }}
+                    className="rounded-md border border-white/30 bg-white/15 px-2.5 py-1 text-[11px] text-white hover:bg-white/25"
+                  >
+                    Открыть встроенный плеер сейчас
+                  </button>
+                )}
               </div>
             )}
             <video
@@ -524,10 +565,19 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
               playsInline
               preload="auto"
               onClick={handleTogglePlay}
-              onLoadStart={() => setIsHtml5Loading(true)}
+              onLoadStart={() => {
+                if (htmlVideoRef.current && htmlVideoRef.current.readyState >= 2) {
+                  setIsHtml5Loading(false);
+                } else {
+                  setIsHtml5Loading(true);
+                }
+              }}
               onLoadedMetadata={() => {
                 const v = htmlVideoRef.current;
                 if (!v) return;
+                if (v.readyState >= 2) {
+                  setIsHtml5Loading(false);
+                }
                 if (Number.isFinite(v.duration) && v.duration > 0) {
                   setVideoDurationSec(v.duration);
                 }
@@ -535,20 +585,25 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
                   v.currentTime = urlTimestampSeconds;
                   setTrackedTimeSec(urlTimestampSeconds);
                   setManualTimeInput(formatSecondsLabel(urlTimestampSeconds));
-                } else if (v.currentTime === 0) {
-                  v.currentTime = 0.05;
                 }
               }}
               onLoadedData={() => setIsHtml5Loading(false)}
               onCanPlay={() => setIsHtml5Loading(false)}
+              onCanPlayThrough={() => setIsHtml5Loading(false)}
+              onPlaying={() => setIsHtml5Loading(false)}
+              onSeeked={() => setIsHtml5Loading(false)}
               onTimeUpdate={() => {
                 const v = htmlVideoRef.current;
                 if (!v) return;
+                if (v.readyState >= 2) setIsHtml5Loading(false);
                 ytCurrentTimeRef.current = v.currentTime;
                 setTrackedTimeSec(v.currentTime);
                 setManualTimeInput(formatSecondsLabel(v.currentTime));
               }}
-              onPlay={() => setIsYtPlaying(true)}
+              onPlay={() => {
+                setIsHtml5Loading(false);
+                setIsYtPlaying(true);
+              }}
               onPause={() => setIsYtPlaying(false)}
               onError={() => {
                 setIsHtml5Loading(false);

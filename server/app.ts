@@ -82,6 +82,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
       limit: 60,
       standardHeaders: true,
       legacyHeaders: false,
+      skip: (req) =>
+        req.path === '/video-stream' ||
+        req.path === '/health' ||
+        req.path === '/update/status',
       message: {
         error:
           'Слишком много запросов за короткое время. Пожалуйста, подождите несколько секунд.',
@@ -515,6 +519,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   // 4a. Same-origin HTML5 <video> stream proxy (direct MP4 or local cached MP4 via yt-dlp with Range support)
   const videoStreamCache = new Map<string, { streamUrl: string; expiresAt: number }>();
+  const inFlightStreamResolve = new Map<string, Promise<string>>();
+  const inFlightMp4Download = new Map<string, Promise<boolean>>();
 
   const serveLocalMp4WithRange = (req: Request, res: Response, filePath: string) => {
     const stat = fs.statSync(filePath);
@@ -535,6 +541,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
         res.status(206);
         res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
         res.setHeader('Content-Length', String(end - start + 1));
+        if (req.method === 'HEAD') {
+          res.end();
+          return;
+        }
         fs.createReadStream(filePath, { start, end }).pipe(res);
         return;
       }
@@ -542,6 +552,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
     res.status(200);
     res.setHeader('Content-Length', String(total));
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
     fs.createReadStream(filePath).pipe(res);
   };
 
@@ -570,39 +584,48 @@ export function createApp(options: CreateAppOptions = {}): Express {
       if (cached && cached.expiresAt > now) {
         streamUrl = cached.streamUrl;
       } else {
-        try {
-          const { stdout } = await execFileAsync(
-            'yt-dlp',
-            [
-              '--no-playlist',
-              '--no-warnings',
-              '--no-check-certificates',
-              '--user-agent',
-              ua,
-              '--extractor-args',
-              'youtube:player_client=android,web',
-              '-g',
-              '-f',
-              'best[ext=mp4][protocol^=http][protocol!*=m3u8][height<=720]/best[ext=mp4][protocol!*=m3u8]/best[protocol!*=m3u8][height<=720]',
-              rawUrl,
-            ],
-            { timeout: 20000 }
-          );
-          const candidate =
-            String(stdout || '')
-              .split(/\r?\n/)
-              .map((s) => s.trim())
-              .find((s) => /^https?:\/\//i.test(s) && !/\.m3u8|manifest\.googlevideo\.com/i.test(s)) || '';
-          if (candidate) {
-            streamUrl = candidate;
-            videoStreamCache.set(rawUrl, {
-              streamUrl,
-              expiresAt: now + 15 * 60 * 1000,
-            });
-          }
-        } catch {
-          streamUrl = '';
+        let pendingResolve = inFlightStreamResolve.get(rawUrl);
+        if (!pendingResolve) {
+          pendingResolve = (async () => {
+            try {
+              const { stdout } = await execFileAsync(
+                'yt-dlp',
+                [
+                  '--no-playlist',
+                  '--no-warnings',
+                  '--no-check-certificates',
+                  '--user-agent',
+                  ua,
+                  '--extractor-args',
+                  'youtube:player_client=android,web',
+                  '-g',
+                  '-f',
+                  'best[ext=mp4][protocol^=http][protocol!*=m3u8][height<=720]/best[ext=mp4][protocol!*=m3u8]/best[protocol!*=m3u8][height<=720]',
+                  rawUrl,
+                ],
+                { timeout: 10000 }
+              );
+              const candidate =
+                String(stdout || '')
+                  .split(/\r?\n/)
+                  .map((s) => s.trim())
+                  .find((s) => /^https?:\/\//i.test(s) && !/\.m3u8|manifest\.googlevideo\.com/i.test(s)) || '';
+              if (candidate) {
+                videoStreamCache.set(rawUrl, {
+                  streamUrl: candidate,
+                  expiresAt: Date.now() + 15 * 60 * 1000,
+                });
+              }
+              return candidate;
+            } catch {
+              return '';
+            } finally {
+              inFlightStreamResolve.delete(rawUrl);
+            }
+          })();
+          inFlightStreamResolve.set(rawUrl, pendingResolve);
         }
+        streamUrl = await pendingResolve;
       }
 
       if (streamUrl) {
@@ -612,13 +635,18 @@ export function createApp(options: CreateAppOptions = {}): Express {
         }
 
         const controller = new AbortController();
-        req.on('close', () => controller.abort());
+        const connectTimer = setTimeout(() => controller.abort(), 10000);
+        req.on('close', () => {
+          clearTimeout(connectTimer);
+          controller.abort();
+        });
 
         try {
           const upstream = await fetchFn(streamUrl, {
             headers: upstreamHeaders,
             signal: controller.signal,
           });
+          clearTimeout(connectTimer);
 
           if (upstream.ok || upstream.status === 206) {
             res.status(upstream.status);
@@ -659,37 +687,62 @@ export function createApp(options: CreateAppOptions = {}): Express {
           }
           videoStreamCache.delete(rawUrl);
         } catch {
+          clearTimeout(connectTimer);
           videoStreamCache.delete(rawUrl);
         }
       }
 
-      // Reliable fallback: download/remux playable MP4 locally with yt-dlp + ffmpeg and serve with Range
-      try {
-        await execFileAsync(
-          'yt-dlp',
-          [
-            '--no-playlist',
-            '--no-warnings',
-            '--no-check-certificates',
-            '--user-agent',
-            ua,
-            '--extractor-args',
-            'youtube:player_client=android,ios,web',
-            '-f',
-            'best[ext=mp4][height<=720]/bestvideo[height<=720]+bestaudio/best[height<=720]/best',
-            '--merge-output-format',
-            'mp4',
-            '-o',
-            cachedMp4Path,
-            rawUrl,
-          ],
-          { timeout: 60000 }
-        );
-      } catch {
-        // ignore and check file below
+      // Deduplicated local MP4 fallback (atomic temp write, max 45MB, 25s timeout)
+      let pendingDownload = inFlightMp4Download.get(rawUrl);
+      if (!pendingDownload) {
+        const tmpMp4Path = path.join(configManager.uploadsDir, `stream-${urlHash}.tmp.mp4`);
+        pendingDownload = (async () => {
+          try {
+            await execFileAsync(
+              'yt-dlp',
+              [
+                '--no-playlist',
+                '--no-warnings',
+                '--no-check-certificates',
+                '--user-agent',
+                ua,
+                '--extractor-args',
+                'youtube:player_client=android,ios,web',
+                '--max-filesize',
+                '45M',
+                '-f',
+                'best[ext=mp4][height<=480]/best[height<=480]/best[ext=mp4]/best',
+                '--merge-output-format',
+                'mp4',
+                '-o',
+                tmpMp4Path,
+                rawUrl,
+              ],
+              { timeout: 25000 }
+            );
+            if (fs.existsSync(tmpMp4Path) && fs.statSync(tmpMp4Path).size > 10000) {
+              fs.renameSync(tmpMp4Path, cachedMp4Path);
+              return true;
+            }
+            return false;
+          } catch {
+            return false;
+          } finally {
+            if (fs.existsSync(tmpMp4Path)) {
+              try {
+                fs.unlinkSync(tmpMp4Path);
+              } catch {
+                // ignore
+              }
+            }
+            inFlightMp4Download.delete(rawUrl);
+          }
+        })();
+        inFlightMp4Download.set(rawUrl, pendingDownload);
       }
 
-      if (fs.existsSync(cachedMp4Path) && fs.statSync(cachedMp4Path).size > 10000) {
+      const downloaded = await pendingDownload;
+      if (downloaded && fs.existsSync(cachedMp4Path) && fs.statSync(cachedMp4Path).size > 10000) {
         serveLocalMp4WithRange(req, res, cachedMp4Path);
         return;
       }

@@ -775,7 +775,7 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     expect(container.querySelector('#vt-html5-video')).toBeTruthy();
 
     // Switch to YouTube IFrame player
-    await user.click(screen.getByRole('button', { name: /Встроенный плеер/i }));
+    await user.click(screen.getByRole('button', { name: /^Встроенный плеер$/i }));
     expect(container.querySelector('#vt-yt-iframe')).toBeTruthy();
 
     // YT.Player should mount on the newly rendered iframe and controls should work
