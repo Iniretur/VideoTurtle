@@ -124,6 +124,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
   const [useIframeFallback, setUseIframeFallback] = useState(false);
   const [html5RetryKey, setHtml5RetryKey] = useState(0);
   const [html5ErrorMsg, setHtml5ErrorMsg] = useState<string | null>(null);
+  const [isHtml5Loading, setIsHtml5Loading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
   const visibleFrames = frames.slice(0, 4);
@@ -143,6 +144,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     setUseIframeFallback(false);
     setHtml5RetryKey(0);
     setHtml5ErrorMsg(null);
+    setIsHtml5Loading(Boolean(videoUrl));
     setVideoDurationSec(0);
   }, [youtubeVideoId, vimeoVideoId, videoUrl, urlTimestampSeconds]);
 
@@ -509,13 +511,20 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
             ref={playerBoxRef}
             className="group relative aspect-video max-h-60 w-full overflow-hidden rounded-lg bg-black"
           >
+            {isHtml5Loading && (
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 bg-black/60 text-xs font-medium text-white">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Загрузка HTML5-видео...</span>
+              </div>
+            )}
             <video
               id="vt-html5-video"
               ref={htmlVideoRef}
               src={html5StreamSrc}
               playsInline
-              preload="metadata"
+              preload="auto"
               onClick={handleTogglePlay}
+              onLoadStart={() => setIsHtml5Loading(true)}
               onLoadedMetadata={() => {
                 const v = htmlVideoRef.current;
                 if (!v) return;
@@ -526,8 +535,12 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
                   v.currentTime = urlTimestampSeconds;
                   setTrackedTimeSec(urlTimestampSeconds);
                   setManualTimeInput(formatSecondsLabel(urlTimestampSeconds));
+                } else if (v.currentTime === 0) {
+                  v.currentTime = 0.05;
                 }
               }}
+              onLoadedData={() => setIsHtml5Loading(false)}
+              onCanPlay={() => setIsHtml5Loading(false)}
               onTimeUpdate={() => {
                 const v = htmlVideoRef.current;
                 if (!v) return;
@@ -538,6 +551,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
               onPlay={() => setIsYtPlaying(true)}
               onPause={() => setIsYtPlaying(false)}
               onError={() => {
+                setIsHtml5Loading(false);
                 if (youtubeEmbedUrl || vimeoEmbedUrl) {
                   setHtml5ErrorMsg('HTML5-поток недоступен для этого ролика — открыт YouTube-плеер.');
                   setUseIframeFallback(true);

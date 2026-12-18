@@ -6,6 +6,13 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.2.6',
+    date: '18.12.2026',
+    changes: [
+      'Исправлен чёрный экран в HTML5-плеере: /api/video-stream больше не отдаёт невоспроизводимые m3u8-плейлисты, автоматически кеширует локальный MP4 с поддержкой перемотки (Range), а плеер сразу отрисовывает первый кадр и показывает индикатор загрузки.',
+    ],
+  },
+  {
     version: '1.2.5',
     date: '18.12.2026',
     changes: [
