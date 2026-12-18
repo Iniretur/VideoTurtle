@@ -84,6 +84,55 @@ describe('Google Docs Payload Builder & Exact Element Order', () => {
     expect(imageReq.location?.index).toBe(normalStyleReq.range?.endIndex);
   });
 
+  it('constructs consecutive Link -> Credit -> Subscribers blocks when multiple sources are provided', () => {
+    const requests = buildGoogleDocAppendRequests(
+      {
+        itemTitle: '2) Умная кружка Ember',
+        description: 'Кружка с подогревом.',
+        videoUrl: 'https://youtu.be/first',
+        isOriginalSource: true,
+        credit: '@ember / YouTube',
+        subscribers: '55K подписчиков',
+        sources: [
+          {
+            videoUrl: 'https://youtu.be/first',
+            isOriginalSource: true,
+            credit: '@ember / YouTube',
+            subscribers: '55K подписчиков',
+          },
+          {
+            videoUrl: 'https://www.instagram.com/p/ember2/',
+            isOriginalSource: true,
+            credit: '@embertech / Instagram',
+            subscribers: '120K подписчиков',
+          },
+        ],
+      },
+      1
+    );
+
+    const insertReq = requests[0].insertText!;
+    const lines = insertReq.text!.trim().split('\n');
+    expect(lines).toEqual([
+      '2) Умная кружка Ember',
+      'Кружка с подогревом.',
+      'https://youtu.be/first - ориг',
+      'credit: @ember / YouTube',
+      '55K подписчиков',
+      'https://www.instagram.com/p/ember2/ - ориг',
+      'credit: @embertech / Instagram',
+      '120K подписчиков',
+    ]);
+
+    const linkUrls = requests
+      .map((r) => r.updateTextStyle?.textStyle?.link?.url)
+      .filter(Boolean);
+    expect(linkUrls).toEqual([
+      'https://youtu.be/first',
+      'https://www.instagram.com/p/ember2/',
+    ]);
+  });
+
   it('detects next auto-incremented item number from existing Google Doc paragraphs', () => {
     const next = detectNextItemNumberFromDoc({
       body: {

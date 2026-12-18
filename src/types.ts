@@ -194,6 +194,14 @@ export interface ExportDocResponse {
   message: string;
 }
 
+export interface OriginSourceEntry {
+  url: string;
+  isOriginalSource: boolean;
+  credit: string;
+  subscribers: string;
+  title?: string;
+}
+
 export interface HistoryItem {
   id: string;
   updatedAt: string;
@@ -205,6 +213,7 @@ export interface HistoryItem {
   isOriginalSource: boolean;
   credit: string;
   subscribers: string;
+  additionalSources?: OriginSourceEntry[];
   selectedFrameUrl: string;
   frames: CandidateFrame[];
   exportedDocUrl?: string;

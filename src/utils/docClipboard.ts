@@ -1,4 +1,9 @@
-import { DEFAULT_DOC_FORMATTING, type DocFormattingConfig, type DocLineStyle } from '../types';
+import {
+  DEFAULT_DOC_FORMATTING,
+  type DocFormattingConfig,
+  type DocLineStyle,
+  type OriginSourceEntry,
+} from '../types';
 
 function escapeHtml(s: string): string {
   return s
@@ -32,23 +37,39 @@ export async function copyFormattedDocEntryToClipboard(params: {
   isOriginal: boolean;
   credit: string;
   subscribers: string;
+  additionalSources?: OriginSourceEntry[];
   formatting?: DocFormattingConfig;
 }): Promise<boolean> {
   const fmt = params.formatting || DEFAULT_DOC_FORMATTING;
-  const cleanUrl = (params.url || '').trim().replace(/\s+-\s*ориг\.?$/i, '');
-  const displayUrl = cleanUrl || 'https://youtu.be/...';
-  const suffix = params.isOriginal ? ' - ориг' : '';
-  const cleanCredit = (params.credit || '').trim().replace(/^credit:\s*/i, '');
-  const creditLine = cleanCredit ? `credit: ${cleanCredit}` : 'credit: @unknown';
+  const allSources: OriginSourceEntry[] = [
+    {
+      url: params.url,
+      isOriginalSource: params.isOriginal,
+      credit: params.credit,
+      subscribers: params.subscribers,
+    },
+    ...(params.additionalSources || []),
+  ];
 
-  const plainLines = [
-    params.title,
-    params.description,
-    `${displayUrl}${suffix}`,
-    creditLine,
-    params.subscribers,
-  ].filter((l) => l !== '');
-  const plainText = plainLines.join('\n');
+  const normalizedSources = allSources.map((src) => {
+    const cleanUrl = (src.url || '').trim().replace(/\s+-\s*ориг\.?$/i, '');
+    const displayUrl = cleanUrl || 'https://youtu.be/...';
+    const suffix = src.isOriginalSource ? ' - ориг' : '';
+    const cleanCredit = (src.credit || '').trim().replace(/^credit:\s*/i, '');
+    const creditLine = cleanCredit ? `credit: ${cleanCredit}` : 'credit: @unknown';
+    const subscribersLine = (src.subscribers || '').trim();
+    return { cleanUrl, displayUrl, suffix, creditLine, subscribersLine };
+  });
+
+  const plainLines = [params.title, params.description];
+  for (const s of normalizedSources) {
+    plainLines.push(`${s.displayUrl}${s.suffix}`);
+    plainLines.push(s.creditLine);
+    if (s.subscribersLine) {
+      plainLines.push(s.subscribersLine);
+    }
+  }
+  const plainText = plainLines.filter((l) => l !== '').join('\n');
 
   const hCss = toGoogleDocsSpanCss(fmt.heading);
   const dCss = toGoogleDocsSpanCss(fmt.description);
@@ -56,17 +77,27 @@ export async function copyFormattedDocEntryToClipboard(params: {
   const cCss = toGoogleDocsSpanCss(fmt.credit);
   const sCss = toGoogleDocsSpanCss(fmt.subscribers);
 
+  const sourcesHtml = normalizedSources
+    .map((s, idx) => {
+      const isLast = idx === normalizedSources.length - 1;
+      const linkHtml = `<p style="margin:${idx > 0 ? '6pt' : '0'} 0 2pt 0;font-family:'${fmt.link.fontFamily}';font-size:${fmt.link.fontSizePt}pt;"><a href="${escapeHtml(s.cleanUrl || s.displayUrl)}" style="${lCss}"><span style="${lCss}">${escapeHtml(s.displayUrl)}</span></a>${
+        s.suffix
+          ? `<span style="${toGoogleDocsSpanCss({ ...fmt.link, underline: false, color: fmt.credit.color })}">${escapeHtml(s.suffix)}</span>`
+          : ''
+      }</p>`;
+      const creditHtml = `<p style="margin:0 0 2pt 0;font-family:'${fmt.credit.fontFamily}';font-size:${fmt.credit.fontSizePt}pt;"><span style="${cCss}">${escapeHtml(s.creditLine)}</span></p>`;
+      const subsHtml = s.subscribersLine
+        ? `<p style="margin:0${isLast ? '' : ' 0 2pt 0'};font-family:'${fmt.subscribers.fontFamily}';font-size:${fmt.subscribers.fontSizePt}pt;"><span style="${sCss}">${escapeHtml(s.subscribersLine)}</span></p>`
+        : '';
+      return linkHtml + creditHtml + subsHtml;
+    })
+    .join('');
+
   const html = `<!DOCTYPE html><html><body><!--StartFragment--><div style="background-color:#ffffff;color:#000000;"><h3 style="margin:0 0 4pt 0;font-weight:${fmt.heading.bold ? '700' : '400'};font-family:'${fmt.heading.fontFamily}';font-size:${fmt.heading.fontSizePt}pt;"><span style="${hCss}">${escapeHtml(params.title)}</span></h3>${
     params.description
       ? `<p style="margin:0 0 4pt 0;font-family:'${fmt.description.fontFamily}';font-size:${fmt.description.fontSizePt}pt;"><span style="${dCss}">${escapeHtml(params.description)}</span></p>`
       : ''
-  }<p style="margin:0 0 2pt 0;font-family:'${fmt.link.fontFamily}';font-size:${fmt.link.fontSizePt}pt;"><a href="${escapeHtml(cleanUrl || displayUrl)}" style="${lCss}"><span style="${lCss}">${escapeHtml(displayUrl)}</span></a>${
-    suffix ? `<span style="${toGoogleDocsSpanCss({ ...fmt.link, underline: false, color: fmt.credit.color })}">${escapeHtml(suffix)}</span>` : ''
-  }</p><p style="margin:0 0 2pt 0;font-family:'${fmt.credit.fontFamily}';font-size:${fmt.credit.fontSizePt}pt;"><span style="${cCss}">${escapeHtml(creditLine)}</span></p>${
-    params.subscribers
-      ? `<p style="margin:0;font-family:'${fmt.subscribers.fontFamily}';font-size:${fmt.subscribers.fontSizePt}pt;"><span style="${sCss}">${escapeHtml(params.subscribers)}</span></p>`
-      : ''
-  }</div><!--EndFragment--></body></html>`;
+  }${sourcesHtml}</div><!--EndFragment--></body></html>`;
 
   try {
     if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {

@@ -20,6 +20,13 @@ export interface DocExportImage {
   heightPt?: number;
 }
 
+export interface DocExportSource {
+  videoUrl: string;
+  isOriginalSource?: boolean;
+  credit: string;
+  subscribers: string;
+}
+
 export interface DocExportEntry {
   itemTitle: string;
   itemNumber?: number;
@@ -28,6 +35,7 @@ export interface DocExportEntry {
   isOriginalSource?: boolean;
   credit: string;
   subscribers: string;
+  sources?: DocExportSource[];
   imageUri?: string;
   imageWidthPt?: number;
   imageHeightPt?: number;
@@ -191,25 +199,20 @@ export function buildGoogleDocAppendRequests(
     entry.description.trim() ||
     'Описание не указано.';
 
-  // Normalize video link + optional "- ориг" suffix
-  const rawLinkField = entry.videoUrl.trim();
-  const hasInlineOrig = /\s+-\s*ориг\.?$/i.test(rawLinkField);
-  const cleanUrl = rawLinkField.replace(/\s+-\s*ориг\.?$/i, '').trim();
-  const shouldAppendOrig = Boolean(entry.isOriginalSource || hasInlineOrig);
-  const linkSuffix = shouldAppendOrig ? ' - ориг' : '';
-
-  const cleanCreditBody =
-    entry.credit.trim().replace(/^credit:\s*/i, '').trim() || '@unknown / Web';
-  const cleanSubscribers = entry.subscribers.trim() || '—';
+  const rawSources: DocExportSource[] =
+    entry.sources && entry.sources.length > 0
+      ? entry.sources
+      : [
+          {
+            videoUrl: entry.videoUrl,
+            isOriginalSource: entry.isOriginalSource,
+            credit: entry.credit,
+            subscribers: entry.subscribers,
+          },
+        ];
 
   const headingLine = `${headingTitle}\n`;
   const descLine = `${clampedDesc}\n`;
-  const linkLine = `${cleanUrl}${linkSuffix}\n`;
-  const creditLine = `credit: ${cleanCreditBody}\n`;
-  const subscribersLine = `${cleanSubscribers}\n`;
-
-  const fullBlockText =
-    separator + headingLine + descLine + linkLine + creditLine + subscribersLine;
 
   const hStart = startIdx + separator.length;
   const hEnd = hStart + headingLine.length;
@@ -217,15 +220,63 @@ export function buildGoogleDocAppendRequests(
   const dStart = hEnd;
   const dEnd = dStart + descLine.length;
 
-  const lStart = dEnd;
-  const lUrlEnd = lStart + cleanUrl.length;
-  const lEnd = lStart + linkLine.length;
+  interface SourceOffsetSpan {
+    cleanUrl: string;
+    lStart: number;
+    lUrlEnd: number;
+    lEnd: number;
+    cStart: number;
+    cEnd: number;
+    sStart: number;
+    sEnd: number;
+  }
 
-  const cStart = lEnd;
-  const cEnd = cStart + creditLine.length;
+  let runningIdx = dEnd;
+  let sourcesText = '';
+  const sourceSpans: SourceOffsetSpan[] = [];
 
-  const sStart = cEnd;
-  const sEnd = sStart + subscribersLine.length;
+  for (const src of rawSources) {
+    const rawLinkField = (src.videoUrl || '').trim();
+    const hasInlineOrig = /\s+-\s*ориг\.?$/i.test(rawLinkField);
+    const cleanUrl = rawLinkField.replace(/\s+-\s*ориг\.?$/i, '').trim();
+    const shouldAppendOrig = Boolean(src.isOriginalSource || hasInlineOrig);
+    const linkSuffix = shouldAppendOrig ? ' - ориг' : '';
+
+    const cleanCreditBody =
+      (src.credit || '').trim().replace(/^credit:\s*/i, '').trim() || '@unknown / Web';
+    const cleanSubscribers = (src.subscribers || '').trim() || '—';
+
+    const linkLine = `${cleanUrl}${linkSuffix}\n`;
+    const creditLine = `credit: ${cleanCreditBody}\n`;
+    const subscribersLine = `${cleanSubscribers}\n`;
+
+    const lStart = runningIdx;
+    const lUrlEnd = lStart + cleanUrl.length;
+    const lEnd = lStart + linkLine.length;
+
+    const cStart = lEnd;
+    const cEnd = cStart + creditLine.length;
+
+    const sStart = cEnd;
+    const sEnd = sStart + subscribersLine.length;
+
+    sourcesText += linkLine + creditLine + subscribersLine;
+    runningIdx = sEnd;
+
+    sourceSpans.push({
+      cleanUrl,
+      lStart,
+      lUrlEnd,
+      lEnd,
+      cStart,
+      cEnd,
+      sStart,
+      sEnd,
+    });
+  }
+
+  const lastSEnd = runningIdx;
+  const fullBlockText = separator + headingLine + descLine + sourcesText;
 
   // 1. Insert the structured text block
   requests.push({
@@ -291,7 +342,7 @@ export function buildGoogleDocAppendRequests(
   // 3. Ensure body lines use NORMAL_TEXT and per-line formatting (default: Helvetica Neue 12pt)
   requests.push({
     updateParagraphStyle: {
-      range: { startIndex: dStart, endIndex: sEnd },
+      range: { startIndex: dStart, endIndex: lastSEnd },
       paragraphStyle: { namedStyleType: 'NORMAL_TEXT' },
       fields: 'namedStyleType',
     },
@@ -299,30 +350,33 @@ export function buildGoogleDocAppendRequests(
   if (dEnd - 1 > dStart) {
     requests.push(buildLineTextStyle(dStart, dEnd - 1, fmt.description));
   }
-  if (lEnd - 1 > lStart) {
-    requests.push(buildLineTextStyle(lStart, lEnd - 1, fmt.link));
-  }
-  if (cEnd - 1 > cStart) {
-    requests.push(buildLineTextStyle(cStart, cEnd - 1, fmt.credit));
-  }
-  if (sEnd - 1 > sStart) {
-    requests.push(buildLineTextStyle(sStart, sEnd - 1, fmt.subscribers));
-  }
 
-  // 4. Make the URL clickable while leaving optional " - ориг" unlinked plain text
-  if (/^https?:\/\//i.test(cleanUrl) && lUrlEnd > lStart) {
-    requests.push({
-      updateTextStyle: {
-        range: { startIndex: lStart, endIndex: lUrlEnd },
-        textStyle: {
-          link: { url: cleanUrl },
+  for (const span of sourceSpans) {
+    if (span.lEnd - 1 > span.lStart) {
+      requests.push(buildLineTextStyle(span.lStart, span.lEnd - 1, fmt.link));
+    }
+    if (span.cEnd - 1 > span.cStart) {
+      requests.push(buildLineTextStyle(span.cStart, span.cEnd - 1, fmt.credit));
+    }
+    if (span.sEnd - 1 > span.sStart) {
+      requests.push(buildLineTextStyle(span.sStart, span.sEnd - 1, fmt.subscribers));
+    }
+
+    // 4. Make the URL clickable while leaving optional " - ориг" unlinked plain text
+    if (/^https?:\/\//i.test(span.cleanUrl) && span.lUrlEnd > span.lStart) {
+      requests.push({
+        updateTextStyle: {
+          range: { startIndex: span.lStart, endIndex: span.lUrlEnd },
+          textStyle: {
+            link: { url: span.cleanUrl },
+          },
+          fields: 'link',
         },
-        fields: 'link',
-      },
-    });
+      });
+    }
   }
 
-  // 5. Append 1 or 2 resized inline images right after the subscribers line
+  // 5. Append 1 or 2 resized inline images right after the last subscribers line
   const imagesToInsert: DocExportImage[] =
     entry.images && entry.images.length > 0
       ? entry.images.slice(0, 2)
@@ -336,7 +390,7 @@ export function buildGoogleDocAppendRequests(
           ]
         : [];
 
-  let cursor = sEnd;
+  let cursor = lastSEnd;
   for (const img of imagesToInsert) {
     const maxW = imagesToInsert.length > 1 ? 220 : MAX_DOC_IMAGE_WIDTH_PT;
     const widthPt = Math.min(
@@ -491,6 +545,7 @@ export interface ExportToGoogleDocInput {
   isOriginalSource?: boolean;
   credit: string;
   subscribers: string;
+  sources?: DocExportSource[];
   selectedFrameUrl?: string;
   selectedFrameUrls?: string[];
   docFormatting?: DocFormattingConfig;
@@ -597,6 +652,7 @@ export async function exportEntryToGoogleDoc(
         isOriginalSource: input.isOriginalSource,
         credit: input.credit,
         subscribers: input.subscribers,
+        sources: input.sources,
         images: uploadedImages,
         docFormatting: input.docFormatting,
       },

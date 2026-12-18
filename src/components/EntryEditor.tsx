@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Copy, FileText, Loader2, RefreshCw } from 'lucide-react';
+import { Check, Copy, FileText, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import {
   DEFAULT_DOC_FORMATTING,
   type DocFormattingConfig,
   type DocLineStyle,
+  type OriginSourceEntry,
 } from '../types';
 import { copyFormattedDocEntryToClipboard } from '../utils/docClipboard';
 
@@ -14,6 +15,7 @@ interface EntryEditorProps {
   isOriginalSource: boolean;
   credit: string;
   subscribers: string;
+  additionalSources?: OriginSourceEntry[];
   selectedFrameUrls: string[];
   isGeneratingDesc: boolean;
   docFormatting?: DocFormattingConfig;
@@ -23,6 +25,8 @@ interface EntryEditorProps {
   onIsOriginalChange: (val: boolean) => void;
   onCreditChange: (val: string) => void;
   onSubscribersChange: (val: string) => void;
+  onUpdateAdditionalSource?: (index: number, patch: Partial<OriginSourceEntry>) => void;
+  onRemoveAdditionalSource?: (index: number) => void;
   onRegenerateDescription: () => void;
 }
 
@@ -56,8 +60,9 @@ const CopyPreviewButton: React.FC<{
   isOriginal: boolean;
   credit: string;
   subscribers: string;
+  additionalSources?: OriginSourceEntry[];
   fmt: DocFormattingConfig;
-}> = ({ title, description, url, isOriginal, credit, subscribers, fmt }) => {
+}> = ({ title, description, url, isOriginal, credit, subscribers, additionalSources, fmt }) => {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -68,6 +73,7 @@ const CopyPreviewButton: React.FC<{
       isOriginal,
       credit,
       subscribers,
+      additionalSources,
       formatting: fmt,
     });
     if (ok) {
@@ -106,6 +112,7 @@ export const EntryEditor: React.FC<EntryEditorProps> = ({
   isOriginalSource,
   credit,
   subscribers,
+  additionalSources = [],
   selectedFrameUrls,
   isGeneratingDesc,
   docFormatting = DEFAULT_DOC_FORMATTING,
@@ -115,6 +122,8 @@ export const EntryEditor: React.FC<EntryEditorProps> = ({
   onIsOriginalChange,
   onCreditChange,
   onSubscribersChange,
+  onUpdateAdditionalSource,
+  onRemoveAdditionalSource,
   onRegenerateDescription,
 }) => {
   const sentenceCount = useMemo(() => countApproxSentences(description), [description]);
@@ -256,6 +265,79 @@ export const EntryEditor: React.FC<EntryEditorProps> = ({
           </div>
         </div>
 
+        {/* Additional Selected Sources (#2, #3, ...) */}
+        {additionalSources.length > 0 && (
+          <div className="space-y-2.5 pt-1">
+            {additionalSources.map((src, idx) => (
+              <div
+                key={`${src.url}-${idx}`}
+                className="rounded-lg border border-canvas-border bg-canvas/50 p-3 space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-ink">
+                    Дополнительный источник #{idx + 2}
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px] font-medium text-ink-secondary select-none">
+                      <input
+                        type="checkbox"
+                        checked={src.isOriginalSource}
+                        onChange={(e) =>
+                          onUpdateAdditionalSource?.(idx, {
+                            isOriginalSource: e.target.checked,
+                          })
+                        }
+                        className="h-3.5 w-3.5 rounded border-canvas-borderStrong text-brand-600 focus:ring-brand-600"
+                      />
+                      <span>- ориг</span>
+                    </label>
+                    {onRemoveAdditionalSource && (
+                      <button
+                        type="button"
+                        onClick={() => onRemoveAdditionalSource(idx)}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted hover:text-red-600"
+                        title="Убрать дополнительный источник"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        <span>Убрать</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  value={src.url}
+                  onChange={(e) =>
+                    onUpdateAdditionalSource?.(idx, { url: e.target.value })
+                  }
+                  placeholder="https://..."
+                  className="vt-input font-mono text-xs"
+                />
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    value={src.credit}
+                    onChange={(e) =>
+                      onUpdateAdditionalSource?.(idx, { credit: e.target.value })
+                    }
+                    placeholder="@name / Service"
+                    className="vt-input text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={src.subscribers}
+                    onChange={(e) =>
+                      onUpdateAdditionalSource?.(idx, { subscribers: e.target.value })
+                    }
+                    placeholder="Подписчики"
+                    className="vt-input text-xs"
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Live Google Doc Preview */}
         <div className="pt-2">
           <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -270,6 +352,7 @@ export const EntryEditor: React.FC<EntryEditorProps> = ({
               isOriginal={isOriginalSource}
               credit={cleanCreditPreview}
               subscribers={subscribers.trim() || '000K подписчиков'}
+              additionalSources={additionalSources}
               fmt={docFormatting}
             />
           </div>
@@ -307,6 +390,36 @@ export const EntryEditor: React.FC<EntryEditorProps> = ({
             <p style={toReactStyle(docFormatting.subscribers)}>
               {subscribers.trim() || '000K подписчиков'}
             </p>
+
+            {additionalSources.map((src, idx) => {
+              const extraCleanUrl = src.url.trim().replace(/\s+-\s*ориг\.?$/i, '');
+              const extraCleanCredit =
+                src.credit.trim().replace(/^credit:\s*/i, '') || '@name / Service';
+              const extraSubs = src.subscribers.trim() || '—';
+
+              return (
+                <React.Fragment key={`preview-extra-${src.url}-${idx}`}>
+                  <p className="mt-1.5 break-all" style={toReactStyle(docFormatting.link)}>
+                    <span
+                      className="vt-docs-link"
+                      style={{
+                        color: docFormatting.link.color,
+                        textDecoration: docFormatting.link.underline ? 'underline' : 'none',
+                      }}
+                    >
+                      {extraCleanUrl || 'https://...'}
+                    </span>
+                    {src.isOriginalSource ? ' - ориг' : ''}
+                  </p>
+                  <p className="mt-0.5" style={toReactStyle(docFormatting.credit)}>
+                    credit: {extraCleanCredit}
+                  </p>
+                  <p style={toReactStyle(docFormatting.subscribers)}>
+                    {extraSubs}
+                  </p>
+                </React.Fragment>
+              );
+            })}
 
             {selectedFrameUrls.length > 0 && (
               <div className="mt-2.5 flex flex-wrap gap-2">

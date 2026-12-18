@@ -10,7 +10,7 @@ import {
   Loader2,
   Send,
 } from 'lucide-react';
-import type { DocFormattingConfig } from '../types';
+import type { DocFormattingConfig, OriginSourceEntry } from '../types';
 import { copyFormattedDocEntryToClipboard } from '../utils/docClipboard';
 
 interface GoogleDocExportProps {
@@ -26,6 +26,7 @@ interface GoogleDocExportProps {
   isOriginalSource: boolean;
   credit: string;
   subscribers: string;
+  additionalSources?: OriginSourceEntry[];
   docFormatting?: DocFormattingConfig;
   lastExportedDocUrl: string;
   lastExportedMessage: string;
@@ -49,6 +50,7 @@ export const GoogleDocExport: React.FC<GoogleDocExportProps> = ({
   isOriginalSource,
   credit,
   subscribers,
+  additionalSources = [],
   docFormatting,
   lastExportedDocUrl,
   lastExportedMessage,
@@ -69,6 +71,7 @@ export const GoogleDocExport: React.FC<GoogleDocExportProps> = ({
       isOriginal: isOriginalSource,
       credit,
       subscribers: subscribers.trim() || '—',
+      additionalSources,
       formatting: docFormatting,
     });
     if (ok) {

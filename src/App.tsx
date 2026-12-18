@@ -23,6 +23,7 @@ import {
   type CandidateFrame,
   type DocFormattingConfig,
   type FreeReverseSearchLink,
+  type OriginSourceEntry,
   type HealthResponse,
   type HistoryItem,
   type RankedOriginSource,
@@ -96,6 +97,8 @@ export const App: React.FC = () => {
   const [hasSearchedOrigin, setHasSearchedOrigin] = useState(false);
   const [activeOriginUrl, setActiveOriginUrl] = useState('');
   const [activeOriginTitle, setActiveOriginTitle] = useState('');
+  const [selectedOriginUrls, setSelectedOriginUrls] = useState<string[]>([]);
+  const [additionalSources, setAdditionalSources] = useState<OriginSourceEntry[]>([]);
 
   // Editable Fields
   const [nextItemNumber, setNextItemNumber] = useState(1);
@@ -492,6 +495,8 @@ export const App: React.FC = () => {
     setHasSearchedOrigin(false);
     setActiveOriginUrl('');
     setActiveOriginTitle('');
+    setSelectedOriginUrls([]);
+    setAdditionalSources([]);
     setLastExportedMessage('');
     setActiveHistoryId(undefined);
 
@@ -781,6 +786,60 @@ export const App: React.FC = () => {
   );
 
   const handleUseOriginSource = async (source: RankedOriginSource) => {
+    const alreadyIndex = selectedOriginUrls.indexOf(source.url);
+
+    // Toggle OFF if already selected
+    if (alreadyIndex !== -1) {
+      const nextUrls = selectedOriginUrls.filter((u) => u !== source.url);
+      setSelectedOriginUrls(nextUrls);
+
+      if (alreadyIndex === 0) {
+        if (additionalSources.length > 0) {
+          const [promoted, ...rest] = additionalSources;
+          setAdditionalSources(rest);
+          setActiveOriginUrl(promoted.url);
+          setActiveOriginTitle(promoted.title || '');
+          setVideoUrl(promoted.url);
+          setIsOriginalSource(promoted.isOriginalSource);
+          setCredit(promoted.credit);
+          setSubscribers(promoted.subscribers);
+        } else {
+          setActiveOriginUrl('');
+          setActiveOriginTitle('');
+        }
+      } else {
+        setAdditionalSources((prev) => prev.filter((s) => s.url !== source.url));
+      }
+
+      setNotice({
+        type: 'success',
+        text: `Источник ${source.credit} убран из выбранных.`,
+      });
+      return;
+    }
+
+    // Toggle ON as additional source (#2, #3, ...) without overwriting primary player/source
+    if (selectedOriginUrls.length > 0) {
+      setSelectedOriginUrls((prev) => [...prev, source.url]);
+      setAdditionalSources((prev) => [
+        ...prev,
+        {
+          url: source.url,
+          isOriginalSource: true,
+          credit: source.credit,
+          subscribers: source.subscribersFormatted || '',
+          title: source.title,
+        },
+      ]);
+      setNotice({
+        type: 'success',
+        text: `Дополнительный источник ${source.credit} добавлен в итоговый блок.`,
+      });
+      return;
+    }
+
+    // First selected source: populate primary fields AND load into top player
+    setSelectedOriginUrls([source.url]);
     setActiveOriginUrl(source.url);
     setActiveOriginTitle(source.title);
     setVideoUrl(source.url);
@@ -828,6 +887,23 @@ export const App: React.FC = () => {
         type: 'success',
         text: `Выбран источник ${source.credit} — поля ссылки (с пометкой «- ориг») и автора обновлены.`,
       });
+    }
+  };
+
+  const handleUpdateAdditionalSource = (
+    index: number,
+    patch: Partial<OriginSourceEntry>
+  ) => {
+    setAdditionalSources((prev) =>
+      prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item))
+    );
+  };
+
+  const handleRemoveAdditionalSource = (index: number) => {
+    const removed = additionalSources[index];
+    setAdditionalSources((prev) => prev.filter((_, idx) => idx !== index));
+    if (removed) {
+      setSelectedOriginUrls((prev) => prev.filter((u) => u !== removed.url));
     }
   };
 
@@ -909,6 +985,20 @@ export const App: React.FC = () => {
         isOriginalSource,
         credit,
         subscribers,
+        sources: [
+          {
+            videoUrl,
+            isOriginalSource,
+            credit,
+            subscribers,
+          },
+          ...additionalSources.map((s) => ({
+            videoUrl: s.url,
+            isOriginalSource: s.isOriginalSource,
+            credit: s.credit,
+            subscribers: s.subscribers,
+          })),
+        ],
         selectedFrameUrl: selectedFrameUrls[0] || undefined,
         selectedFrameUrls: selectedFrameUrls.slice(0, 2),
       });
@@ -1129,6 +1219,7 @@ export const App: React.FC = () => {
                   itemTitle.replace(/^\d+\)\s*/, '').trim()
               )}
               activeSourceUrl={activeOriginUrl}
+              selectedSourceUrls={selectedOriginUrls}
               onUseSource={handleUseOriginSource}
               onFindOrigin={handleFindOrigin}
               onClearSources={() => {
@@ -1137,6 +1228,8 @@ export const App: React.FC = () => {
                 setHasSearchedOrigin(false);
                 setActiveOriginUrl('');
                 setActiveOriginTitle('');
+                setSelectedOriginUrls([]);
+                setAdditionalSources([]);
               }}
             />
           </div>
@@ -1149,6 +1242,7 @@ export const App: React.FC = () => {
               isOriginalSource={isOriginalSource}
               credit={credit}
               subscribers={subscribers}
+              additionalSources={additionalSources}
               selectedFrameUrls={selectedFrameUrls}
               isGeneratingDesc={isGeneratingDesc}
               docFormatting={docFormatting}
@@ -1158,6 +1252,8 @@ export const App: React.FC = () => {
               onIsOriginalChange={setIsOriginalSource}
               onCreditChange={setCredit}
               onSubscribersChange={setSubscribers}
+              onUpdateAdditionalSource={handleUpdateAdditionalSource}
+              onRemoveAdditionalSource={handleRemoveAdditionalSource}
               onRegenerateDescription={handleGenerateDescription}
             />
 
@@ -1174,6 +1270,7 @@ export const App: React.FC = () => {
               isOriginalSource={isOriginalSource}
               credit={credit}
               subscribers={subscribers}
+              additionalSources={additionalSources}
               docFormatting={docFormatting}
               lastExportedDocUrl={lastExportedDocUrl}
               lastExportedMessage={lastExportedMessage}

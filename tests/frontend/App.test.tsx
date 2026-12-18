@@ -146,6 +146,20 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
                 badgeRu: 'Официальный YouTube',
                 score: 120,
               },
+              {
+                id: 'src-2',
+                title: 'Ember Mug 2 — Instagram Reel',
+                url: 'https://www.instagram.com/p/emberReel/',
+                domain: 'instagram.com',
+                platform: 'Instagram',
+                channelOrAuthor: 'Ember Tech',
+                handle: '@embertech',
+                credit: '@embertech / Instagram',
+                subscribersFormatted: '120K подписчиков',
+                isOfficial: true,
+                badgeRu: 'Instagram',
+                score: 110,
+              },
             ],
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -226,12 +240,19 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     expect(screen.getByLabelText(/Описание \(макс\. 2 предложения\)/i)).toHaveValue('');
     expect(screen.queryByRole('button', { name: /Использовать как источник/i })).not.toBeInTheDocument();
 
-    // 3. Manually trigger Origin Search & apply Official Source
+    // 3. Manually trigger Origin Search & apply multiple Official Sources
     await user.click(screen.getByRole('button', { name: /Найти первоисточник/i }));
-    const useSourceBtn = await screen.findByRole('button', {
+    const useSourceBtns = await screen.findAllByRole('button', {
       name: /Использовать как источник/i,
     });
-    await user.click(useSourceBtn);
+    expect(useSourceBtns).toHaveLength(2);
+    await user.click(useSourceBtns[0]);
+    await user.click(useSourceBtns[1]);
+
+    expect(screen.getByRole('button', { name: /Выбран \(#1\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Выбран \(#2\)/i })).toBeInTheDocument();
+    expect(screen.getByText(/Дополнительный источник #2/i)).toBeInTheDocument();
+    expect(screen.getByText(/credit: @embertech \/ Instagram/i)).toBeInTheDocument();
 
     expect(screen.getByLabelText(/Автор \/ Источник/i)).toHaveValue('@ember / YouTube');
     expect(screen.getByLabelText(/Подписчики/i)).toHaveValue('55K подписчиков');
@@ -255,6 +276,14 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     expect(
       await screen.findByText(/Открыть обновлённый Google Документ/i)
     ).toBeInTheDocument();
+
+    const exportCall = fetchMock.mock.calls.find(([u]) => String(u) === '/api/export-doc');
+    expect(exportCall).toBeDefined();
+    const exportBody = JSON.parse(String(exportCall?.[1]?.body || '{}'));
+    expect(exportBody.sources).toHaveLength(2);
+    expect(exportBody.sources[0].videoUrl).toBe('https://www.youtube.com/watch?v=emberOfficial');
+    expect(exportBody.sources[1].videoUrl).toBe('https://www.instagram.com/p/emberReel/');
+
     // Auto-incremented next item prefix
     expect(titleField).toHaveValue('2) ');
   });

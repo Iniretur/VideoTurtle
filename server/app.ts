@@ -1059,6 +1059,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         isOriginalSource,
         credit,
         subscribers,
+        sources,
         selectedFrameUrl,
         selectedFrameUrls,
       } = (req.body || {}) as Partial<ExportToGoogleDocInput>;
@@ -1079,6 +1080,17 @@ export function createApp(options: CreateAppOptions = {}): Express {
       const targetDoc =
         (docIdOrUrl && docIdOrUrl.trim()) || settings.defaultGoogleDocId || '';
 
+      const sanitizedSources = Array.isArray(sources)
+        ? sources
+            .filter((s) => s && typeof s.videoUrl === 'string' && s.videoUrl.trim())
+            .map((s) => ({
+              videoUrl: s.videoUrl.trim(),
+              isOriginalSource: Boolean(s.isOriginalSource),
+              credit: (s.credit || '').trim(),
+              subscribers: (s.subscribers || '').trim(),
+            }))
+        : undefined;
+
       const exported = await exportDocFn({
         authClient,
         docIdOrUrl: targetDoc,
@@ -1089,6 +1101,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
         isOriginalSource: Boolean(isOriginalSource),
         credit: (credit || '').trim(),
         subscribers: (subscribers || '').trim(),
+        sources:
+          sanitizedSources && sanitizedSources.length > 0
+            ? sanitizedSources
+            : undefined,
         selectedFrameUrl: selectedFrameUrl?.trim() || undefined,
         selectedFrameUrls: Array.isArray(selectedFrameUrls)
           ? selectedFrameUrls.slice(0, 2)

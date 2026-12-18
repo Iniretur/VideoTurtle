@@ -22,6 +22,7 @@ interface OriginResultsProps {
   hasSearched: boolean;
   canFindOrigin?: boolean;
   activeSourceUrl?: string;
+  selectedSourceUrls?: string[];
   onUseSource: (source: RankedOriginSource) => void;
   onFindOrigin?: () => void;
   onClearSources?: () => void;
@@ -89,11 +90,18 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
   hasSearched,
   canFindOrigin = false,
   activeSourceUrl,
+  selectedSourceUrls,
   onUseSource,
   onFindOrigin,
   onClearSources,
 }) => {
   const topTitle = confirmedTitle || sources[0]?.title;
+  const effectiveSelectedUrls =
+    selectedSourceUrls && selectedSourceUrls.length > 0
+      ? selectedSourceUrls
+      : activeSourceUrl
+        ? [activeSourceUrl]
+        : [];
 
   return (
     <section
@@ -126,6 +134,11 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
               <span className="rounded-md bg-canvas-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary">
                 Найдено: {sources.length}
               </span>
+              {effectiveSelectedUrls.length > 0 && (
+                <span className="rounded-md bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">
+                  Выбрано: {effectiveSelectedUrls.length}
+                </span>
+              )}
               {onClearSources && (
                 <button
                   id="btn-clear-origin-sources"
@@ -165,7 +178,8 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
 
           <div className="divide-y divide-canvas-border rounded-lg border border-canvas-border bg-white overflow-hidden">
             {sources.map((src) => {
-              const isApplied = activeSourceUrl === src.url;
+              const selectedIdx = effectiveSelectedUrls.indexOf(src.url);
+              const isApplied = selectedIdx !== -1;
               const pct = src.confidencePercent || 85;
               const thumbUrl = resolvePreviewThumb(src);
 
@@ -232,8 +246,13 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
                           ? 'inline-flex items-center gap-1 rounded-md bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white'
                           : 'vt-btn-secondary py-1 px-2.5 text-xs'
                       }
+                      title={
+                        isApplied
+                          ? 'Нажмите, чтобы убрать этот источник из выбранных'
+                          : 'Добавить источник (можно выбрать несколько)'
+                      }
                     >
-                      {isApplied ? 'Выбран' : 'Использовать как источник'}
+                      {isApplied ? `Выбран (#${selectedIdx + 1})` : 'Использовать как источник'}
                     </button>
                   </div>
                 </div>
