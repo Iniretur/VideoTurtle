@@ -193,6 +193,20 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
         );
       }
 
+      if (url === '/api/upload-frame' && init?.method === 'POST') {
+        return new Response(
+          JSON.stringify({
+            frame: {
+              id: 'uploaded-1',
+              url: '/api/uploads/test-photo.png',
+              label: 'test-photo.png',
+              isCustom: true,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+
       return new Response('{}', { status: 200 });
     });
   });
@@ -352,5 +366,45 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
 
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     expect(await screen.findByRole('button', { name: /Налаштування/i })).toBeInTheDocument();
+  });
+
+  it('does not auto-run origin search or AI description in Screenshots or Product Name modes until manual button click', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await screen.findByText('Google подключен');
+
+    // Mode 3: Product Name
+    await user.click(screen.getByRole('tab', { name: /Поиск по названию продукта/i }));
+    const nameInput = screen.getByLabelText(/Название продукта \/ гаджета/i);
+    await user.type(nameInput, 'Ember Mug 2');
+    await user.click(screen.getByRole('button', { name: /Применить название/i }));
+
+    expect(screen.getByLabelText(/Номер и название пункта/i)).toHaveValue('1) Ember Mug 2');
+    const callsAfterName = fetchMock.mock.calls.map(([u]) => String(u));
+    expect(callsAfterName.some((u) => u.includes('/api/find-origin'))).toBe(false);
+    expect(callsAfterName.some((u) => u.includes('/api/generate-description'))).toBe(false);
+
+    // Mode 2: Screenshots (upload 1 photo + apply)
+    await user.click(screen.getByRole('tab', { name: /Поиск по скриншотам/i }));
+    const fileInput = document.getElementById('analyze-screenshots-file-input') as HTMLInputElement;
+    const file = new File(['dummy'], 'test-photo.png', { type: 'image/png' });
+    await user.upload(fileInput, file);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Применить фото/i })).not.toBeDisabled();
+    });
+    await user.click(screen.getByRole('button', { name: /Применить фото/i }));
+
+    const callsAfterPhoto = fetchMock.mock.calls.map(([u]) => String(u));
+    expect(callsAfterPhoto.some((u) => u.includes('/api/find-origin'))).toBe(false);
+    expect(callsAfterPhoto.some((u) => u.includes('/api/generate-description'))).toBe(false);
+
+    // Manual button in OriginResults triggers /api/find-origin
+    await user.click(screen.getByRole('button', { name: /Найти первоисточник/i }));
+    await waitFor(() => {
+      const callsAfterManual = fetchMock.mock.calls.map(([u]) => String(u));
+      expect(callsAfterManual.some((u) => u.includes('/api/find-origin'))).toBe(true);
+    });
   });
 });

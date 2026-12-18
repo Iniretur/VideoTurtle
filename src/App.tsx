@@ -601,7 +601,7 @@ export const App: React.FC = () => {
     }
   };
 
-  // Mode 2: Search by 1-4 Screenshots
+  // Mode 2: Prepare item from 1-4 Screenshots (origin search & AI description remain manual)
   const handleSearchByScreenshots = async (e: React.FormEvent) => {
     e.preventDefault();
     if (frames.length === 0) {
@@ -612,62 +612,48 @@ export const App: React.FC = () => {
       return;
     }
 
-    setIsAnalyzing(true);
-    setIsSearchingOrigin(true);
     setNotice(null);
+    setOriginSources([]);
+    setFreeVisualLinks([]);
+    setHasSearchedOrigin(false);
+    setActiveOriginUrl('');
+    setActiveOriginTitle('');
+    setSelectedOriginUrls([]);
+    setAdditionalSources([]);
+    setDescription('');
+
     const hint = productNameQuery.trim() || itemTitle.replace(/^\d+\)\s*/, '').trim();
     if (hint) {
       setItemTitle(`${nextItemNumber}) ${hint}`);
     }
 
-    try {
-      const originRes = await apiClient.findOrigin(
-        primaryFrameUrl,
-        hint || 'gadget product',
-        analysis?.description
-      );
-      setOriginSources(originRes.sources);
-      setFreeVisualLinks(originRes.freeVisualLinks || []);
-      setHasSearchedOrigin(true);
-    } catch (err) {
-      setNotice({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Не удалось выполнить поиск по фото.',
-      });
-    } finally {
-      setIsAnalyzing(false);
-      setIsSearchingOrigin(false);
-    }
+    setNotice({
+      type: 'success',
+      text: 'Скриншоты готовы. Нажмите «Найти первоисточник» или «Сгенерировать описание ИИ» при необходимости.',
+    });
   };
 
-  // Mode 3: Search by Product Name
+  // Mode 3: Prepare item from Product Name (origin search & AI description remain manual)
   const handleSearchByName = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = productNameQuery.trim();
     if (!q) return;
 
-    setIsAnalyzing(true);
-    setIsSearchingOrigin(true);
     setNotice(null);
+    setOriginSources([]);
+    setFreeVisualLinks([]);
+    setHasSearchedOrigin(false);
+    setActiveOriginUrl('');
+    setActiveOriginTitle(q);
+    setSelectedOriginUrls([]);
+    setAdditionalSources([]);
+    setDescription('');
     setItemTitle(`${nextItemNumber}) ${q}`);
 
-    try {
-      const originRes = await apiClient.findOrigin(primaryFrameUrl, q);
-      setOriginSources(originRes.sources);
-      setFreeVisualLinks(originRes.freeVisualLinks || []);
-      setHasSearchedOrigin(true);
-      if (originRes.sources[0]) {
-        setActiveOriginTitle(originRes.sources[0].title);
-      }
-    } catch (err) {
-      setNotice({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Ошибка поиска по названию.',
-      });
-    } finally {
-      setIsAnalyzing(false);
-      setIsSearchingOrigin(false);
-    }
+    setNotice({
+      type: 'success',
+      text: `Название «${q}» подставлено в карточку. Нажмите «Найти первоисточник» или «Сгенерировать описание ИИ» при необходимости.`,
+    });
   };
 
   const handleUploadFiles = useCallback(async (fileList: FileList) => {

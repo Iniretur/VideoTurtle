@@ -369,7 +369,7 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
                   ) : (
                     <>
                       <Search className="h-4 w-4" />
-                      <span>Найти продукт по фото</span>
+                      <span>Применить фото</span>
                     </>
                   )}
                 </button>
@@ -409,12 +409,12 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
                 {isAnalyzing ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Поиск...</span>
+                    <span>Применяем...</span>
                   </>
                 ) : (
                   <>
                     <Search className="h-4 w-4" />
-                    <span>Найти источник и описать</span>
+                    <span>Применить название</span>
                   </>
                 )}
               </button>
