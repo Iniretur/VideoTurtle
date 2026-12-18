@@ -238,7 +238,11 @@ export class ConfigManager {
 
     const theme: AppTheme = saved.theme === 'dark' ? 'dark' : 'light';
     const mascot: AppMascot =
-      saved.mascot === 'frog' || saved.mascot === 'seal' ? saved.mascot : 'turtle';
+      saved.mascot === 'frog' ||
+      saved.mascot === 'seal' ||
+      saved.mascot === 'phimosis'
+        ? saved.mascot
+        : 'turtle';
     const language: AppLanguage = saved.language === 'uk' ? 'uk' : 'ru';
     const cursorDefault =
       typeof saved.cursorDefault === 'string' && saved.cursorDefault.trim()

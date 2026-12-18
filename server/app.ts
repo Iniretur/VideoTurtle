@@ -134,6 +134,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   // 2. Settings (GET / POST / Import credentials.json / Test connection)
   app.get('/api/settings', (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
     const settings = configManager.getSettings();
     const baseUrl = getRequestBaseUrl(req, settings.port);
     res.json({

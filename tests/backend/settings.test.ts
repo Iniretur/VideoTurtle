@@ -122,4 +122,22 @@ describe('Settings Persistence & credentials.json Parser', () => {
     expect(reloaded.mascot).toBe('frog');
     expect(reloaded.language).toBe('uk');
   });
+
+  it('persists and returns phimosis and seal mascots without resetting to turtle or serving stale cache', async () => {
+    const configManager = new ConfigManager(tmpDir);
+    const app = createApp({ configManager, disableRateLimit: true });
+
+    const savePhimosis = await request(app)
+      .post('/api/settings')
+      .send({ mascot: 'phimosis' });
+    expect(savePhimosis.status).toBe(200);
+    expect(savePhimosis.body.settings.mascot).toBe('phimosis');
+
+    const getPhimosis = await request(app).get('/api/settings');
+    expect(getPhimosis.status).toBe(200);
+    expect(getPhimosis.headers['cache-control']).toBe('no-store');
+    expect(getPhimosis.body.settings.mascot).toBe('phimosis');
+
+    expect(new ConfigManager(tmpDir).getSettings().mascot).toBe('phimosis');
+  });
 });

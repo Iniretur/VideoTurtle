@@ -6,6 +6,13 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.2.4',
+    date: '18.12.2026',
+    changes: [
+      'Исправлен баг на бэкенде (ConfigManager.getSettings): при чтении config.json и GET /api/settings маскот «phimosis» больше не сбрасывается на «turtle», а отдаётся с заголовком Cache-Control: no-store.',
+    ],
+  },
+  {
     version: '1.2.3',
     date: '18.12.2026',
     changes: [
