@@ -587,37 +587,58 @@ export function createApp(options: CreateAppOptions = {}): Express {
         let pendingResolve = inFlightStreamResolve.get(rawUrl);
         if (!pendingResolve) {
           pendingResolve = (async () => {
+            const attempts: string[][] = [
+              [
+                '--no-playlist',
+                '--no-warnings',
+                '--no-check-certificates',
+                '--user-agent',
+                ua,
+                '-g',
+                '-f',
+                'best[ext=mp4][protocol^=http][protocol!*=m3u8][height<=720]/best[ext=mp4][protocol!*=m3u8]/18/best[protocol!*=m3u8][height<=720]',
+                rawUrl,
+              ],
+              [
+                '--no-playlist',
+                '--no-warnings',
+                '--no-check-certificates',
+                '--user-agent',
+                ua,
+                '--extractor-args',
+                'youtube:player_client=tv_embedded,android,web',
+                '-g',
+                '-f',
+                'best[ext=mp4][protocol^=http][protocol!*=m3u8]/18/best[protocol!*=m3u8]',
+                rawUrl,
+              ],
+            ];
             try {
-              const { stdout } = await execFileAsync(
-                'yt-dlp',
-                [
-                  '--no-playlist',
-                  '--no-warnings',
-                  '--no-check-certificates',
-                  '--user-agent',
-                  ua,
-                  '--extractor-args',
-                  'youtube:player_client=android,web',
-                  '-g',
-                  '-f',
-                  'best[ext=mp4][protocol^=http][protocol!*=m3u8][height<=720]/best[ext=mp4][protocol!*=m3u8]/best[protocol!*=m3u8][height<=720]',
-                  rawUrl,
-                ],
-                { timeout: 10000 }
-              );
-              const candidate =
-                String(stdout || '')
-                  .split(/\r?\n/)
-                  .map((s) => s.trim())
-                  .find((s) => /^https?:\/\//i.test(s) && !/\.m3u8|manifest\.googlevideo\.com/i.test(s)) || '';
-              if (candidate) {
-                videoStreamCache.set(rawUrl, {
-                  streamUrl: candidate,
-                  expiresAt: Date.now() + 15 * 60 * 1000,
-                });
+              for (const args of attempts) {
+                try {
+                  const { stdout } = await execFileAsync('yt-dlp', args, {
+                    timeout: 10000,
+                  });
+                  const candidate =
+                    String(stdout || '')
+                      .split(/\r?\n/)
+                      .map((s) => s.trim())
+                      .find(
+                        (s) =>
+                          /^https?:\/\//i.test(s) &&
+                          !/\.m3u8|manifest\.googlevideo\.com/i.test(s)
+                      ) || '';
+                  if (candidate) {
+                    videoStreamCache.set(rawUrl, {
+                      streamUrl: candidate,
+                      expiresAt: Date.now() + 15 * 60 * 1000,
+                    });
+                    return candidate;
+                  }
+                } catch {
+                  // try next yt-dlp client strategy
+                }
               }
-              return candidate;
-            } catch {
               return '';
             } finally {
               inFlightStreamResolve.delete(rawUrl);
@@ -706,12 +727,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
                 '--no-check-certificates',
                 '--user-agent',
                 ua,
-                '--extractor-args',
-                'youtube:player_client=android,ios,web',
                 '--max-filesize',
                 '45M',
                 '-f',
-                'best[ext=mp4][height<=480]/best[height<=480]/best[ext=mp4]/best',
+                'best[ext=mp4][height<=480]/best[height<=480]/18/best[ext=mp4]/best',
                 '--merge-output-format',
                 'mp4',
                 '-o',

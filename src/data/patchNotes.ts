@@ -6,6 +6,14 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.3.3',
+    date: '18.12.2026',
+    changes: [
+      'Исправлена ошибка 502 Bad Gateway в /api/video-stream: в Docker-образ устанавливается актуальный yt-dlp, добавлен запасной клиент и формат 18 для стабильной загрузки HTML5-потока.',
+      'Исправлена ошибка postMessage origin mismatch в YouTube IFrame API (инициализация YT.Player теперь ждёт загрузки iframe).',
+    ],
+  },
+  {
     version: '1.3.2',
     date: '18.12.2026',
     changes: [

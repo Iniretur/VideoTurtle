@@ -122,6 +122,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
   const [isYtPlaying, setIsYtPlaying] = useState(false);
   const [isCanvasCapturing, setIsCanvasCapturing] = useState(false);
   const [useIframeFallback, setUseIframeFallback] = useState(false);
+  const [isYtIframeLoaded, setIsYtIframeLoaded] = useState(false);
   const [html5RetryKey, setHtml5RetryKey] = useState(0);
   const [html5ErrorMsg, setHtml5ErrorMsg] = useState<string | null>(null);
   const [isHtml5Loading, setIsHtml5Loading] = useState(false);
@@ -142,6 +143,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     setManualTimeInput(initSec !== null ? formatSecondsLabel(initSec) : '');
     setIsYtPlaying(false);
     setUseIframeFallback(false);
+    setIsYtIframeLoaded(false);
     setHtml5RetryKey(0);
     setHtml5ErrorMsg(null);
     setIsHtml5Loading(Boolean(videoUrl));
@@ -173,7 +175,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
 
   // Attach official YouTube IFrame API to track exact paused/scrubbed currentTime
   useEffect(() => {
-    if (!youtubeVideoId || useHtml5Video || typeof window === 'undefined') return;
+    if (!youtubeVideoId || useHtml5Video || !isYtIframeLoaded || typeof window === 'undefined') return;
 
     let pollTimer: ReturnType<typeof setInterval> | null = null;
     let disposed = false;
@@ -238,7 +240,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
       if (pollTimer) clearInterval(pollTimer);
       ytPlayerRef.current = null;
     };
-  }, [youtubeVideoId, useHtml5Video]);
+  }, [youtubeVideoId, useHtml5Video, isYtIframeLoaded]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -702,6 +704,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen
               onLoad={() => {
+                setIsYtIframeLoaded(true);
                 try {
                   iframeRef.current?.contentWindow?.postMessage(
                     JSON.stringify({ event: 'listening', id: 'vt-yt-player', channel: 'widget' }),
@@ -754,6 +757,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
                 type="button"
                 onClick={() => {
                   setHtml5ErrorMsg(null);
+                  setIsYtIframeLoaded(false);
                   setHtml5RetryKey((k) => k + 1);
                   setUseIframeFallback(false);
                 }}

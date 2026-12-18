@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/App';
@@ -577,6 +577,9 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
       />
     );
 
+    const ytIframe = document.getElementById('vt-yt-iframe');
+    if (ytIframe) fireEvent.load(ytIframe);
+
     await user.click(screen.getByRole('button', { name: /Скриншот на Canvas \(YT API\)/i }));
 
     await waitFor(() => {
@@ -776,7 +779,9 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
 
     // Switch to YouTube IFrame player
     await user.click(screen.getByRole('button', { name: /^Встроенный плеер$/i }));
-    expect(container.querySelector('#vt-yt-iframe')).toBeTruthy();
+    const ytIframe = container.querySelector('#vt-yt-iframe') as HTMLIFrameElement;
+    expect(ytIframe).toBeTruthy();
+    fireEvent.load(ytIframe);
 
     // YT.Player should mount on the newly rendered iframe and controls should work
     await waitFor(() => {
