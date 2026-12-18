@@ -512,6 +512,7 @@ export const App: React.FC = () => {
       const cleanTitle = res.parsed.topicHint || res.title || 'Новый продукт';
       const nextTitle = `${nextItemNumber}) ${cleanTitle}`;
       setItemTitle(nextTitle);
+      setDescription('');
       setVideoUrl(res.parsed.timestampedUrl);
       setIsOriginalSource(false);
       setCredit(res.credit);
@@ -526,7 +527,7 @@ export const App: React.FC = () => {
           inputUrl: inputUrl.trim(),
           topicOrTimestamp: effectiveTopicOrTimecode,
           itemTitle: nextTitle,
-          description,
+          description: '',
           videoUrl: res.parsed.timestampedUrl,
           isOriginalSource: false,
           credit: res.credit,
@@ -542,31 +543,6 @@ export const App: React.FC = () => {
           ...prev.filter((i) => i.id !== saved.item.id),
         ]);
       }
-
-      // Automatically search for original sources after video analysis
-      setIsSearchingOrigin(true);
-      apiClient
-        .findOrigin(
-          firstFrame,
-          res.parsed.topicHint || res.title,
-          res.description,
-          {
-            videoTitle: res.title,
-            timestampSeconds: res.parsed.timestampSeconds,
-            formattedTimestamp: res.parsed.formattedTimestamp,
-          }
-        )
-        .then((originRes) => {
-          setOriginSources(originRes.sources);
-          setFreeVisualLinks(originRes.freeVisualLinks || []);
-          setHasSearchedOrigin(true);
-        })
-        .catch(() => {
-          // Non-blocking origin search failure
-        })
-        .finally(() => {
-          setIsSearchingOrigin(false);
-        });
     } catch (err) {
       setNotice({
         type: 'error',
@@ -574,6 +550,49 @@ export const App: React.FC = () => {
       });
     } finally {
       setIsAnalyzing(false);
+    }
+  };
+
+  // Manual Origin Search (triggered by button in OriginResults)
+  const handleFindOrigin = async () => {
+    const cleanItemTitle = itemTitle.replace(/^\d+\)\s*/, '').trim();
+    const queryHint =
+      productNameQuery.trim() ||
+      analysis?.parsed.topicHint ||
+      analysis?.title ||
+      cleanItemTitle;
+
+    if (!primaryFrameUrl && !queryHint) {
+      setNotice({
+        type: 'warning',
+        text: 'Сначала вставьте ссылку и нажмите «Анализировать», загрузите скриншот или введите название.',
+      });
+      return;
+    }
+
+    setIsSearchingOrigin(true);
+    setNotice(null);
+    try {
+      const originRes = await apiClient.findOrigin(
+        primaryFrameUrl || '',
+        queryHint || undefined,
+        analysis?.description,
+        {
+          videoTitle: analysis?.title || cleanItemTitle || undefined,
+          timestampSeconds: analysis?.parsed.timestampSeconds,
+          formattedTimestamp: analysis?.parsed.formattedTimestamp,
+        }
+      );
+      setOriginSources(originRes.sources);
+      setFreeVisualLinks(originRes.freeVisualLinks || []);
+      setHasSearchedOrigin(true);
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Не удалось выполнить поиск первоисточников.',
+      });
+    } finally {
+      setIsSearchingOrigin(false);
     }
   };
 
@@ -1103,8 +1122,15 @@ export const App: React.FC = () => {
               confirmedTitle={activeOriginTitle || analysis?.title}
               isSearching={isSearchingOrigin}
               hasSearched={hasSearchedOrigin}
+              canFindOrigin={Boolean(
+                primaryFrameUrl ||
+                  analysis?.title ||
+                  productNameQuery.trim() ||
+                  itemTitle.replace(/^\d+\)\s*/, '').trim()
+              )}
               activeSourceUrl={activeOriginUrl}
               onUseSource={handleUseOriginSource}
+              onFindOrigin={handleFindOrigin}
               onClearSources={() => {
                 setOriginSources([]);
                 setFreeVisualLinks([]);

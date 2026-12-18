@@ -7,6 +7,7 @@ import {
   Instagram,
   Loader2,
   Rocket,
+  Search,
   Trash2,
   Video,
   Youtube,
@@ -19,8 +20,10 @@ interface OriginResultsProps {
   confirmedTitle?: string;
   isSearching: boolean;
   hasSearched: boolean;
+  canFindOrigin?: boolean;
   activeSourceUrl?: string;
   onUseSource: (source: RankedOriginSource) => void;
+  onFindOrigin?: () => void;
   onClearSources?: () => void;
 }
 
@@ -84,8 +87,10 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
   confirmedTitle,
   isSearching,
   hasSearched,
+  canFindOrigin = false,
   activeSourceUrl,
   onUseSource,
+  onFindOrigin,
   onClearSources,
 }) => {
   const topTitle = confirmedTitle || sources[0]?.title;
@@ -99,25 +104,43 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
         <h2 className="text-sm font-bold text-ink">
           2. Поиск первоисточника (YouTube, Instagram, TikTok, Vimeo, Kickstarter, Web)
         </h2>
-        {sources.length > 0 && (
-          <div className="flex items-center gap-2">
-            <span className="rounded-md bg-canvas-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary">
-              Найдено: {sources.length}
-            </span>
-            {onClearSources && (
-              <button
-                id="btn-clear-origin-sources"
-                type="button"
-                onClick={onClearSources}
-                className="inline-flex items-center gap-1 rounded-md border border-canvas-border px-2 py-0.5 text-xs font-medium text-ink-muted hover:border-red-300 hover:text-red-600"
-                title="Очистить список найденных источников"
-              >
-                <Trash2 className="h-3 w-3" />
-                <span>Очистить</span>
-              </button>
-            )}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {onFindOrigin && (
+            <button
+              id="btn-find-origin"
+              type="button"
+              onClick={onFindOrigin}
+              disabled={isSearching || !canFindOrigin}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isSearching ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Search className="h-3.5 w-3.5" />
+              )}
+              <span>{isSearching ? 'Ищем...' : 'Найти первоисточник'}</span>
+            </button>
+          )}
+          {sources.length > 0 && (
+            <>
+              <span className="rounded-md bg-canvas-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary">
+                Найдено: {sources.length}
+              </span>
+              {onClearSources && (
+                <button
+                  id="btn-clear-origin-sources"
+                  type="button"
+                  onClick={onClearSources}
+                  className="inline-flex items-center gap-1 rounded-md border border-canvas-border px-2 py-0.5 text-xs font-medium text-ink-muted hover:border-red-300 hover:text-red-600"
+                  title="Очистить список найденных источников"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  <span>Очистить</span>
+                </button>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       {isSearching ? (
@@ -128,8 +151,8 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
       ) : sources.length === 0 ? (
         <div className="rounded-lg border border-dashed border-canvas-border bg-canvas/40 px-4 py-6 text-center text-xs text-ink-muted">
           {hasSearched
-            ? 'Автоматически совпадения не найдены. Используйте бесплатный визуальный поиск ниже (Google Lens / Bing Visual Search / Яндекс Картинки).'
-            : 'Выполните анализ видео или поиск по названию/скриншотам выше, чтобы найти оригинальный канал или страницу бренда.'}
+            ? 'Совпадения не найдены. Попробуйте выбрать другой кадр, уточнить название или используйте бесплатный визуальный поиск ниже.'
+            : 'Нажмите «Найти первоисточник» выше, чтобы вручную запустить поиск оригинального канала, соцсетей или сайта бренда.'}
         </div>
       ) : (
         <div className="space-y-2.5">

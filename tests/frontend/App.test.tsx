@@ -219,7 +219,15 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     });
     await user.click(secondFrameBtn);
 
-    // 3. Apply Official Source (auto-fetched during Analyze) & verify it loads into main URL input
+    // Analyze must NOT auto-run origin search or AI description generation
+    const calledUrlsAfterAnalyze = fetchMock.mock.calls.map(([u]) => String(u));
+    expect(calledUrlsAfterAnalyze.some((u) => u.includes('/api/find-origin'))).toBe(false);
+    expect(calledUrlsAfterAnalyze.some((u) => u.includes('/api/generate-description'))).toBe(false);
+    expect(screen.getByLabelText(/Описание \(макс\. 2 предложения\)/i)).toHaveValue('');
+    expect(screen.queryByRole('button', { name: /Использовать как источник/i })).not.toBeInTheDocument();
+
+    // 3. Manually trigger Origin Search & apply Official Source
+    await user.click(screen.getByRole('button', { name: /Найти первоисточник/i }));
     const useSourceBtn = await screen.findByRole('button', {
       name: /Использовать как источник/i,
     });
