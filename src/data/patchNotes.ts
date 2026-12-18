@@ -6,6 +6,13 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.2.8',
+    date: '18.12.2026',
+    changes: [
+      'Добавлена новая тема оформления «Потужная (сине-жёлтая)» в Настройках внешнего вида.',
+    ],
+  },
+  {
     version: '1.2.7',
     date: '18.12.2026',
     changes: [

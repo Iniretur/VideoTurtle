@@ -6,7 +6,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 export type AiProvider = 'gemini' | 'ollama' | 'builtin';
-export type AppTheme = 'light' | 'dark';
+export type AppTheme = 'light' | 'dark' | 'potuzhna';
 export type AppMascot = 'turtle' | 'frog' | 'seal' | 'phimosis';
 export type AppLanguage = 'ru' | 'uk';
 
@@ -236,7 +236,8 @@ export class ConfigManager {
         ? saved.port
         : fallbackPort;
 
-    const theme: AppTheme = saved.theme === 'dark' ? 'dark' : 'light';
+    const theme: AppTheme =
+      saved.theme === 'dark' || saved.theme === 'potuzhna' ? saved.theme : 'light';
     const mascot: AppMascot =
       saved.mascot === 'frog' ||
       saved.mascot === 'seal' ||
@@ -309,7 +310,7 @@ export class ConfigManager {
         : currentEffective.aiProvider;
 
     const nextTheme: AppTheme =
-      patch.theme === 'dark' || patch.theme === 'light'
+      patch.theme === 'dark' || patch.theme === 'potuzhna' || patch.theme === 'light'
         ? patch.theme
         : currentEffective.theme;
 

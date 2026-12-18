@@ -176,6 +176,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.classList.toggle('potuzhna', theme === 'potuzhna');
   }, [theme]);
 
   useEffect(() => {

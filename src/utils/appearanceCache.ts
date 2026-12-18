@@ -19,7 +19,9 @@ export function readAppearanceCache(): CachedAppearance {
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     const out: CachedAppearance = {};
-    if (parsed.theme === 'dark' || parsed.theme === 'light') out.theme = parsed.theme;
+    if (parsed.theme === 'dark' || parsed.theme === 'potuzhna' || parsed.theme === 'light') {
+      out.theme = parsed.theme;
+    }
     if (
       parsed.mascot === 'frog' ||
       parsed.mascot === 'seal' ||

@@ -52,6 +52,7 @@ export interface UiStrings {
   themeLabel: string;
   themeLight: string;
   themeDark: string;
+  themePotuzhna: string;
   mascotLabel: string;
   mascotTurtle: string;
   mascotFrog: string;
@@ -128,6 +129,7 @@ export const UI_STRINGS: Record<AppLanguage, UiStrings> = {
     themeLabel: 'Тема оформления',
     themeLight: 'Светлая',
     themeDark: 'Тёмная',
+    themePotuzhna: 'Потужная (сине-жёлтая)',
     mascotLabel: 'Персонаж (маскот)',
     mascotTurtle: 'Черепашки',
     mascotFrog: 'Лягушки',
@@ -203,6 +205,7 @@ export const UI_STRINGS: Record<AppLanguage, UiStrings> = {
     themeLabel: 'Тема оформлення',
     themeLight: 'Світла',
     themeDark: 'Темна',
+    themePotuzhna: 'Потужна (синьо-жовта)',
     mascotLabel: 'Персонаж (маскот)',
     mascotTurtle: 'Черепашки',
     mascotFrog: 'Жабки',

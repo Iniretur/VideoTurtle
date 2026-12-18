@@ -496,6 +496,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                     >
                       <option value="light">{t.themeLight}</option>
                       <option value="dark">{t.themeDark}</option>
+                      <option value="potuzhna">{t.themePotuzhna}</option>
                     </select>
                   </div>
 

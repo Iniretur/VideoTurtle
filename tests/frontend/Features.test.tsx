@@ -795,4 +795,16 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     expect(videoEl).toBeTruthy();
     expect(videoEl.getAttribute('src')).toContain('&r=1');
   });
+
+  it('switches to Potuzhna (blue & gold) theme in SettingsDrawer and applies html.potuzhna class', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Настройки/i }));
+    const themeSelect = (await screen.findByLabelText(/Тема оформления/i)) as HTMLSelectElement;
+    await user.selectOptions(themeSelect, 'potuzhna');
+
+    expect(document.documentElement.classList.contains('potuzhna')).toBe(true);
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+  });
 });
