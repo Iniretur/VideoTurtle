@@ -798,63 +798,127 @@ export function createApp(options: CreateAppOptions = {}): Express {
       const execFileAsync = promisify(execFile);
 
       configManager.ensureDirectories();
+      const urlHash = crypto.createHash('sha1').update(targetUrl).digest('hex').slice(0, 12);
+      const cacheKey =
+        videoId && /^[a-zA-Z0-9_-]{6,32}$/.test(videoId.trim())
+          ? videoId.trim()
+          : urlHash;
       const id = `capture-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
       const savedName = `${id}.jpg`;
       const outPath = path.join(configManager.uploadsDir, savedName);
 
-      // 1. Fast path: resolve direct stream URL via yt-dlp and extract 1 frame with ffmpeg
-      let streamUrl = '';
-      try {
-        const { stdout } = await execFileAsync(
-          'yt-dlp',
-          [
-            '--no-playlist',
-            '--no-warnings',
-            '--no-check-certificates',
-            '--extractor-args',
-            'youtube:player_client=android,ios,web',
-            '-g',
-            '-f',
-            'bestvideo[height<=1080][ext=mp4]/best[height<=1080][ext=mp4]/best[height<=1080]/best',
-            targetUrl,
-          ],
-          { timeout: 20000 }
-        );
-        streamUrl =
-          String(stdout || '')
-            .split(/\r?\n/)
-            .map((s) => s.trim())
-            .find((s) => /^https?:\/\//i.test(s)) || '';
-      } catch {
-        streamUrl = '';
+      // 0. Instant path: if session-cached MP4 already exists for this videoId or URL, extract frame locally
+      const candidateCachePaths = [
+        path.join(configManager.uploadsDir, `stream-${cacheKey}.mp4`),
+        path.join(configManager.uploadsDir, `stream-${urlHash}.mp4`),
+      ];
+      for (const cachedFile of candidateCachePaths) {
+        if (fs.existsSync(cachedFile) && fs.statSync(cachedFile).size > 10000) {
+          try {
+            await execFileAsync(
+              'ffmpeg',
+              [
+                '-ss',
+                seekSec.toFixed(3),
+                '-i',
+                cachedFile,
+                '-frames:v',
+                '1',
+                '-q:v',
+                '2',
+                '-y',
+                outPath,
+              ],
+              { timeout: 15000 }
+            );
+            if (fs.existsSync(outPath) && fs.statSync(outPath).size >= 1000) {
+              break;
+            }
+          } catch {
+            // Fall through to stream/yt-dlp extraction
+          }
+        }
       }
 
-      if (streamUrl) {
-        try {
-          await execFileAsync(
-            'ffmpeg',
+      // 1. Fast path: reuse or resolve direct stream URL via yt-dlp and extract 1 frame with ffmpeg
+      if (!fs.existsSync(outPath) || fs.statSync(outPath).size < 1000) {
+        const now = Date.now();
+        let streamUrl = '';
+        const cached = videoStreamCache.get(targetUrl);
+        if (cached && cached.expiresAt > now) {
+          streamUrl = cached.streamUrl;
+        } else {
+          const attempts: string[][] = [
             [
-              '-reconnect',
-              '1',
-              '-reconnect_streamed',
-              '1',
-              '-reconnect_delay_max',
-              '2',
-              '-ss',
-              seekSec.toFixed(3),
-              '-i',
-              streamUrl,
-              '-frames:v',
-              '1',
-              '-q:v',
-              '2',
-              '-y',
-              outPath,
+              '--no-playlist',
+              '--no-warnings',
+              '--no-check-certificates',
+              '-g',
+              '-f',
+              'bestvideo[height<=1080][ext=mp4][protocol!*=m3u8]/best[height<=1080][ext=mp4][protocol!*=m3u8]/18/best[protocol!*=m3u8]',
+              targetUrl,
             ],
-            { timeout: 25000 }
-          );
-        } catch {
-          // Fall through to --download-sections fallback below
+            [
+              '--no-playlist',
+              '--no-warnings',
+              '--no-check-certificates',
+              '--extractor-args',
+              'youtube:player_client=tv_embedded,android,web',
+              '-g',
+              '-f',
+              'best[height<=720][ext=mp4][protocol!*=m3u8]/18/best[protocol!*=m3u8]',
+              targetUrl,
+            ],
+          ];
+          for (const args of attempts) {
+            try {
+              const { stdout } = await execFileAsync('yt-dlp', args, { timeout: 15000 });
+              const candidate =
+                String(stdout || '')
+                  .split(/\r?\n/)
+                  .map((s) => s.trim())
+                  .find((s) => /^https?:\/\//i.test(s) && !/\.m3u8/i.test(s)) || '';
+              if (candidate) {
+                streamUrl = candidate;
+                videoStreamCache.set(targetUrl, {
+                  streamUrl: candidate,
+                  expiresAt: Date.now() + 15 * 60 * 1000,
+                });
+                break;
+              }
+            } catch {
+              // try next yt-dlp client strategy
+            }
+          }
+        }
+
+        if (streamUrl) {
+          try {
+            await execFileAsync(
+              'ffmpeg',
+              [
+                '-reconnect',
+                '1',
+                '-reconnect_streamed',
+                '1',
+                '-reconnect_delay_max',
+                '2',
+                '-ss',
+                seekSec.toFixed(3),
+                '-i',
+                streamUrl,
+                '-frames:v',
+                '1',
+                '-q:v',
+                '2',
+                '-y',
+                outPath,
+              ],
+              { timeout: 25000 }
+            );
+          } catch {
+            videoStreamCache.delete(targetUrl);
+          }
         }
       }
 
@@ -870,13 +934,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
               '--no-playlist',
               '--no-warnings',
               '--no-check-certificates',
-              '--extractor-args',
-              'youtube:player_client=android,ios,web',
               '--download-sections',
               `*${clipStart}-${clipEnd}`,
               '--force-keyframes-at-cuts',
               '-f',
-              'best[height<=720][ext=mp4]/best[height<=720]/best',
+              'best[height<=720][ext=mp4]/18/best[height<=720]/best',
               '-o',
               tempClipPath,
               targetUrl,
@@ -902,12 +964,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
               { timeout: 15000 }
             );
           }
-        } catch (clipErr) {
+        } catch {
           if (!fs.existsSync(outPath) || fs.statSync(outPath).size < 1000) {
             res.status(400).json({
-              error: `Не удалось захватить кадр на ${Math.floor(seekSec)}с (${
-                clipErr instanceof Error ? clipErr.message : 'ошибка yt-dlp/ffmpeg'
-              }). Вставьте скриншот через Ctrl+V или загрузите файл.`,
+              error: `Не удалось захватить кадр на ${Math.floor(seekSec)}с. Видео недоступно для yt-dlp — вставьте скриншот через Ctrl+V или загрузите файл.`,
             });
             return;
           }
@@ -924,7 +984,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
       if (!fs.existsSync(outPath) || fs.statSync(outPath).size < 1000) {
         res.status(400).json({
-          error: 'Извлечённый кадр оказался пустым. Вставьте скриншот через Ctrl+V или используйте захват экрана.',
+          error: 'Не удалось извлечь кадр через yt-dlp/ffmpeg. Вставьте скриншот через Ctrl+V или загрузите файл.',
         });
         return;
       }

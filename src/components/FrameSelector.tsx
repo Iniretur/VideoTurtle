@@ -4,7 +4,6 @@ import {
   Check,
   Loader2,
   Maximize2,
-  Monitor,
   Pause,
   Play,
   Plus,
@@ -13,10 +12,6 @@ import {
   X,
 } from 'lucide-react';
 import type { CandidateFrame } from '../types';
-import {
-  captureElementToCanvasDataUrl,
-  captureHtmlVideoToCanvasDataUrl,
-} from '../utils/canvasCapture';
 
 interface FrameSelectorProps {
   frames: CandidateFrame[];
@@ -33,8 +28,6 @@ interface FrameSelectorProps {
   onRemoveFrame: (id: string) => void;
   onUploadFiles: (files: FileList) => void;
   onCaptureCleanFrame: (pausedTimestampSeconds?: number) => void;
-  onCaptureCanvasFrame?: (dataUrl: string, pausedTimestampSeconds?: number) => Promise<void> | void;
-  onCaptureError?: (message: string) => void;
   onGenerateDescription: () => void;
 }
 
@@ -105,22 +98,18 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
   onRemoveFrame,
   onUploadFiles,
   onCaptureCleanFrame,
-  onCaptureCanvasFrame,
-  onCaptureError,
   onGenerateDescription,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const htmlVideoRef = useRef<HTMLVideoElement | null>(null);
   const playerBoxRef = useRef<HTMLDivElement | null>(null);
-  const captureCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const ytPlayerRef = useRef<YtPlayerLike | null>(null);
   const ytCurrentTimeRef = useRef<number | null>(null);
   const [trackedTimeSec, setTrackedTimeSec] = useState<number | null>(null);
   const [videoDurationSec, setVideoDurationSec] = useState<number>(0);
   const [manualTimeInput, setManualTimeInput] = useState<string>('');
   const [isYtPlaying, setIsYtPlaying] = useState(false);
-  const [isCanvasCapturing, setIsCanvasCapturing] = useState(false);
   const [useIframeFallback, setUseIframeFallback] = useState(() =>
     Boolean(youtubeVideoId || vimeoVideoId)
   );
@@ -405,141 +394,24 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     }
   };
 
-  const withTemporaryFullscreen = async <T,>(fn: () => Promise<T>): Promise<T> => {
-    const fsTarget = playerBoxRef.current || htmlVideoRef.current;
-    let enteredFullscreen = false;
-    if (
-      fsTarget &&
-      typeof fsTarget.requestFullscreen === 'function' &&
-      !document.fullscreenElement
-    ) {
+  const handleCaptureClick = () => {
+    if (useHtml5Video && htmlVideoRef.current) {
       try {
-        await fsTarget.requestFullscreen();
-        enteredFullscreen = true;
-        await new Promise((r) => setTimeout(r, 150));
+        htmlVideoRef.current.pause();
       } catch {
-        enteredFullscreen = false;
+        // ignore
       }
-    }
-
-    try {
-      return await fn();
-    } finally {
-      if (
-        enteredFullscreen &&
-        typeof document.exitFullscreen === 'function' &&
-        (document.fullscreenElement || enteredFullscreen)
-      ) {
-        try {
-          await document.exitFullscreen();
-        } catch {
-          // ignore exitFullscreen errors
-        }
-      }
-    }
-  };
-
-  const handleCaptureClick = async () => {
-    // Fast, 100% clean zero-CORS Canvas capture when native HTML5 <video> is ready
-    if (
-      useHtml5Video &&
-      htmlVideoRef.current &&
-      htmlVideoRef.current.readyState >= 2 &&
-      htmlVideoRef.current.videoWidth > 0 &&
-      captureCanvasRef.current &&
-      onCaptureCanvasFrame
-    ) {
-      setIsCanvasCapturing(true);
-      try {
-        await withTemporaryFullscreen(async () => {
-          if (!htmlVideoRef.current || !captureCanvasRef.current) return;
-          htmlVideoRef.current.pause();
-          setIsYtPlaying(false);
-          const exactSeconds = htmlVideoRef.current.currentTime || getExactSeconds();
-          const { dataUrl } = captureHtmlVideoToCanvasDataUrl(
-            htmlVideoRef.current,
-            captureCanvasRef.current
-          );
-          await onCaptureCanvasFrame(dataUrl, exactSeconds);
-        });
-      } catch (err) {
-        onCaptureError?.(
-          err instanceof Error ? err.message : 'Не удалось захватить кадр из видео.'
-        );
-      } finally {
-        setIsCanvasCapturing(false);
-      }
-      return;
-    }
-
-    try {
-      ytPlayerRef.current?.pauseVideo?.();
       setIsYtPlaying(false);
-    } catch {
-      // ignore
+    } else {
+      try {
+        ytPlayerRef.current?.pauseVideo?.();
+        sendYtCommand('pauseVideo');
+        setIsYtPlaying(false);
+      } catch {
+        // ignore
+      }
     }
     onCaptureCleanFrame(getExactSeconds());
-  };
-
-  const handleCaptureCanvasClick = async () => {
-    if (!captureCanvasRef.current || !onCaptureCanvasFrame) return;
-
-    // Direct zero-prompt <canvas> drawImage when HTML5 <video> is loaded
-    if (
-      useHtml5Video &&
-      htmlVideoRef.current &&
-      htmlVideoRef.current.readyState >= 2 &&
-      htmlVideoRef.current.videoWidth > 0
-    ) {
-      setIsCanvasCapturing(true);
-      try {
-        await withTemporaryFullscreen(async () => {
-          if (!htmlVideoRef.current || !captureCanvasRef.current) return;
-          htmlVideoRef.current.pause();
-          setIsYtPlaying(false);
-          const exactSeconds = htmlVideoRef.current.currentTime || getExactSeconds();
-          const { dataUrl } = captureHtmlVideoToCanvasDataUrl(
-            htmlVideoRef.current,
-            captureCanvasRef.current
-          );
-          await onCaptureCanvasFrame(dataUrl, exactSeconds);
-        });
-      } catch (err) {
-        onCaptureError?.(
-          err instanceof Error ? err.message : 'Не удалось перенести кадр на Canvas.'
-        );
-      } finally {
-        setIsCanvasCapturing(false);
-      }
-      return;
-    }
-
-    if (!playerBoxRef.current) return;
-    setIsCanvasCapturing(true);
-    try {
-      await withTemporaryFullscreen(async () => {
-        if (!playerBoxRef.current || !captureCanvasRef.current) return;
-        try {
-          ytPlayerRef.current?.pauseVideo?.();
-          setIsYtPlaying(false);
-        } catch {
-          // ignore if player not ready
-        }
-        await new Promise((r) => setTimeout(r, 120));
-        const exactSeconds = getExactSeconds();
-        const { dataUrl } = await captureElementToCanvasDataUrl(
-          playerBoxRef.current,
-          captureCanvasRef.current
-        );
-        await onCaptureCanvasFrame(dataUrl, exactSeconds);
-      });
-    } catch (err) {
-      onCaptureError?.(
-        err instanceof Error ? err.message : 'Не удалось перенести кадр на Canvas.'
-      );
-    } finally {
-      setIsCanvasCapturing(false);
-    }
   };
 
   const originParam =
@@ -572,10 +444,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
         )}
       </div>
 
-      {/* Hidden HTML Canvas used to capture and export the paused video frame */}
-      <canvas ref={captureCanvasRef} className="hidden" aria-hidden="true" />
-
-      {/* Native HTML5 <video> Player (same-origin stream via /api/video-stream — zero overlays, instant Canvas capture) */}
+      {/* Native HTML5 <video> Player (same-origin stream via /api/video-stream) */}
       {useHtml5Video && (
         <div key={`html5-wrap-${videoUrl}`} className="mb-3 rounded-xl border border-canvas-border bg-canvas/45 p-2.5 space-y-2">
           <div
@@ -840,47 +709,23 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
         </div>
       )}
 
-      {/* Action Buttons: Clean Frame Capture + Canvas Capture + Timecode + Multi-Screenshot Upload */}
+      {/* Action Buttons: Backend Clean Frame Capture + Timecode + Multi-Screenshot Upload */}
       <div className="mb-3.5 flex flex-wrap items-center gap-2">
         <button
           id="btn-capture-clean-frame"
           type="button"
           onClick={handleCaptureClick}
-          disabled={isCapturing || isCanvasCapturing || !canCapture}
+          disabled={isCapturing || !canCapture}
           className="vt-btn-secondary py-1.5 px-3 text-xs"
-          title="Захватить чистый кадр с текущей паузы через Canvas или сервер без элементов интерфейса плеера"
+          title="Захватить чистый кадр с текущей паузы на сервере (yt-dlp + ffmpeg) без элементов интерфейса плеера"
         >
-          {isCapturing || isCanvasCapturing ? (
+          {isCapturing ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
             <Camera className="h-3.5 w-3.5 text-ink-secondary" />
           )}
           <span>Сделать скриншот кадра</span>
         </button>
-
-        {(useHtml5Video || youtubeEmbedUrl || vimeoEmbedUrl) && onCaptureCanvasFrame && (
-          <button
-            id="btn-capture-canvas-frame"
-            type="button"
-            onClick={handleCaptureCanvasClick}
-            disabled={isCanvasCapturing || isUploading}
-            className="vt-btn-secondary py-1.5 px-3 text-xs"
-            title={
-              useHtml5Video
-                ? 'Мгновенный захват чистого кадра с HTML5-видео на Canvas без всплывающих окон'
-                : 'Поставить на паузу через YouTube IFrame API и перенести кадр на HTML Canvas в браузере'
-            }
-          >
-            {isCanvasCapturing ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Monitor className="h-3.5 w-3.5 text-brand-600" />
-            )}
-            <span>
-              {useHtml5Video ? 'Скриншот на Canvas' : 'Скриншот на Canvas (YT API)'}
-            </span>
-          </button>
-        )}
 
         {canCapture && (
           <input

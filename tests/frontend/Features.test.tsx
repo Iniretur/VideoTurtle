@@ -526,40 +526,7 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
       }),
     });
 
-    const stopTrackMock = vi.fn();
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      mediaDevices: {
-        getDisplayMedia: vi.fn().mockResolvedValue({
-          getVideoTracks: () => [{ stop: stopTrackMock }],
-          getTracks: () => [{ stop: stopTrackMock }],
-        }),
-      },
-    });
-
-    const drawImageMock = vi.fn();
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      drawImage: drawImageMock,
-    } as unknown as CanvasRenderingContext2D);
-    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(
-      'data:image/jpeg;base64,ZmFrZWNhbnZhcw=='
-    );
-
-    const origCreateElement = document.createElement.bind(document);
-    const createElSpy = vi.spyOn(document, 'createElement').mockImplementation((tagName: string) => {
-      const el = origCreateElement(tagName);
-      if (tagName.toLowerCase() === 'video') {
-        Object.defineProperty(el, 'videoWidth', { value: 1280, configurable: true });
-        Object.defineProperty(el, 'videoHeight', { value: 720, configurable: true });
-        Object.defineProperty(el, 'play', { value: vi.fn().mockResolvedValue(undefined), configurable: true });
-        setTimeout(() => {
-          el.dispatchEvent(new Event('loadedmetadata'));
-        }, 0);
-      }
-      return el;
-    });
-
-    const onCaptureCanvasFrame = vi.fn().mockResolvedValue(undefined);
+    const onCaptureCleanFrame = vi.fn();
     render(
       <FrameSelector
         frames={[]}
@@ -572,8 +539,7 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
         onToggleSelectFrame={vi.fn()}
         onRemoveFrame={vi.fn()}
         onUploadFiles={vi.fn()}
-        onCaptureCleanFrame={vi.fn()}
-        onCaptureCanvasFrame={onCaptureCanvasFrame}
+        onCaptureCleanFrame={onCaptureCleanFrame}
         onGenerateDescription={vi.fn()}
       />
     );
@@ -581,18 +547,14 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     const ytIframe = document.getElementById('vt-yt-iframe');
     if (ytIframe) fireEvent.load(ytIframe);
 
-    await user.click(screen.getByRole('button', { name: /Скриншот на Canvas \(YT API\)/i }));
-
     await waitFor(() => {
-      expect(pauseVideoMock).toHaveBeenCalled();
-      expect(drawImageMock).toHaveBeenCalled();
-      expect(onCaptureCanvasFrame).toHaveBeenCalledWith(
-        'data:image/jpeg;base64,ZmFrZWNhbnZhcw==',
-        42.5
-      );
-      expect(stopTrackMock).toHaveBeenCalled();
+      expect(window.YT?.Player).toHaveBeenCalled();
     });
-    createElSpy.mockRestore();
+
+    await user.click(screen.getByRole('button', { name: /Сделать скриншот кадра/i }));
+
+    expect(pauseVideoMock).toHaveBeenCalled();
+    expect(onCaptureCleanFrame).toHaveBeenCalledWith(42.5);
   });
 
   it('copies rich HTML with exact Helvetica Neue span styling (no Arial fallback) for Google Docs', async () => {
@@ -646,17 +608,9 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     }
   });
 
-  it('captures clean frame directly from native HTML5 <video> onto Canvas without getDisplayMedia', async () => {
+  it('pauses native HTML5 <video> and calls backend frame capture on "Сделать скриншот кадра"', async () => {
     const user = userEvent.setup();
-    const drawImageMock = vi.fn();
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      drawImage: drawImageMock,
-    } as unknown as CanvasRenderingContext2D);
-    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(
-      'data:image/jpeg;base64,aHRtbDV2aWRlbw=='
-    );
-
-    const onCaptureCanvasFrame = vi.fn().mockResolvedValue(undefined);
+    const onCaptureCleanFrame = vi.fn();
     const { container } = render(
       <FrameSelector
         frames={[]}
@@ -669,8 +623,7 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
         onToggleSelectFrame={vi.fn()}
         onRemoveFrame={vi.fn()}
         onUploadFiles={vi.fn()}
-        onCaptureCleanFrame={vi.fn()}
-        onCaptureCanvasFrame={onCaptureCanvasFrame}
+        onCaptureCleanFrame={onCaptureCleanFrame}
         onGenerateDescription={vi.fn()}
       />
     );
@@ -678,22 +631,13 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
     const videoEl = container.querySelector('#vt-html5-video') as HTMLVideoElement;
     expect(videoEl).toBeTruthy();
-    vi.spyOn(videoEl, 'readyState', 'get').mockReturnValue(4);
-    vi.spyOn(videoEl, 'videoWidth', 'get').mockReturnValue(1280);
-    vi.spyOn(videoEl, 'videoHeight', 'get').mockReturnValue(720);
     vi.spyOn(videoEl, 'currentTime', 'get').mockReturnValue(19.4);
     const pauseSpy = vi.spyOn(videoEl, 'pause').mockImplementation(() => {});
 
-    await user.click(screen.getByRole('button', { name: /Скриншот на Canvas/i }));
+    await user.click(screen.getByRole('button', { name: /Сделать скриншот кадра/i }));
 
-    await waitFor(() => {
-      expect(pauseSpy).toHaveBeenCalled();
-      expect(drawImageMock).toHaveBeenCalledWith(videoEl, 0, 0, 1280, 720);
-      expect(onCaptureCanvasFrame).toHaveBeenCalledWith(
-        'data:image/jpeg;base64,aHRtbDV2aWRlbw==',
-        19.4
-      );
-    });
+    expect(pauseSpy).toHaveBeenCalled();
+    expect(onCaptureCleanFrame).toHaveBeenCalledWith(19.4);
   });
 
   it('supports phimosis mascot with clinic webpage theme, monitor sound, and syringe cursor', async () => {

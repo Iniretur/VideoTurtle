@@ -758,45 +758,6 @@ export const App: React.FC = () => {
     [analysis, inputUrl]
   );
 
-  const handleCaptureCanvasFrame = useCallback(
-    async (dataUrl: string, pausedTimestampSeconds?: number) => {
-      setIsUploadingFrame(true);
-      setNotice(null);
-      try {
-        const sec = Math.max(0, Math.floor(pausedTimestampSeconds ?? 0));
-        const mm = Math.floor(sec / 60);
-        const ss = String(sec % 60).padStart(2, '0');
-        const res = await apiClient.uploadCustomFrame(
-          `youtube-canvas-${mm}m${ss}s.jpg`,
-          dataUrl
-        );
-        const capturedFrame: CandidateFrame = {
-          ...res.frame,
-          label: `Canvas (${mm}:${ss})`,
-        };
-        setFrames((prev) => [capturedFrame, ...prev].slice(0, 4));
-        setSelectedFrameUrls((prev) =>
-          prev.length < 2 ? [...prev, capturedFrame.url] : [capturedFrame.url, prev[1]]
-        );
-        setNotice({
-          type: 'success',
-          text: `Скриншот на ${mm}:${ss} перенесён на HTML Canvas и сохранён в сетку!`,
-        });
-      } catch (err) {
-        setNotice({
-          type: 'error',
-          text:
-            err instanceof Error
-              ? err.message
-              : 'Не удалось сохранить скриншот с Canvas.',
-        });
-      } finally {
-        setIsUploadingFrame(false);
-      }
-    },
-    []
-  );
-
   const handleUseOriginSource = async (source: RankedOriginSource) => {
     const alreadyIndex = selectedOriginUrls.indexOf(source.url);
 
@@ -1213,8 +1174,6 @@ export const App: React.FC = () => {
               onRemoveFrame={handleRemoveFrame}
               onUploadFiles={handleUploadFiles}
               onCaptureCleanFrame={handleCaptureCleanFrame}
-              onCaptureCanvasFrame={handleCaptureCanvasFrame}
-              onCaptureError={(msg) => setNotice({ type: 'error', text: msg })}
               onGenerateDescription={handleGenerateDescription}
             />
 

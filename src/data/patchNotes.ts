@@ -6,6 +6,14 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.3.9',
+    date: '18.12.2026',
+    changes: [
+      'Удалён захват вкладки через getDisplayMedia и полноэкранный трюк: кнопка «Сделать скриншот кадра» теперь всегда извлекает чистый кадр на сервере через yt-dlp + ffmpeg.',
+      'В /api/capture-frame добавлено кэширование по videoId/ссылке на время сессии для быстрого снятия повторных кадров.',
+    ],
+  },
+  {
     version: '1.3.8',
     date: '18.12.2026',
     changes: [

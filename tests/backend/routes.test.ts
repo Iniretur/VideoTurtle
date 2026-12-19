@@ -47,7 +47,7 @@ describe('Mocked Express API Routes (/api/health, /api/analyze, /api/find-origin
 
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
-    expect(res.body.version).toBe('1.3.8');
+    expect(res.body.version).toBe('1.3.9');
     expect(res.body.latestVersion).toBe('1.4.0');
     expect(res.body.updateAvailable).toBe(true);
     expect(res.body.releaseNotes).toContain('Добавлена новая функция');

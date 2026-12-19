@@ -189,51 +189,33 @@ describe('Video Player & Frame Capture Comprehensive Suite (FrameSelector)', () 
     );
   });
 
-  it('captures clean frame via Canvas on "Сделать скриншот кадра" when HTML5 video is ready, and via server in iframe mode', async () => {
+  it('captures clean frame via backend on "Сделать скриншот кадра" in HTML5 and iframe modes without getDisplayMedia or fullscreen', async () => {
     const user = userEvent.setup();
-    const drawImageMock = vi.fn();
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      drawImage: drawImageMock,
-    } as unknown as CanvasRenderingContext2D);
-    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(
-      'data:image/jpeg;base64,Y2xlYW4='
-    );
-
-    const onCaptureCanvasFrame = vi.fn().mockResolvedValue(undefined);
     const onCaptureCleanFrame = vi.fn();
 
     const { container, rerender } = render(
       <FrameSelector
         {...baseProps}
-        onCaptureCanvasFrame={onCaptureCanvasFrame}
         onCaptureCleanFrame={onCaptureCleanFrame}
       />
     );
 
     await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
     const video = container.querySelector('#vt-html5-video') as HTMLVideoElement;
-    vi.spyOn(video, 'readyState', 'get').mockReturnValue(4);
-    vi.spyOn(video, 'videoWidth', 'get').mockReturnValue(1280);
-    vi.spyOn(video, 'videoHeight', 'get').mockReturnValue(720);
     vi.spyOn(video, 'currentTime', 'get').mockReturnValue(33.2);
-    vi.spyOn(video, 'pause').mockImplementation(() => {});
+    const pauseSpy = vi.spyOn(video, 'pause').mockImplementation(() => {});
 
     await user.click(screen.getByRole('button', { name: /Сделать скриншот кадра/i }));
-    await waitFor(() => {
-      expect(onCaptureCanvasFrame).toHaveBeenCalledWith(
-        'data:image/jpeg;base64,Y2xlYW4=',
-        33.2
-      );
-    });
+    expect(pauseSpy).toHaveBeenCalled();
+    expect(onCaptureCleanFrame).toHaveBeenCalledWith(33.2);
 
-    // In iframe-only mode, "Сделать скриншот кадра" uses server capture with manual timecode
+    // In iframe-only mode, "Сделать скриншот кадра" uses backend capture with manual timecode
     rerender(
       <FrameSelector
         {...baseProps}
         videoUrl={undefined}
         youtubeVideoId="dQw4w9WgXcQ"
         urlTimestampSeconds={125}
-        onCaptureCanvasFrame={onCaptureCanvasFrame}
         onCaptureCleanFrame={onCaptureCleanFrame}
       />
     );
@@ -263,54 +245,5 @@ describe('Video Player & Frame Capture Comprehensive Suite (FrameSelector)', () 
 
     expect(container.querySelector('#vt-yt-iframe')).toBeInTheDocument();
     expect(container.querySelector('#vt-html5-video')).not.toBeInTheDocument();
-  });
-
-  it('opens fullscreen before capturing screenshot and exits fullscreen afterwards', async () => {
-    const user = userEvent.setup();
-    const order: string[] = [];
-
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-      drawImage: vi.fn(() => order.push('capture')),
-    } as unknown as CanvasRenderingContext2D);
-    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(
-      'data:image/jpeg;base64,ZnVsbHNjcmVlbg=='
-    );
-
-    const onCaptureCanvasFrame = vi.fn().mockResolvedValue(undefined);
-    const { container } = render(
-      <FrameSelector {...baseProps} onCaptureCanvasFrame={onCaptureCanvasFrame} />
-    );
-
-    await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
-    const videoEl = container.querySelector('#vt-html5-video') as HTMLVideoElement;
-    const playerBox = videoEl.parentElement as HTMLElement;
-    Object.defineProperty(videoEl, 'readyState', { value: 4, configurable: true });
-    Object.defineProperty(videoEl, 'videoWidth', { value: 1280, configurable: true });
-    Object.defineProperty(videoEl, 'videoHeight', { value: 720, configurable: true });
-    Object.defineProperty(videoEl, 'currentTime', { value: 10, configurable: true });
-
-    let fsEl: Element | null = null;
-    Object.defineProperty(document, 'fullscreenElement', {
-      get: () => fsEl,
-      configurable: true,
-    });
-    playerBox.requestFullscreen = vi.fn(async () => {
-      fsEl = playerBox;
-      order.push('enterFullscreen');
-    });
-    document.exitFullscreen = vi.fn(async () => {
-      fsEl = null;
-      order.push('exitFullscreen');
-    });
-
-    await user.click(screen.getByRole('button', { name: /Скриншот на Canvas/i }));
-
-    await waitFor(() => {
-      expect(order).toEqual(['enterFullscreen', 'capture', 'exitFullscreen']);
-      expect(onCaptureCanvasFrame).toHaveBeenCalledWith(
-        'data:image/jpeg;base64,ZnVsbHNjcmVlbg==',
-        10
-      );
-    });
   });
 });
