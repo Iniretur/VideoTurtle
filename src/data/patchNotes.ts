@@ -6,6 +6,13 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.3.15',
+    date: '19.12.2026',
+    changes: [
+      'В заголовок блока «1. Визуальный кадр и мульти-ракурс» добавлена кнопка «Сбросить плеер» — убирает текущее видео из плеера и очищает выбранные кадры.',
+    ],
+  },
+  {
     version: '1.3.14',
     date: '19.12.2026',
     changes: [

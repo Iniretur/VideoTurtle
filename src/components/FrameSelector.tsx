@@ -7,6 +7,7 @@ import {
   Pause,
   Play,
   Plus,
+  RotateCcw,
   Sparkles,
   Upload,
   X,
@@ -29,6 +30,7 @@ interface FrameSelectorProps {
   onUploadFiles: (files: FileList) => void;
   onCaptureCleanFrame: (pausedTimestampSeconds?: number) => void;
   onGenerateDescription: () => void;
+  onResetPlayer?: () => void;
 }
 
 const SLOT_LABELS = [
@@ -99,6 +101,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
   onUploadFiles,
   onCaptureCleanFrame,
   onGenerateDescription,
+  onResetPlayer,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -525,12 +528,41 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
         <h2 className="text-sm font-bold text-ink">
           1. Визуальный кадр и мульти-ракурс (1–4 скриншота)
         </h2>
-        {trackedTimeSec !== null && (useHtml5Video || youtubeEmbedUrl || vimeoEmbedUrl) && (
-          <span className="rounded-md bg-canvas-subtle px-2 py-0.5 font-mono text-xs font-medium text-ink-secondary">
-            Пауза: {formatSecondsLabel(trackedTimeSec)}
-            {videoDurationSec > 0 ? ` / ${formatSecondsLabel(videoDurationSec)}` : ''}
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {trackedTimeSec !== null && (useHtml5Video || youtubeEmbedUrl || vimeoEmbedUrl) && (
+            <span className="rounded-md bg-canvas-subtle px-2 py-0.5 font-mono text-xs font-medium text-ink-secondary">
+              Пауза: {formatSecondsLabel(trackedTimeSec)}
+              {videoDurationSec > 0 ? ` / ${formatSecondsLabel(videoDurationSec)}` : ''}
+            </span>
+          )}
+          {(useHtml5Video || youtubeEmbedUrl || vimeoEmbedUrl || frames.length > 0) && (
+            <button
+              id="btn-reset-player"
+              type="button"
+              onClick={() => {
+                if (htmlVideoRef.current) {
+                  htmlVideoRef.current.pause();
+                }
+                pendingHtml5SeekRef.current = null;
+                ytCurrentTimeRef.current = null;
+                setTrackedTimeSec(null);
+                setManualTimeInput('');
+                setIsYtPlaying(false);
+                setHtml5ErrorMsg(null);
+                setHtml5FallbackLog(null);
+                setCopiedFallbackLog(false);
+                setIsHtml5Loading(false);
+                setVideoDurationSec(0);
+                onResetPlayer?.();
+              }}
+              className="inline-flex items-center gap-1 rounded-md border border-canvas-border bg-white px-2 py-1 text-[11px] font-medium text-ink-secondary hover:border-red-400 hover:text-red-600 dark:bg-canvas-subtle"
+              title="Убрать текущее видео из плеера и очистить кадры"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Сбросить плеер</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Native HTML5 <video> Player (same-origin stream via /api/video-stream) */}

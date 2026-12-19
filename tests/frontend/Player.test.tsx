@@ -307,4 +307,21 @@ describe('Video Player & Frame Capture Comprehensive Suite (FrameSelector)', () 
     expect(warnSpy).toHaveBeenCalled();
     warnSpy.mockRestore();
   });
+
+  it('resets player and invokes onResetPlayer when clicking "Сбросить плеер" in Section 1', async () => {
+    const user = userEvent.setup();
+    const onResetPlayer = vi.fn();
+    const { container } = render(
+      <FrameSelector
+        {...baseProps}
+        urlTimestampSeconds={30}
+        onResetPlayer={onResetPlayer}
+      />
+    );
+
+    const resetBtn = container.querySelector('#btn-reset-player') as HTMLButtonElement;
+    expect(resetBtn).toBeInTheDocument();
+    await user.click(resetBtn);
+    expect(onResetPlayer).toHaveBeenCalledTimes(1);
+  });
 });

@@ -1353,6 +1353,12 @@ export const App: React.FC = () => {
               onUploadFiles={handleUploadFiles}
               onCaptureCleanFrame={handleCaptureCleanFrame}
               onGenerateDescription={handleGenerateDescription}
+              onResetPlayer={() => {
+                setAnalysis(null);
+                setInputUrl('');
+                setFrames([]);
+                setSelectedFrameUrls([]);
+              }}
             />
 
             <OriginResults
