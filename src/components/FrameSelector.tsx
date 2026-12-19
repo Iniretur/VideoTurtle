@@ -106,6 +106,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
   const playerBoxRef = useRef<HTMLDivElement | null>(null);
   const ytPlayerRef = useRef<YtPlayerLike | null>(null);
   const ytCurrentTimeRef = useRef<number | null>(null);
+  const pendingHtml5SeekRef = useRef<number | null>(null);
   const [trackedTimeSec, setTrackedTimeSec] = useState<number | null>(null);
   const [videoDurationSec, setVideoDurationSec] = useState<number>(0);
   const [manualTimeInput, setManualTimeInput] = useState<string>('');
@@ -116,6 +117,8 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
   const [isYtIframeLoaded, setIsYtIframeLoaded] = useState(false);
   const [html5RetryKey, setHtml5RetryKey] = useState(0);
   const [html5ErrorMsg, setHtml5ErrorMsg] = useState<string | null>(null);
+  const [html5FallbackLog, setHtml5FallbackLog] = useState<string | null>(null);
+  const [copiedFallbackLog, setCopiedFallbackLog] = useState(false);
   const [isHtml5Loading, setIsHtml5Loading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -127,9 +130,66 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
       }`
     : '';
 
+  const buildHtml5FallbackLog = useCallback(
+    (reason: string, videoEl: HTMLVideoElement | null, extraDetail?: string) => {
+      const errCode = videoEl?.error?.code;
+      const errName =
+        errCode === 1
+          ? 'MEDIA_ERR_ABORTED (1)'
+          : errCode === 2
+            ? 'MEDIA_ERR_NETWORK (2)'
+            : errCode === 3
+              ? 'MEDIA_ERR_DECODE (3)'
+              : errCode === 4
+                ? 'MEDIA_ERR_SRC_NOT_SUPPORTED (4)'
+                : errCode !== undefined
+                  ? `CODE_${errCode}`
+                  : 'NONE';
+      const lines = [
+        `[${new Date().toISOString()}] HTML5 -> YouTube fallback`,
+        `Причина: ${reason}`,
+        `MediaError: ${errName}${videoEl?.error?.message ? ` — ${videoEl.error.message}` : ''}`,
+        `readyState: ${videoEl?.readyState ?? 'n/a'}, networkState: ${videoEl?.networkState ?? 'n/a'}`,
+        `Таймкод: ${typeof urlTimestampSeconds === 'number' ? `${urlTimestampSeconds}s` : 'none'}`,
+        `Поток: ${html5StreamSrc || videoUrl || 'none'}`,
+      ];
+      if (extraDetail) {
+        lines.push(`Детали сервера: ${extraDetail}`);
+      }
+      const formatted = lines.join('\n');
+      console.warn('[VideoTurtle HTML5 Fallback]\n' + formatted);
+      return formatted;
+    },
+    [html5StreamSrc, urlTimestampSeconds, videoUrl]
+  );
+
+  const applyPendingHtml5Seek = useCallback((v: HTMLVideoElement | null) => {
+    const target = pendingHtml5SeekRef.current;
+    if (!v || target === null || !Number.isFinite(target) || target <= 0) return;
+    const clamped =
+      Number.isFinite(v.duration) && v.duration > 0
+        ? Math.min(target, Math.max(0, v.duration - 0.1))
+        : target;
+    if (Math.abs(v.currentTime - clamped) > 0.4) {
+      try {
+        v.currentTime = clamped;
+      } catch {
+        // Ignore if browser rejects seek before metadata
+      }
+    }
+    ytCurrentTimeRef.current = clamped;
+    setTrackedTimeSec(clamped);
+    setManualTimeInput(formatSecondsLabel(clamped));
+    if (v.readyState >= 2 && Math.abs(v.currentTime - clamped) <= 0.8) {
+      pendingHtml5SeekRef.current = null;
+    }
+  }, []);
+
+  // Reset player state only when the video itself changes
   useEffect(() => {
     const initSec = typeof urlTimestampSeconds === 'number' ? urlTimestampSeconds : null;
     ytCurrentTimeRef.current = initSec;
+    pendingHtml5SeekRef.current = initSec !== null && initSec > 0 ? initSec : null;
     setTrackedTimeSec(initSec);
     setManualTimeInput(initSec !== null ? formatSecondsLabel(initSec) : '');
     setIsYtPlaying(false);
@@ -138,9 +198,33 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     setIsYtIframeLoaded(false);
     setHtml5RetryKey(0);
     setHtml5ErrorMsg(null);
+    setHtml5FallbackLog(null);
+    setCopiedFallbackLog(false);
     setIsHtml5Loading(Boolean(videoUrl && !shouldDefaultToEmbed));
     setVideoDurationSec(0);
-  }, [youtubeVideoId, vimeoVideoId, videoUrl, urlTimestampSeconds]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [youtubeVideoId, vimeoVideoId, videoUrl]);
+
+  // Sync manual/URL timestamp changes without resetting active player mode
+  useEffect(() => {
+    if (typeof urlTimestampSeconds !== 'number' || !Number.isFinite(urlTimestampSeconds)) {
+      return;
+    }
+    ytCurrentTimeRef.current = urlTimestampSeconds;
+    pendingHtml5SeekRef.current = urlTimestampSeconds > 0 ? urlTimestampSeconds : null;
+    setTrackedTimeSec(urlTimestampSeconds);
+    setManualTimeInput(formatSecondsLabel(urlTimestampSeconds));
+
+    if (useHtml5Video && htmlVideoRef.current && htmlVideoRef.current.readyState >= 1) {
+      applyPendingHtml5Seek(htmlVideoRef.current);
+    } else if (!useHtml5Video && ytPlayerRef.current?.seekTo) {
+      try {
+        ytPlayerRef.current.seekTo(urlTimestampSeconds, true);
+      } catch {
+        // ignore if iframe not ready yet
+      }
+    }
+  }, [urlTimestampSeconds, useHtml5Video, applyPendingHtml5Seek]);
 
   // Prevent infinite loading spinner: fast-fallback to YouTube/Vimeo iframe if HTML5 stream stalls > 3.5s
   useEffect(() => {
@@ -155,6 +239,11 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
         return;
       }
       setIsHtml5Loading(false);
+      const logText = buildHtml5FallbackLog(
+        'Превышено время ожидания загрузки HTML5-потока (3.5 сек)',
+        htmlVideoRef.current
+      );
+      setHtml5FallbackLog(logText);
       if (youtubeVideoId || vimeoVideoId) {
         setHtml5ErrorMsg('HTML5-поток не ответил за 3.5 сек — мгновенно возвращён встроенный плеер.');
         setUseIframeFallback(true);
@@ -163,7 +252,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
       }
     }, 3500);
     return () => clearTimeout(timer);
-  }, [useHtml5Video, isHtml5Loading, youtubeVideoId, vimeoVideoId]);
+  }, [useHtml5Video, isHtml5Loading, youtubeVideoId, vimeoVideoId, buildHtml5FallbackLog]);
 
   // Attach official YouTube IFrame API to track exact paused/scrubbed currentTime
   useEffect(() => {
@@ -498,35 +587,85 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
                 if (Number.isFinite(v.duration) && v.duration > 0) {
                   setVideoDurationSec(v.duration);
                 }
-                if (typeof urlTimestampSeconds === 'number' && urlTimestampSeconds > 0) {
-                  v.currentTime = urlTimestampSeconds;
-                  setTrackedTimeSec(urlTimestampSeconds);
-                  setManualTimeInput(formatSecondsLabel(urlTimestampSeconds));
-                }
+                applyPendingHtml5Seek(v);
               }}
-              onLoadedData={() => setIsHtml5Loading(false)}
-              onCanPlay={() => setIsHtml5Loading(false)}
+              onLoadedData={() => {
+                setIsHtml5Loading(false);
+                applyPendingHtml5Seek(htmlVideoRef.current);
+              }}
+              onCanPlay={() => {
+                setIsHtml5Loading(false);
+                applyPendingHtml5Seek(htmlVideoRef.current);
+              }}
               onCanPlayThrough={() => setIsHtml5Loading(false)}
-              onPlaying={() => setIsHtml5Loading(false)}
-              onSeeked={() => setIsHtml5Loading(false)}
+              onPlaying={() => {
+                setIsHtml5Loading(false);
+                applyPendingHtml5Seek(htmlVideoRef.current);
+              }}
+              onSeeked={() => {
+                setIsHtml5Loading(false);
+                const v = htmlVideoRef.current;
+                if (!v) return;
+                const pending = pendingHtml5SeekRef.current;
+                if (pending !== null && Math.abs(v.currentTime - pending) <= 1) {
+                  pendingHtml5SeekRef.current = null;
+                }
+                ytCurrentTimeRef.current = v.currentTime;
+                setTrackedTimeSec(v.currentTime);
+                setManualTimeInput(formatSecondsLabel(v.currentTime));
+              }}
               onTimeUpdate={() => {
                 const v = htmlVideoRef.current;
                 if (!v) return;
                 if (v.readyState >= 2) setIsHtml5Loading(false);
+                const pending = pendingHtml5SeekRef.current;
+                if (pending !== null && pending > 0 && Math.abs(v.currentTime - pending) > 1) {
+                  if (v.readyState >= 2) {
+                    applyPendingHtml5Seek(v);
+                  }
+                  return;
+                }
                 ytCurrentTimeRef.current = v.currentTime;
                 setTrackedTimeSec(v.currentTime);
                 setManualTimeInput(formatSecondsLabel(v.currentTime));
               }}
               onPlay={() => {
                 setIsHtml5Loading(false);
+                applyPendingHtml5Seek(htmlVideoRef.current);
                 setIsYtPlaying(true);
               }}
               onPause={() => setIsYtPlaying(false)}
               onError={() => {
+                const v = htmlVideoRef.current;
                 setIsHtml5Loading(false);
+                const baseLog = buildHtml5FallbackLog(
+                  'Ошибка загрузки или декодирования HTML5-видеопотока',
+                  v
+                );
+                setHtml5FallbackLog(baseLog);
+                setCopiedFallbackLog(false);
                 if (youtubeEmbedUrl || vimeoEmbedUrl) {
                   setHtml5ErrorMsg('HTML5-поток недоступен для этого ролика — открыт YouTube-плеер.');
                   setUseIframeFallback(true);
+                } else {
+                  setHtml5ErrorMsg('Ошибка загрузки HTML5-потока. Подробности ниже.');
+                }
+                if (html5StreamSrc && typeof fetch === 'function') {
+                  void fetch(html5StreamSrc, { headers: { Range: 'bytes=0-0' } })
+                    .then(async (resp) => {
+                      if (!resp.ok) {
+                        const body = await resp.text().catch(() => '');
+                        const detail = `HTTP ${resp.status} ${resp.statusText}${body ? ` — ${body.slice(0, 220)}` : ''}`;
+                        setHtml5FallbackLog(
+                          buildHtml5FallbackLog(
+                            'Ошибка загрузки или декодирования HTML5-видеопотока',
+                            v,
+                            detail
+                          )
+                        );
+                      }
+                    })
+                    .catch(() => undefined);
                 }
               }}
               className="h-full w-full cursor-pointer object-contain"
@@ -671,7 +810,16 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
                 id="btn-switch-html5-player"
                 type="button"
                 onClick={() => {
+                  const resumeSec = getExactSeconds();
+                  pendingHtml5SeekRef.current =
+                    resumeSec > 0
+                      ? resumeSec
+                      : typeof urlTimestampSeconds === 'number' && urlTimestampSeconds > 0
+                        ? urlTimestampSeconds
+                        : null;
                   setHtml5ErrorMsg(null);
+                  setHtml5FallbackLog(null);
+                  setCopiedFallbackLog(false);
                   setIsYtIframeLoaded(false);
                   setHtml5RetryKey((k) => k + 1);
                   setIsHtml5Loading(true);
@@ -683,10 +831,40 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
               </button>
             )}
           </div>
-          {html5ErrorMsg && (
-            <p className="text-[11px] text-amber-600 dark:text-amber-400">
-              {html5ErrorMsg}
-            </p>
+          {(html5ErrorMsg || html5FallbackLog) && (
+            <div
+              id="html5-fallback-log-box"
+              className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2 text-[11px] text-amber-800 dark:text-amber-200 space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium">
+                  {html5ErrorMsg || 'HTML5-плеер переключён на встроенный YouTube-плеер.'}
+                </span>
+                {html5FallbackLog && (
+                  <button
+                    id="btn-copy-player-log"
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(html5FallbackLog);
+                        setCopiedFallbackLog(true);
+                        setTimeout(() => setCopiedFallbackLog(false), 2000);
+                      } catch {
+                        // ignore clipboard errors in restricted contexts
+                      }
+                    }}
+                    className="shrink-0 rounded border border-amber-500/40 bg-white/80 px-2 py-0.5 text-[10px] font-medium text-amber-900 hover:bg-white dark:bg-black/30 dark:text-amber-100"
+                  >
+                    {copiedFallbackLog ? 'Скопировано!' : 'Копировать лог'}
+                  </button>
+                )}
+              </div>
+              {html5FallbackLog && (
+                <pre className="max-h-24 overflow-auto whitespace-pre-wrap break-all rounded bg-black/5 p-1.5 font-mono text-[10px] leading-relaxed dark:bg-black/30">
+                  {html5FallbackLog}
+                </pre>
+              )}
+            </div>
           )}
         </div>
       )}

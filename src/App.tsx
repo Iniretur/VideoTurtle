@@ -43,6 +43,55 @@ interface ToastNotice {
   text: string;
 }
 
+function parseTimeTokenToSeconds(raw: string): number | undefined {
+  const s = raw.trim();
+  if (!s) return undefined;
+  if (/^\d+(?:\.\d+)?s?$/i.test(s)) {
+    const n = Number(s.replace(/s$/i, ''));
+    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : undefined;
+  }
+  if (/^\d{1,2}:\d{2}(?::\d{2})?$/.test(s)) {
+    const parts = s.split(':').map(Number);
+    if (parts.some((n) => !Number.isFinite(n) || n < 0)) return undefined;
+    if (parts.length === 2) return parts[0] * 60 + parts[1];
+    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  }
+  const hms = s.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i);
+  if (hms && (hms[1] || hms[2] || hms[3])) {
+    return (
+      Number(hms[1] || 0) * 3600 +
+      Number(hms[2] || 0) * 60 +
+      Number(hms[3] || 0)
+    );
+  }
+  return undefined;
+}
+
+function parseClientTimestampSeconds(
+  topicOrTimestamp: string,
+  inputUrl: string,
+  analyzedTimestamp?: number
+): number | undefined {
+  const manual = parseTimeTokenToSeconds(topicOrTimestamp);
+  if (manual !== undefined) return manual;
+
+  if (typeof analyzedTimestamp === 'number' && Number.isFinite(analyzedTimestamp) && analyzedTimestamp >= 0) {
+    return analyzedTimestamp;
+  }
+
+  try {
+    const u = new URL(inputUrl.trim());
+    const tParam = u.searchParams.get('t') || u.searchParams.get('start');
+    if (tParam) {
+      const parsed = parseTimeTokenToSeconds(tParam);
+      if (parsed !== undefined) return parsed;
+    }
+  } catch {
+    // ignore invalid partial URL
+  }
+  return undefined;
+}
+
 export const App: React.FC = () => {
   const initialCache = readAppearanceCache();
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -1290,7 +1339,11 @@ export const App: React.FC = () => {
                   ? analysis?.parsed.normalizedUrl || inputUrl.trim() || undefined
                   : undefined
               }
-              urlTimestampSeconds={analysis?.parsed.timestampSeconds}
+              urlTimestampSeconds={parseClientTimestampSeconds(
+                topicOrTimestamp,
+                inputUrl,
+                analysis?.parsed.timestampSeconds
+              )}
               urlFormattedTimestamp={analysis?.parsed.formattedTimestamp}
               isUploading={isUploadingFrame}
               isCapturing={isCapturingFrame}

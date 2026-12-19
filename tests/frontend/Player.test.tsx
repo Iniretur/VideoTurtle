@@ -246,4 +246,65 @@ describe('Video Player & Frame Capture Comprehensive Suite (FrameSelector)', () 
     expect(container.querySelector('#vt-yt-iframe')).toBeInTheDocument();
     expect(container.querySelector('#vt-html5-video')).not.toBeInTheDocument();
   });
+
+  it('preserves urlTimestampSeconds in HTML5 player and ignores early 0:00 timeUpdate before seek completes', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <FrameSelector
+        {...baseProps}
+        urlTimestampSeconds={75}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
+    const video = container.querySelector('#vt-html5-video') as HTMLVideoElement;
+    expect(video).toBeInTheDocument();
+
+    let currentTimeVal = 0;
+    Object.defineProperty(video, 'readyState', { value: 3, configurable: true });
+    Object.defineProperty(video, 'duration', { value: 300, configurable: true });
+    Object.defineProperty(video, 'currentTime', {
+      get: () => currentTimeVal,
+      set: (val: number) => {
+        currentTimeVal = val;
+      },
+      configurable: true,
+    });
+
+    // Early timeUpdate at 0 before seek completes should not wipe the target timestamp
+    fireEvent.timeUpdate(video);
+    const timeInput = container.querySelector('#input-capture-timecode') as HTMLInputElement;
+    expect(timeInput.value).toBe('1:15');
+    expect(currentTimeVal).toBe(75);
+  });
+
+  it('shows copyable diagnostic fallback logs when HTML5 player crashes and falls back to YouTube', async () => {
+    const user = userEvent.setup();
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { container } = render(
+      <FrameSelector
+        {...baseProps}
+        urlTimestampSeconds={42}
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
+    const video = container.querySelector('#vt-html5-video') as HTMLVideoElement;
+    Object.defineProperty(video, 'error', {
+      value: { code: 4, message: 'Format error' },
+      configurable: true,
+    });
+
+    fireEvent.error(video);
+
+    // Falls back to YouTube iframe and displays diagnostic log box with copy button
+    expect(container.querySelector('#vt-yt-iframe')).toBeInTheDocument();
+    const logBox = container.querySelector('#html5-fallback-log-box');
+    expect(logBox).toBeInTheDocument();
+    expect(logBox?.textContent).toContain('MEDIA_ERR_SRC_NOT_SUPPORTED (4)');
+    expect(logBox?.textContent).toContain('42s');
+    expect(container.querySelector('#btn-copy-player-log')).toBeInTheDocument();
+    expect(warnSpy).toHaveBeenCalled();
+    warnSpy.mockRestore();
+  });
 });
