@@ -116,3 +116,53 @@ export function playMascotSound(mascot: AppMascot): void {
     // Ignore audio errors when blocked by browser autoplay policy
   }
 }
+
+export function playDiscordNotificationSound(): boolean {
+  if (typeof window === 'undefined') return false;
+  const AudioCtx =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext })
+      .webkitAudioContext;
+  if (!AudioCtx) return false;
+
+  try {
+    const ctx = new AudioCtx();
+    if (ctx.state === 'suspended') {
+      void ctx.resume?.().catch(() => undefined);
+      if (ctx.state === 'suspended') {
+        void ctx.close?.().catch(() => undefined);
+        return false;
+      }
+    }
+
+    const now = ctx.currentTime;
+    // Classic Discord-style two-note ascending chime (B5 -> E6)
+    const notes = [
+      { freq: 987.77, start: 0, dur: 0.085, peak: 0.16 },
+      { freq: 1318.51, start: 0.075, dur: 0.16, peak: 0.2 },
+    ];
+
+    for (const n of notes) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(n.freq, now + n.start);
+
+      gain.gain.setValueAtTime(0.001, now + n.start);
+      gain.gain.exponentialRampToValueAtTime(n.peak, now + n.start + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + n.start);
+      osc.stop(now + n.start + n.dur + 0.01);
+    }
+
+    setTimeout(() => {
+      void ctx.close?.().catch(() => undefined);
+    }, 450);
+    return true;
+  } catch {
+    return false;
+  }
+}

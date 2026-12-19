@@ -223,7 +223,7 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     expect(await screen.findByText('Google подключен')).toBeInTheDocument();
     expect(screen.getByText('Доступно обновление VideoTurtle!')).toBeInTheDocument();
     expect(screen.getByText('Добавлена анимированная черепашка')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Скачать обновление/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Скачать, установить и перезагрузить/i })).toBeInTheDocument();
     expect(screen.getByText('v1.0.0')).toBeInTheDocument();
     expect(screen.getAllByText('v1.2.0').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('button', { name: /Настройки/i })).toBeInTheDocument();

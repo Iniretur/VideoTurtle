@@ -592,6 +592,19 @@ export function createApp(options: CreateAppOptions = {}): Express {
                 '--no-playlist',
                 '--no-warnings',
                 '--no-check-certificates',
+                '--js-runtimes',
+                'node',
+                '--user-agent',
+                ua,
+                '-g',
+                '-f',
+                'best[ext=mp4][protocol^=http][protocol!*=m3u8][height<=720]/best[ext=mp4][protocol!*=m3u8]/18/best[protocol!*=m3u8][height<=720]',
+                rawUrl,
+              ],
+              [
+                '--no-playlist',
+                '--no-warnings',
+                '--no-check-certificates',
                 '--user-agent',
                 ua,
                 '-g',
@@ -841,6 +854,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
       }
 
       // 1. Fast path: reuse or resolve direct stream URL via yt-dlp and extract 1 frame with ffmpeg
+      const ua =
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+      let lastErrReason = '';
+
       if (!fs.existsSync(outPath) || fs.statSync(outPath).size < 1000) {
         const now = Date.now();
         let streamUrl = '';
@@ -853,6 +870,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
               '--no-playlist',
               '--no-warnings',
               '--no-check-certificates',
+              '--js-runtimes',
+              'node',
+              '--user-agent',
+              ua,
               '-g',
               '-f',
               'bestvideo[height<=1080][ext=mp4][protocol!*=m3u8]/best[height<=1080][ext=mp4][protocol!*=m3u8]/18/best[protocol!*=m3u8]',
@@ -862,6 +883,19 @@ export function createApp(options: CreateAppOptions = {}): Express {
               '--no-playlist',
               '--no-warnings',
               '--no-check-certificates',
+              '--user-agent',
+              ua,
+              '-g',
+              '-f',
+              'bestvideo[height<=1080][ext=mp4][protocol!*=m3u8]/best[height<=1080][ext=mp4][protocol!*=m3u8]/18/best[protocol!*=m3u8]',
+              targetUrl,
+            ],
+            [
+              '--no-playlist',
+              '--no-warnings',
+              '--no-check-certificates',
+              '--user-agent',
+              ua,
               '--extractor-args',
               'youtube:player_client=tv_embedded,android,web',
               '-g',
@@ -886,8 +920,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
                 });
                 break;
               }
-            } catch {
-              // try next yt-dlp client strategy
+            } catch (e) {
+              lastErrReason = e instanceof Error ? e.message.slice(0, 140) : 'yt-dlp error';
             }
           }
         }
@@ -897,6 +931,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
             await execFileAsync(
               'ffmpeg',
               [
+                '-user_agent',
+                ua,
                 '-reconnect',
                 '1',
                 '-reconnect_streamed',
@@ -916,7 +952,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
               ],
               { timeout: 25000 }
             );
-          } catch {
+          } catch (e) {
+            lastErrReason = e instanceof Error ? e.message.slice(0, 140) : 'ffmpeg error';
             videoStreamCache.delete(targetUrl);
           }
         }
@@ -934,11 +971,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
               '--no-playlist',
               '--no-warnings',
               '--no-check-certificates',
+              '--user-agent',
+              ua,
               '--download-sections',
               `*${clipStart}-${clipEnd}`,
               '--force-keyframes-at-cuts',
               '-f',
               'best[height<=720][ext=mp4]/18/best[height<=720]/best',
+              '--merge-output-format',
+              'mp4',
               '-o',
               tempClipPath,
               targetUrl,
@@ -964,13 +1005,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
               { timeout: 15000 }
             );
           }
-        } catch {
-          if (!fs.existsSync(outPath) || fs.statSync(outPath).size < 1000) {
-            res.status(400).json({
-              error: `Не удалось захватить кадр на ${Math.floor(seekSec)}с. Видео недоступно для yt-dlp — вставьте скриншот через Ctrl+V или загрузите файл.`,
-            });
-            return;
-          }
+        } catch (clipErr) {
+          lastErrReason =
+            clipErr instanceof Error ? clipErr.message.slice(0, 140) : lastErrReason;
         } finally {
           if (fs.existsSync(tempClipPath)) {
             try {
@@ -983,8 +1020,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
       }
 
       if (!fs.existsSync(outPath) || fs.statSync(outPath).size < 1000) {
+        if (lastErrReason) {
+          console.error('[capture-frame] Failed:', lastErrReason);
+        }
         res.status(400).json({
-          error: 'Не удалось извлечь кадр через yt-dlp/ffmpeg. Вставьте скриншот через Ctrl+V или загрузите файл.',
+          error: `Не удалось захватить кадр на ${Math.floor(seekSec)}с. Видео недоступно для yt-dlp — вставьте скриншот через Ctrl+V или загрузите файл.`,
         });
         return;
       }

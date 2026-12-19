@@ -159,26 +159,16 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
               </button>
             )}
 
-            {updateStatus.state === 'ready' && (
+            {(updateStatus.state === 'ready' || updateStatus.state === 'installing') && (
               <button
                 id="btn-install-update"
                 type="button"
+                disabled
                 onClick={onInstall}
                 className="vt-btn-primary flex-1 py-2 text-xs"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>{t.installUpdateBtn}</span>
-              </button>
-            )}
-
-            {updateStatus.state === 'installing' && (
-              <button
-                type="button"
-                disabled
-                className="vt-btn-primary flex-1 py-2 text-xs"
-              >
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>...</span>
+                <span>{t.installUpdateBtn}</span>
               </button>
             )}
 

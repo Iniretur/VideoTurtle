@@ -15,6 +15,7 @@ import { UI_STRINGS } from './i18n/translations';
 import { applyCursorStyles } from './utils/cursors';
 import { readAppearanceCache, writeAppearanceCache } from './utils/appearanceCache';
 import { buildClientVisualSearchLinks } from './utils/visualSearchLinks';
+import { playDiscordNotificationSound } from './utils/mascotSound';
 import {
   DEFAULT_DOC_FORMATTING,
   type AppLanguage,
@@ -195,9 +196,32 @@ export const App: React.FC = () => {
     document.documentElement.style.fontSize = `${(uiScale / 100) * 16}px`;
   }, [uiScale]);
 
+  const notifiedUpdateVersionRef = useRef<string | null>(null);
+
   useEffect(() => {
     if (health?.updateAvailable && health.latestVersion) {
       document.title = `🔔 [v${health.latestVersion}] Новое обновление! — VideoTurtle`;
+      if (notifiedUpdateVersionRef.current !== health.latestVersion) {
+        const played = playDiscordNotificationSound();
+        if (played) {
+          notifiedUpdateVersionRef.current = health.latestVersion;
+        } else {
+          const onFirstInteraction = () => {
+            if (notifiedUpdateVersionRef.current !== health.latestVersion) {
+              playDiscordNotificationSound();
+              notifiedUpdateVersionRef.current = health.latestVersion;
+            }
+            window.removeEventListener('pointerdown', onFirstInteraction);
+            window.removeEventListener('keydown', onFirstInteraction);
+          };
+          window.addEventListener('pointerdown', onFirstInteraction, { once: true });
+          window.addEventListener('keydown', onFirstInteraction, { once: true });
+          return () => {
+            window.removeEventListener('pointerdown', onFirstInteraction);
+            window.removeEventListener('keydown', onFirstInteraction);
+          };
+        }
+      }
     } else {
       document.title = 'VideoTurtle — Исследование видеоконтента и экспорт в Google Docs';
     }
@@ -242,19 +266,47 @@ export const App: React.FC = () => {
     return () => clearInterval(timer);
   }, []);
 
-  // Poll background download progress while downloading
+  const autoInstallPendingRef = useRef(false);
+
+  const handleInstallUpdate = useCallback(async () => {
+    try {
+      setUpdateStatus((prev) => ({ ...prev, state: 'installing' }));
+      const st = await apiClient.installUpdate();
+      setUpdateStatus(st);
+      if (st.message) {
+        setNotice({ type: 'success', text: st.message });
+      }
+      if (st.state === 'installed') {
+        setTimeout(() => {
+          window.location.reload();
+        }, 1200);
+      }
+    } catch (err) {
+      setUpdateStatus((prev) => ({
+        ...prev,
+        state: 'error',
+        error: err instanceof Error ? err.message : 'Ошибка установки обновления.',
+      }));
+    }
+  }, []);
+
+  // Poll background download progress while downloading, then auto-install & reload
   useEffect(() => {
     if (updateStatus.state !== 'downloading') return;
     const poll = setInterval(async () => {
       try {
         const st = await apiClient.getUpdateStatus();
         setUpdateStatus(st);
+        if (st.state === 'ready' && autoInstallPendingRef.current) {
+          autoInstallPendingRef.current = false;
+          void handleInstallUpdate();
+        }
       } catch {
         // ignore transient error
       }
     }, 700);
     return () => clearInterval(poll);
-  }, [updateStatus.state]);
+  }, [updateStatus.state, handleInstallUpdate]);
 
   const handleCheckUpdates = async () => {
     setIsCheckingUpdates(true);
@@ -282,30 +334,19 @@ export const App: React.FC = () => {
 
   const handleDownloadUpdate = async () => {
     try {
+      autoInstallPendingRef.current = true;
       const st = await apiClient.startUpdateDownload();
       setUpdateStatus(st);
+      if (st.state === 'ready') {
+        autoInstallPendingRef.current = false;
+        await handleInstallUpdate();
+      }
     } catch (err) {
+      autoInstallPendingRef.current = false;
       setUpdateStatus((prev) => ({
         ...prev,
         state: 'error',
         error: err instanceof Error ? err.message : 'Ошибка запуска скачивания.',
-      }));
-    }
-  };
-
-  const handleInstallUpdate = async () => {
-    try {
-      setUpdateStatus((prev) => ({ ...prev, state: 'installing' }));
-      const st = await apiClient.installUpdate();
-      setUpdateStatus(st);
-      if (st.message) {
-        setNotice({ type: 'success', text: st.message });
-      }
-    } catch (err) {
-      setUpdateStatus((prev) => ({
-        ...prev,
-        state: 'error',
-        error: err instanceof Error ? err.message : 'Ошибка установки обновления.',
       }));
     }
   };

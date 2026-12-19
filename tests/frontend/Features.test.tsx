@@ -234,7 +234,7 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     expect(screen.getByText('Доступно обновление VideoTurtle!')).toBeInTheDocument();
     expect(screen.getByText('Новая фича')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Скачать обновление/i }));
+    await user.click(screen.getByRole('button', { name: /Скачать, установить и перезагрузить/i }));
     expect(onDownload).toHaveBeenCalledTimes(1);
   });
 

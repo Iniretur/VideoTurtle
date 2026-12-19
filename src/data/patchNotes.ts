@@ -6,6 +6,14 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.3.10',
+    date: '18.12.2026',
+    changes: [
+      'Исправлена ошибка 400 Bad Request в /api/capture-frame и /api/video-stream: добавлены --js-runtimes node для yt-dlp, единый User-Agent для ffmpeg и --merge-output-format mp4.',
+      'Обновление приложения объединено в одну кнопку «Скачать, установить и перезагрузить»: скачивание, установка и перезагрузка страницы теперь выполняются автоматически.',
+    ],
+  },
+  {
     version: '1.3.9',
     date: '18.12.2026',
     changes: [
