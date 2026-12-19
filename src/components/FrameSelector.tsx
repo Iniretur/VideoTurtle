@@ -1044,6 +1044,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
                       alt={displayLabel}
                       className="h-full w-full object-cover"
                       loading="lazy"
+                      decoding="async"
                     />
                   </div>
                   <div className="flex items-center justify-between gap-1 px-2 py-1.5">

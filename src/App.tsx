@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Check, CheckCircle2, Copy, Power, X } from 'lucide-react';
 import { apiClient } from './api/client';
 import { Header } from './components/Header';
@@ -7,10 +7,18 @@ import { FrameSelector } from './components/FrameSelector';
 import { OriginResults } from './components/OriginResults';
 import { EntryEditor } from './components/EntryEditor';
 import { GoogleDocExport } from './components/GoogleDocExport';
-import { SettingsDrawer } from './components/SettingsDrawer';
-import { HelpModal, HelpTab } from './components/HelpModal';
-import { PatchNotesModal } from './components/PatchNotesModal';
+import type { HelpTab } from './components/HelpModal';
 import { UpdateTurtleBanner } from './components/UpdateTurtleBanner';
+
+const SettingsDrawer = lazy(() =>
+  import('./components/SettingsDrawer').then((m) => ({ default: m.SettingsDrawer }))
+);
+const HelpModal = lazy(() =>
+  import('./components/HelpModal').then((m) => ({ default: m.HelpModal }))
+);
+const PatchNotesModal = lazy(() =>
+  import('./components/PatchNotesModal').then((m) => ({ default: m.PatchNotesModal }))
+);
 import { UI_STRINGS } from './i18n/translations';
 import { applyCursorStyles } from './utils/cursors';
 import { readAppearanceCache, writeAppearanceCache } from './utils/appearanceCache';
@@ -1492,81 +1500,89 @@ export const App: React.FC = () => {
         </div>
       </main>
 
-      <SettingsDrawer
-        isOpen={isSettingsOpen}
-        initialSettings={
-          settings
-            ? {
-                ...settings,
-                theme,
-                mascot,
-                language,
-                cursorDefault,
-                cursorPointer,
-                uiScale,
-                docFormatting,
-              }
-            : null
-        }
-        defaultPrompt={defaultPrompt}
-        oauthRedirectUri={oauthRedirectUri}
-        t={t}
-        onClose={() => setIsSettingsOpen(false)}
-        onPreviewAppearance={(patch) => {
-          if (patch.theme) setTheme(patch.theme);
-          if (patch.mascot) setMascot(patch.mascot);
-          if (patch.language) setLanguage(patch.language);
-          if (patch.cursorDefault) setCursorDefault(patch.cursorDefault);
-          if (patch.cursorPointer) setCursorPointer(patch.cursorPointer);
-          if (typeof patch.uiScale === 'number') setUiScale(patch.uiScale);
-          if (patch.docFormatting) setDocFormatting(patch.docFormatting);
-          writeAppearanceCache(patch);
-        }}
-        onSaved={(updated) => {
-          setSettings(updated);
-          if (updated.theme) setTheme(updated.theme);
-          if (updated.mascot) setMascot(updated.mascot);
-          if (updated.language) setLanguage(updated.language);
-          if (updated.cursorDefault) setCursorDefault(updated.cursorDefault);
-          if (updated.cursorPointer) setCursorPointer(updated.cursorPointer);
-          if (typeof updated.uiScale === 'number') setUiScale(updated.uiScale);
-          if (updated.docFormatting) setDocFormatting(updated.docFormatting);
-          writeAppearanceCache({
-            theme: updated.theme,
-            mascot: updated.mascot,
-            language: updated.language,
-            cursorDefault: updated.cursorDefault,
-            cursorPointer: updated.cursorPointer,
-            uiScale: updated.uiScale,
-            docFormatting: updated.docFormatting,
-          });
-          if (updated.defaultGoogleDocId && !targetDocId) {
-            setTargetDocId(updated.defaultGoogleDocId);
-          }
-        }}
-      />
-
-      <HelpModal
-        isOpen={isHelpOpen}
-        initialTab={helpTab}
-        onClose={() => setIsHelpOpen(false)}
-        onOpenSettings={() => setIsSettingsOpen(true)}
-      />
-
-      <PatchNotesModal
-        isOpen={isPatchNotesOpen}
-        currentVersion={health?.version || '1.1.0'}
-        onClose={() => {
-          setIsPatchNotesOpen(false);
-          if (health?.version) {
-            try {
-              window.localStorage.setItem('videoturtle_seen_version', health.version);
-            } catch {
-              // ignore
+      <Suspense fallback={null}>
+        {isSettingsOpen && (
+          <SettingsDrawer
+            isOpen={isSettingsOpen}
+            initialSettings={
+              settings
+                ? {
+                    ...settings,
+                    theme,
+                    mascot,
+                    language,
+                    cursorDefault,
+                    cursorPointer,
+                    uiScale,
+                    docFormatting,
+                  }
+                : null
             }
-          }
-        }}
-      />
+            defaultPrompt={defaultPrompt}
+            oauthRedirectUri={oauthRedirectUri}
+            t={t}
+            onClose={() => setIsSettingsOpen(false)}
+            onPreviewAppearance={(patch) => {
+              if (patch.theme) setTheme(patch.theme);
+              if (patch.mascot) setMascot(patch.mascot);
+              if (patch.language) setLanguage(patch.language);
+              if (patch.cursorDefault) setCursorDefault(patch.cursorDefault);
+              if (patch.cursorPointer) setCursorPointer(patch.cursorPointer);
+              if (typeof patch.uiScale === 'number') setUiScale(patch.uiScale);
+              if (patch.docFormatting) setDocFormatting(patch.docFormatting);
+              writeAppearanceCache(patch);
+            }}
+            onSaved={(updated) => {
+              setSettings(updated);
+              if (updated.theme) setTheme(updated.theme);
+              if (updated.mascot) setMascot(updated.mascot);
+              if (updated.language) setLanguage(updated.language);
+              if (updated.cursorDefault) setCursorDefault(updated.cursorDefault);
+              if (updated.cursorPointer) setCursorPointer(updated.cursorPointer);
+              if (typeof updated.uiScale === 'number') setUiScale(updated.uiScale);
+              if (updated.docFormatting) setDocFormatting(updated.docFormatting);
+              writeAppearanceCache({
+                theme: updated.theme,
+                mascot: updated.mascot,
+                language: updated.language,
+                cursorDefault: updated.cursorDefault,
+                cursorPointer: updated.cursorPointer,
+                uiScale: updated.uiScale,
+                docFormatting: updated.docFormatting,
+              });
+              if (updated.defaultGoogleDocId && !targetDocId) {
+                setTargetDocId(updated.defaultGoogleDocId);
+              }
+            }}
+          />
+        )}
+
+        {isHelpOpen && (
+          <HelpModal
+            isOpen={isHelpOpen}
+            initialTab={helpTab}
+            onClose={() => setIsHelpOpen(false)}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+          />
+        )}
+
+        {isPatchNotesOpen && (
+          <PatchNotesModal
+            isOpen={isPatchNotesOpen}
+            currentVersion={health?.version || '1.1.0'}
+            onClose={() => {
+              setIsPatchNotesOpen(false);
+              if (health?.version) {
+                try {
+                  window.localStorage.setItem('videoturtle_seen_version', health.version);
+                } catch {
+                  // ignore
+                }
+              }
+            }}
+          />
+        )}
+      </Suspense>
 
       {health?.updateAvailable && health.latestVersion && !updateDismissed && (
         <UpdateTurtleBanner

@@ -28,6 +28,34 @@ export interface VideoAnalysisResult {
 
 export type FetchLike = typeof fetch;
 
+const CHANNEL_CACHE_TTL_MS = 30 * 60 * 1000;
+const ANALYSIS_CACHE_TTL_MS = 10 * 60 * 1000;
+const MAX_CHANNEL_CACHE = 200;
+const MAX_ANALYSIS_CACHE = 50;
+
+const channelInfoCache = new Map<
+  string,
+  {
+    expiresAt: number;
+    data: {
+      channelTitle?: string;
+      channelHandle?: string;
+      subscriberCount?: number;
+      subscribersFormatted?: string;
+    };
+  }
+>();
+
+const videoAnalysisCache = new Map<
+  string,
+  { expiresAt: number; data: Omit<VideoAnalysisResult, 'parsed'> }
+>();
+
+export function clearVideoAnalyzerCache(): void {
+  channelInfoCache.clear();
+  videoAnalysisCache.clear();
+}
+
 function normalizeHandle(raw?: string, fallbackName?: string): string {
   if (raw && raw.trim()) {
     const clean = raw.trim();
@@ -48,7 +76,7 @@ export function buildCreditString(handleOrName: string, platformLabel: string): 
 async function checkImageExists(url: string, fetchFn: FetchLike): Promise<boolean> {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
+    const timer = setTimeout(() => controller.abort(), 1800);
     const res = await fetchFn(url, { method: 'HEAD', signal: controller.signal });
     clearTimeout(timer);
     return res.ok;
@@ -133,12 +161,24 @@ export async function fetchYouTubeChannelInfo(
   subscriberCount?: number;
   subscribersFormatted?: string;
 }> {
+  const useCache = fetchFn === fetch;
+  if (useCache) {
+    const cached = channelInfoCache.get(channelId);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
+  }
+
   const chanUrl = new URL('https://www.googleapis.com/youtube/v3/channels');
   chanUrl.searchParams.set('part', 'snippet,statistics');
   chanUrl.searchParams.set('id', channelId);
   chanUrl.searchParams.set('key', youtubeApiKey);
 
-  const res = await fetchFn(chanUrl.toString());
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  const res = await fetchFn(chanUrl.toString(), { signal: controller.signal }).finally(() =>
+    clearTimeout(timer)
+  );
   if (!res.ok) {
     return {};
   }
@@ -156,7 +196,7 @@ export async function fetchYouTubeChannelInfo(
       ? Number(item.statistics.subscriberCount)
       : undefined;
 
-  return {
+  const info = {
     channelTitle: item.snippet?.title,
     channelHandle: item.snippet?.customUrl
       ? normalizeHandle(item.snippet.customUrl)
@@ -164,6 +204,19 @@ export async function fetchYouTubeChannelInfo(
     subscriberCount: Number.isFinite(subCount) ? subCount : undefined,
     subscribersFormatted: formatSubscriberCountRu(subCount),
   };
+
+  if (useCache) {
+    if (channelInfoCache.size >= MAX_CHANNEL_CACHE) {
+      const oldest = channelInfoCache.keys().next().value;
+      if (oldest) channelInfoCache.delete(oldest);
+    }
+    channelInfoCache.set(channelId, {
+      expiresAt: Date.now() + CHANNEL_CACHE_TTL_MS,
+      data: info,
+    });
+  }
+
+  return info;
 }
 
 async function analyzeYouTubeVideo(
@@ -302,10 +355,23 @@ export async function analyzeVideo(
   fetchFn: FetchLike = fetch
 ): Promise<VideoAnalysisResult> {
   const parsed = parseVideoUrl(rawUrl, topicOrTimestamp);
+  const useCache = fetchFn === fetch;
+  const cacheKey = `${parsed.normalizedUrl}|yt:${youtubeApiKey ? '1' : '0'}`;
 
-  if (parsed.platform === 'youtube' && parsed.videoId) {
-    return analyzeYouTubeVideo(parsed, youtubeApiKey, fetchFn);
+  if (useCache) {
+    const cached = videoAnalysisCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return {
+        ...cached.data,
+        parsed,
+      };
+    }
   }
+
+  let result: VideoAnalysisResult;
+  if (parsed.platform === 'youtube' && parsed.videoId) {
+    result = await analyzeYouTubeVideo(parsed, youtubeApiKey, fetchFn);
+  } else {
 
   const warnings: string[] = [];
   let title = parsed.topicHint || '';
@@ -364,15 +430,30 @@ export async function analyzeVideo(
     channelHandle = parsed.creatorHandle || `@${parsed.platform}`;
   }
 
-  return {
-    parsed,
-    title,
-    description: '',
-    channelTitle: channelTitle || channelHandle,
-    channelHandle,
-    subscribersFormatted: '',
-    credit: buildCreditString(channelHandle, parsed.platformLabel),
-    frames,
-    warnings,
-  };
+    result = {
+      parsed,
+      title,
+      description: '',
+      channelTitle: channelTitle || channelHandle,
+      channelHandle,
+      subscribersFormatted: '',
+      credit: buildCreditString(channelHandle, parsed.platformLabel),
+      frames,
+      warnings,
+    };
+  }
+
+  if (useCache) {
+    if (videoAnalysisCache.size >= MAX_ANALYSIS_CACHE) {
+      const oldest = videoAnalysisCache.keys().next().value;
+      if (oldest) videoAnalysisCache.delete(oldest);
+    }
+    const { parsed: _parsed, ...rest } = result;
+    videoAnalysisCache.set(cacheKey, {
+      expiresAt: Date.now() + ANALYSIS_CACHE_TTL_MS,
+      data: rest,
+    });
+  }
+
+  return result;
 }

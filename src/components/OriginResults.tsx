@@ -315,6 +315,7 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
                           alt={src.title}
                           className="h-full w-full object-cover"
                           loading="lazy"
+                          decoding="async"
                         />
                       </div>
                     ) : (

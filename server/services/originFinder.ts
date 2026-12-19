@@ -504,7 +504,11 @@ async function searchYouTubeFree(
     url.searchParams.set('q', query.trim());
     url.searchParams.set('key', youtubeApiKey);
 
-    const res = await fetchFn(url.toString());
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetchFn(url.toString(), { signal: controller.signal }).finally(() =>
+      clearTimeout(timer)
+    );
     if (!res.ok) return searchYouTubeHtmlFallback(query, fetchFn);
     const data = (await res.json()) as {
       items?: Array<{
@@ -1426,6 +1430,23 @@ async function identifyOriginsWithSelectedAi(
  * 7. Public Kickstarter & Vimeo discovery + DuckDuckGo web & social fallback + extra transcript queries.
  * 8. Returns strictly up to 25 ranked sources.
  */
+const ORIGIN_CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_ORIGIN_CACHE = 40;
+const originSearchCache = new Map<
+  string,
+  {
+    expiresAt: number;
+    data: {
+      sources: RankedOriginSource[];
+      freeVisualLinks: FreeReverseSearchLink[];
+    };
+  }
+>();
+
+export function clearOriginFinderCache(): void {
+  originSearchCache.clear();
+}
+
 export async function findImageOrigin(
   options: FindOriginOptions
 ): Promise<{
@@ -1433,6 +1454,23 @@ export async function findImageOrigin(
   freeVisualLinks: FreeReverseSearchLink[];
 }> {
   const fetchFn = options.fetchFn || fetch;
+  const useCache = !options.fetchFn;
+  const originCacheKey = useCache
+    ? JSON.stringify([
+        options.hintQuery || '',
+        options.videoUrl || '',
+        options.imageUrl || '',
+        options.timestampSeconds || 0,
+        options.aiProvider || 'builtin',
+      ])
+    : '';
+  if (useCache) {
+    const cached = originSearchCache.get(originCacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data;
+    }
+  }
+
   const focusedDescription = extractFocusedDescriptionWindow(
     options.videoDescription,
     options.timestampSeconds
@@ -1573,8 +1611,21 @@ export async function findImageOrigin(
   const ranked = rankOriginCandidates(combined, query, rankingContext);
   await enrichYouTubeSourcesWithSubscribers(ranked, options.youtubeApiKey, fetchFn);
 
-  return {
+  const finalResult = {
     sources: ranked.slice(0, 25),
     freeVisualLinks: buildFreeReverseSearchLinks(publicTempImageUrl || options.imageUrl),
   };
+
+  if (useCache) {
+    if (originSearchCache.size >= MAX_ORIGIN_CACHE) {
+      const oldest = originSearchCache.keys().next().value;
+      if (oldest) originSearchCache.delete(oldest);
+    }
+    originSearchCache.set(originCacheKey, {
+      expiresAt: Date.now() + ORIGIN_CACHE_TTL_MS,
+      data: finalResult,
+    });
+  }
+
+  return finalResult;
 }

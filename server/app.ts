@@ -103,7 +103,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   }
 
   // Serve locally uploaded manual screenshots
-  app.use('/uploads', express.static(configManager.uploadsDir));
+  app.use('/uploads', express.static(configManager.uploadsDir, { maxAge: '1h', etag: true }));
 
   // 1. Health & Version / GitHub Release Check
   app.get('/api/health', async (req: Request, res: Response, next: NextFunction) => {
@@ -1363,7 +1363,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // 10. Serve built frontend static bundle in production
   const clientDistDir = path.resolve(process.cwd(), 'dist', 'client');
   if (fs.existsSync(clientDistDir)) {
-    app.use(express.static(clientDistDir));
+    app.use(express.static(clientDistDir, { maxAge: '1h', etag: true }));
     app.get('*', (req: Request, res: Response, next: NextFunction) => {
       if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
         next();
