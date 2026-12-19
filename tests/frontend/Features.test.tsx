@@ -950,4 +950,23 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     await user.click(screen.getByRole('tab', { name: /Поиск по названию продукта/i }));
     expect(container.querySelector('#btn-custom-source-name')).toBeInTheDocument();
   });
+
+  it('locks description textarea to 3 lines (no vertical resize) and supports Azerbaijan theme with Ilham Aliyev portraits', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+
+    const descField = (await screen.findByLabelText(/Описание \(макс\. 2 предложения\)/i)) as HTMLTextAreaElement;
+    expect(descField).toHaveAttribute('rows', '3');
+    expect(descField.className).toContain('resize-none');
+
+    await user.click(screen.getByRole('button', { name: /Настройки/i }));
+    const themeSelect = (await screen.findByLabelText(/Тема оформления/i)) as HTMLSelectElement;
+    await user.selectOptions(themeSelect, 'azerbaijan');
+
+    expect(document.documentElement.classList.contains('azerbaijan')).toBe(true);
+    const azBanner = container.querySelector('#azerbaijan-portrait-banner');
+    expect(azBanner).toBeInTheDocument();
+    const portraits = azBanner?.querySelectorAll('img[src="/assets/ilham-aliyev.jpg"]');
+    expect(portraits?.length).toBeGreaterThanOrEqual(1);
+  });
 });

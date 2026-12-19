@@ -53,6 +53,7 @@ export interface UiStrings {
   themeLight: string;
   themeDark: string;
   themePotuzhna: string;
+  themeAzerbaijan: string;
   mascotLabel: string;
   mascotTurtle: string;
   mascotFrog: string;
@@ -130,6 +131,7 @@ export const UI_STRINGS: Record<AppLanguage, UiStrings> = {
     themeLight: 'Светлая',
     themeDark: 'Тёмная',
     themePotuzhna: 'Потужная (сине-жёлтая)',
+    themeAzerbaijan: 'Азербайджан (триколор и портреты)',
     mascotLabel: 'Персонаж (маскот)',
     mascotTurtle: 'Черепашки',
     mascotFrog: 'Лягушки',
@@ -206,6 +208,7 @@ export const UI_STRINGS: Record<AppLanguage, UiStrings> = {
     themeLight: 'Світла',
     themeDark: 'Темна',
     themePotuzhna: 'Потужна (синьо-жовта)',
+    themeAzerbaijan: 'Азербайджан (триколор і портрети)',
     mascotLabel: 'Персонаж (маскот)',
     mascotTurtle: 'Черепашки',
     mascotFrog: 'Жабки',

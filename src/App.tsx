@@ -235,6 +235,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
     document.documentElement.classList.toggle('potuzhna', theme === 'potuzhna');
+    document.documentElement.classList.toggle('azerbaijan', theme === 'azerbaijan');
   }, [theme]);
 
   useEffect(() => {
@@ -1179,6 +1180,48 @@ export const App: React.FC = () => {
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 py-5 sm:px-6">
+        {theme === 'azerbaijan' && (
+          <div
+            id="azerbaijan-portrait-banner"
+            className="vt-panel overflow-hidden border-[#00B5E2]/40 p-3 sm:p-4"
+          >
+            <div className="mb-2.5 h-1.5 w-full overflow-hidden rounded-full flex">
+              <span className="flex-1 bg-[#00B5E2]" />
+              <span className="flex-1 bg-[#EF3340]" />
+              <span className="flex-1 bg-[#509E2F]" />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/assets/ilham-aliyev.jpg"
+                  alt="Ильхам Алиев"
+                  className="h-16 w-12 rounded-xl border-2 border-[#00B5E2] object-cover shadow-sm"
+                />
+                <div>
+                  <div className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                    <span>Азербайджанский режим</span>
+                    <span aria-hidden="true">🇦🇿</span>
+                  </div>
+                  <p className="text-xs text-ink-secondary">
+                    Оформление в цветах национального триколора и официальные портреты Ильхама Алиева
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <img
+                  src="/assets/ilham-aliyev.jpg"
+                  alt="Портрет Ильхама Алиева — Баку"
+                  className="h-14 w-11 rounded-xl border border-[#EF3340]/60 object-cover shadow-sm"
+                />
+                <img
+                  src="/assets/ilham-aliyev.jpg"
+                  alt="Портрет Ильхама Алиева — Парадный"
+                  className="h-14 w-11 rounded-xl border border-[#509E2F]/60 object-cover shadow-sm"
+                />
+              </div>
+            </div>
+          </div>
+        )}
         {notice && (
           <div
             role="status"
