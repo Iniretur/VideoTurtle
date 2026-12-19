@@ -928,9 +928,14 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     const header = container.querySelector('header');
     expect(header?.textContent || '').not.toContain('Google');
 
-    // Mode 1 (URL): custom source button
-    expect(container.querySelector('#btn-custom-source-url')).toBeInTheDocument();
-    await user.click(container.querySelector('#btn-custom-source-url') as HTMLButtonElement);
+    // Custom source button is now in Section 2 (OriginResults), not in AnalyzeBar
+    expect(container.querySelector('#btn-custom-source-url')).not.toBeInTheDocument();
+    expect(container.querySelector('#btn-custom-source-screenshots')).not.toBeInTheDocument();
+    expect(container.querySelector('#btn-custom-source-name')).not.toBeInTheDocument();
+
+    const customBtn = container.querySelector('#btn-custom-source') as HTMLButtonElement;
+    expect(customBtn).toBeInTheDocument();
+    await user.click(customBtn);
     await user.type(
       container.querySelector('#input-custom-source-url') as HTMLInputElement,
       'https://brand.example.com/product'
@@ -941,14 +946,6 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     );
     await user.click(container.querySelector('#btn-apply-custom-source') as HTMLButtonElement);
     expect(await screen.findByText(/Свой источник добавлен: https:\/\/brand\.example\.com\/product/i)).toBeInTheDocument();
-
-    // Mode 2 (Screenshots): custom source button
-    await user.click(screen.getByRole('tab', { name: /Поиск по скриншотам/i }));
-    expect(container.querySelector('#btn-custom-source-screenshots')).toBeInTheDocument();
-
-    // Mode 3 (Name): custom source button
-    await user.click(screen.getByRole('tab', { name: /Поиск по названию продукта/i }));
-    expect(container.querySelector('#btn-custom-source-name')).toBeInTheDocument();
   });
 
   it('scales description textarea maxHeight proportionally to text length and supports Azerbaijan theme with Ilham Aliyev portraits', async () => {

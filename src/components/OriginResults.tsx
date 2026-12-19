@@ -6,11 +6,13 @@ import {
   Image as ImageIcon,
   Instagram,
   Loader2,
+  Plus,
   Rocket,
   Search,
   SlidersHorizontal,
   Trash2,
   Video,
+  X,
   Youtube,
 } from 'lucide-react';
 import type { FreeReverseSearchLink, RankedOriginSource } from '../types';
@@ -31,6 +33,7 @@ interface OriginResultsProps {
   onUseSource: (source: RankedOriginSource) => void;
   onFindOrigin?: () => void;
   onClearSources?: () => void;
+  onApplyCustomSource?: (customUrl: string, customCredit?: string) => void;
 }
 
 const PlatformBadgeIcon: React.FC<{ platform: string }> = ({ platform }) => {
@@ -99,9 +102,13 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
   onUseSource,
   onFindOrigin,
   onClearSources,
+  onApplyCustomSource,
 }) => {
   const [popupBlockedCount, setPopupBlockedCount] = useState(0);
   const [showEnginePicker, setShowEnginePicker] = useState(false);
+  const [showCustomSource, setShowCustomSource] = useState(false);
+  const [customSourceUrl, setCustomSourceUrl] = useState('');
+  const [customSourceCredit, setCustomSourceCredit] = useState('');
   const [enabledEngines, setEnabledEngines] = useState<string[]>(() => {
     try {
       const raw = window.localStorage.getItem('videoturtle_visual_engines');
@@ -172,6 +179,18 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
               <span>{isSearching ? 'Ищем...' : 'Найти первоисточник'}</span>
             </button>
           )}
+          {onApplyCustomSource && (
+            <button
+              id="btn-custom-source"
+              type="button"
+              onClick={() => setShowCustomSource((v) => !v)}
+              className="vt-btn-secondary py-1.5 px-3 text-xs"
+              title="Указать свой источник вручную"
+            >
+              <Plus className="h-3.5 w-3.5 text-brand-600" />
+              <span>Свой источник</span>
+            </button>
+          )}
           {sources.length > 0 && (
             <>
               <span className="rounded-md bg-canvas-subtle px-2 py-0.5 text-xs font-medium text-ink-secondary">
@@ -198,6 +217,61 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
           )}
         </div>
       </div>
+
+      {showCustomSource && onApplyCustomSource && (
+        <div
+          id="custom-source-panel"
+          className="mb-3 rounded-xl border border-brand-200 bg-brand-50/40 p-3 space-y-2.5"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-ink">
+              Добавить свой источник вручную
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowCustomSource(false)}
+              className="rounded-full p-1 text-ink-muted hover:bg-canvas-subtle hover:text-ink"
+              aria-label="Закрыть панель своего источника"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+            <input
+              id="input-custom-source-url"
+              type="text"
+              value={customSourceUrl}
+              onChange={(e) => setCustomSourceUrl(e.target.value)}
+              placeholder="https://... (сайт бренда, YouTube, Instagram, TikTok)"
+              className="vt-input sm:col-span-6 text-xs"
+            />
+            <input
+              id="input-custom-source-credit"
+              type="text"
+              value={customSourceCredit}
+              onChange={(e) => setCustomSourceCredit(e.target.value)}
+              placeholder="Автор / Источник (напр. @brand / Site)"
+              className="vt-input sm:col-span-4 text-xs"
+            />
+            <button
+              id="btn-apply-custom-source"
+              type="button"
+              onClick={() => {
+                const cleanUrl = customSourceUrl.trim();
+                if (!cleanUrl) return;
+                onApplyCustomSource(cleanUrl, customSourceCredit.trim() || undefined);
+                setShowCustomSource(false);
+                setCustomSourceUrl('');
+                setCustomSourceCredit('');
+              }}
+              disabled={!customSourceUrl.trim()}
+              className="vt-btn-primary sm:col-span-2 py-2 text-xs"
+            >
+              Добавить
+            </button>
+          </div>
+        </div>
+      )}
 
       {isSearching ? (
         <div className="flex items-center justify-center gap-2.5 rounded-lg border border-canvas-border bg-canvas/50 py-8 text-sm text-ink-secondary">

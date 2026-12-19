@@ -1333,37 +1333,6 @@ export const App: React.FC = () => {
           onAnalyze={handleAnalyze}
           onSearchByScreenshots={handleSearchByScreenshots}
           onSearchByName={handleSearchByName}
-          onApplyCustomSource={(customUrl, customCredit) => {
-            const cleanUrl = customUrl.trim();
-            if (!cleanUrl) return;
-            let domain = cleanUrl;
-            try {
-              domain = new URL(/^https?:\/\//i.test(cleanUrl) ? cleanUrl : `https://${cleanUrl}`).hostname.replace(/^www\./, '');
-            } catch {
-              // ignore
-            }
-            const derivedCredit = customCredit || `credit: @${domain.split('.')[0]} / ${domain}`;
-            if (!videoUrl) {
-              setVideoUrl(cleanUrl);
-              setCredit(derivedCredit);
-              setIsOriginalSource(true);
-              setActiveOriginUrl(cleanUrl);
-            } else {
-              setAdditionalSources((prev) => [
-                ...prev,
-                {
-                  url: cleanUrl,
-                  isOriginalSource: true,
-                  credit: derivedCredit,
-                  subscribers: '',
-                },
-              ]);
-            }
-            setNotice({
-              type: 'success',
-              text: `Свой источник добавлен: ${cleanUrl}`,
-            });
-          }}
         />
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
@@ -1438,6 +1407,37 @@ export const App: React.FC = () => {
                 setActiveOriginTitle('');
                 setSelectedOriginUrls([]);
                 setAdditionalSources([]);
+              }}
+              onApplyCustomSource={(customUrl, customCredit) => {
+                const cleanUrl = customUrl.trim();
+                if (!cleanUrl) return;
+                let domain = cleanUrl;
+                try {
+                  domain = new URL(/^https?:\/\//i.test(cleanUrl) ? cleanUrl : `https://${cleanUrl}`).hostname.replace(/^www\./, '');
+                } catch {
+                  // ignore
+                }
+                const derivedCredit = customCredit || `credit: @${domain.split('.')[0]} / ${domain}`;
+                if (!videoUrl) {
+                  setVideoUrl(cleanUrl);
+                  setCredit(derivedCredit);
+                  setIsOriginalSource(true);
+                  setActiveOriginUrl(cleanUrl);
+                } else {
+                  setAdditionalSources((prev) => [
+                    ...prev,
+                    {
+                      url: cleanUrl,
+                      isOriginalSource: true,
+                      credit: derivedCredit,
+                      subscribers: '',
+                    },
+                  ]);
+                }
+                setNotice({
+                  type: 'success',
+                  text: `Свой источник добавлен: ${cleanUrl}`,
+                });
               }}
             />
           </div>

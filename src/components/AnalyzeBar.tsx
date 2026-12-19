@@ -31,7 +31,6 @@ interface AnalyzeBarProps {
   onAnalyze: (e: React.FormEvent) => void;
   onSearchByScreenshots: (e: React.FormEvent) => void;
   onSearchByName: (e: React.FormEvent) => void;
-  onApplyCustomSource?: (customUrl: string, customCredit?: string) => void;
 }
 
 /**
@@ -90,13 +89,9 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
   onAnalyze,
   onSearchByScreenshots,
   onSearchByName,
-  onApplyCustomSource,
 }) => {
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [isDraggingPhotos, setIsDraggingPhotos] = useState(false);
-  const [showCustomSource, setShowCustomSource] = useState(false);
-  const [customSourceUrl, setCustomSourceUrl] = useState('');
-  const [customSourceCredit, setCustomSourceCredit] = useState('');
 
   const handleUrlInput = (nextUrl: string) => {
     onUrlChange(nextUrl);
@@ -104,15 +99,6 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
     if (extracted) {
       onTopicChange(extracted);
     }
-  };
-
-  const handleSubmitCustomSource = () => {
-    const cleanUrl = customSourceUrl.trim() || (mode === 'url' ? url.trim() : '');
-    if (!cleanUrl) return;
-    onApplyCustomSource?.(cleanUrl, customSourceCredit.trim() || undefined);
-    setShowCustomSource(false);
-    setCustomSourceUrl('');
-    setCustomSourceCredit('');
   };
 
   return (
@@ -228,12 +214,12 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
               </p>
             </div>
 
-            <div className="md:col-span-3 md:pt-[22px] flex flex-wrap gap-2">
+            <div className="md:col-span-3 md:pt-[22px]">
               <button
                 id="btn-analyze-video"
                 type="submit"
                 disabled={isAnalyzing || !url.trim()}
-                className="vt-btn-primary flex-1 py-2.5"
+                className="vt-btn-primary w-full py-2.5"
               >
                 {isAnalyzing ? (
                   <>
@@ -246,19 +232,6 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
                     <span>{t.analyzeBtn}</span>
                   </>
                 )}
-              </button>
-              <button
-                id="btn-custom-source-url"
-                type="button"
-                onClick={() => {
-                  if (!customSourceUrl && url.trim()) setCustomSourceUrl(url.trim());
-                  setShowCustomSource((v) => !v);
-                }}
-                className="vt-btn-secondary px-3 py-2.5 text-xs"
-                title="Указать свой источник вручную"
-              >
-                <Plus className="h-3.5 w-3.5 text-brand-600" />
-                <span>Свой источник</span>
               </button>
             </div>
           </form>
@@ -366,7 +339,7 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
             </div>
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
-              <div className="md:col-span-7">
+              <div className="md:col-span-8">
                 <label htmlFor="screenshot-hint-input" className="vt-label">
                   Уточнение или название гаджета <span className="font-normal lowercase text-ink-muted">(необязательно)</span>
                 </label>
@@ -381,12 +354,12 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
                 />
               </div>
 
-              <div className="md:col-span-5 flex flex-wrap gap-2">
+              <div className="md:col-span-4">
                 <button
                   id="btn-search-by-screenshots"
                   type="submit"
                   disabled={isAnalyzing || !hasScreenshots}
-                  className="vt-btn-primary flex-1 py-2.5"
+                  className="vt-btn-primary w-full py-2.5"
                 >
                   {isAnalyzing ? (
                     <>
@@ -400,16 +373,6 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
                     </>
                   )}
                 </button>
-                <button
-                  id="btn-custom-source-screenshots"
-                  type="button"
-                  onClick={() => setShowCustomSource((v) => !v)}
-                  className="vt-btn-secondary px-3 py-2.5 text-xs"
-                  title="Указать свой источник вручную"
-                >
-                  <Plus className="h-3.5 w-3.5 text-brand-600" />
-                  <span>Свой источник</span>
-                </button>
               </div>
             </div>
           </form>
@@ -420,7 +383,7 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
             onSubmit={onSearchByName}
             className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end"
           >
-            <div className="md:col-span-7">
+            <div className="md:col-span-8">
               <label htmlFor="product-name-input" className="vt-label">
                 Название продукта / гаджета
               </label>
@@ -436,12 +399,12 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
               />
             </div>
 
-            <div className="md:col-span-5 flex flex-wrap gap-2">
+            <div className="md:col-span-4">
               <button
                 id="btn-search-by-name"
                 type="submit"
                 disabled={isAnalyzing || !productNameQuery.trim()}
-                className="vt-btn-primary flex-1 py-2.5"
+                className="vt-btn-primary w-full py-2.5"
               >
                 {isAnalyzing ? (
                   <>
@@ -455,66 +418,8 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
                   </>
                 )}
               </button>
-              <button
-                id="btn-custom-source-name"
-                type="button"
-                onClick={() => setShowCustomSource((v) => !v)}
-                className="vt-btn-secondary px-3 py-2.5 text-xs"
-                title="Указать свой источник вручную"
-              >
-                <Plus className="h-3.5 w-3.5 text-brand-600" />
-                <span>Свой источник</span>
-              </button>
             </div>
           </form>
-        )}
-
-        {showCustomSource && (
-          <div
-            id="custom-source-panel"
-            className="mt-3 rounded-xl border border-brand-200 bg-brand-50/40 p-3 space-y-2.5"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-ink">
-                Добавить свой источник вручную
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowCustomSource(false)}
-                className="rounded-full p-1 text-ink-muted hover:bg-canvas-subtle hover:text-ink"
-                aria-label="Закрыть панель своего источника"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-              <input
-                id="input-custom-source-url"
-                type="text"
-                value={customSourceUrl}
-                onChange={(e) => setCustomSourceUrl(e.target.value)}
-                placeholder="https://... (сайт бренда, YouTube, Instagram, TikTok)"
-                className="vt-input sm:col-span-6 text-xs"
-              />
-              <input
-                id="input-custom-source-credit"
-                type="text"
-                value={customSourceCredit}
-                onChange={(e) => setCustomSourceCredit(e.target.value)}
-                placeholder="Автор / Источник (напр. @brand / Site)"
-                className="vt-input sm:col-span-4 text-xs"
-              />
-              <button
-                id="btn-apply-custom-source"
-                type="button"
-                onClick={handleSubmitCustomSource}
-                disabled={!customSourceUrl.trim() && !(mode === 'url' && url.trim())}
-                className="vt-btn-primary sm:col-span-2 py-2 text-xs"
-              >
-                Добавить
-              </button>
-            </div>
-          </div>
         )}
       </section>
     </div>
