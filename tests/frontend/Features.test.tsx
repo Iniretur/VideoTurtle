@@ -971,8 +971,11 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     const azBanner = container.querySelector('#azerbaijan-portrait-banner');
     expect(azBanner).toBeInTheDocument();
     expect(azBanner?.textContent).toContain('BAKU WINAMP EDITION');
-    const portraits = azBanner?.querySelectorAll('img[src="/assets/ilham-aliyev.jpg"]');
+    const portraits = azBanner?.querySelectorAll('img');
     expect(portraits?.length).toBe(4);
+    portraits?.forEach((img) => {
+      expect(img.getAttribute('src')).toBeTruthy();
+    });
   });
 
   it('flushes pending theme auto-save when closing Settings immediately after selecting azerbaijan', async () => {

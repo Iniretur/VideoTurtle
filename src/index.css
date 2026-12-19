@@ -462,27 +462,99 @@ html.azerbaijan .bg-white\/60,
 html.azerbaijan .bg-white\/80,
 html.azerbaijan .bg-white\/90,
 html.azerbaijan .bg-white\/95,
-html.azerbaijan .bg-canvas-surface {
+html.azerbaijan .bg-canvas-surface,
+html.azerbaijan .bg-canvas-surface\/95 {
   background-color: #0e243a !important;
 }
 
 html.azerbaijan .bg-canvas,
+html.azerbaijan .bg-canvas\/40,
 html.azerbaijan .bg-canvas\/45,
+html.azerbaijan .bg-canvas\/50,
 html.azerbaijan .bg-canvas\/55,
 html.azerbaijan .bg-canvas\/60,
+html.azerbaijan .bg-canvas\/70,
+html.azerbaijan .hover\:bg-canvas:hover,
+html.azerbaijan .hover\:bg-canvas\/40:hover {
+  background-color: #081726 !important;
+}
+
 html.azerbaijan .bg-canvas-subtle,
-html.azerbaijan .bg-canvas-subtle\/60 {
-  background-color: #091a2b !important;
+html.azerbaijan .bg-canvas-subtle\/60,
+html.azerbaijan .hover\:bg-canvas-subtle:hover {
+  background-color: #122d48 !important;
+}
+
+html.azerbaijan .bg-brand-50,
+html.azerbaijan .bg-brand-50\/30,
+html.azerbaijan .bg-brand-50\/40,
+html.azerbaijan .bg-brand-50\/45,
+html.azerbaijan .bg-brand-50\/70,
+html.azerbaijan .hover\:bg-brand-50:hover,
+html.azerbaijan .hover\:bg-brand-50\/30:hover,
+html.azerbaijan .hover\:bg-brand-100:hover {
+  background-color: #0c2e46 !important;
+}
+
+html.azerbaijan .bg-amber-50,
+html.azerbaijan .bg-amber-50\/80,
+html.azerbaijan .hover\:bg-amber-100:hover {
+  background-color: #292110 !important;
+}
+
+html.azerbaijan .bg-red-50,
+html.azerbaijan .hover\:bg-red-50:hover,
+html.azerbaijan .hover\:bg-red-100:hover {
+  background-color: #2e151b !important;
+}
+
+html.azerbaijan .border-canvas-border {
+  border-color: #1d4b6e !important;
+}
+
+html.azerbaijan .border-canvas-borderStrong {
+  border-color: #00b5e2 !important;
+}
+
+html.azerbaijan .border-brand-200,
+html.azerbaijan .border-brand-300 {
+  border-color: #00b5e2 !important;
+}
+
+html.azerbaijan .border-amber-200,
+html.azerbaijan .border-amber-300 {
+  border-color: #b45309 !important;
+}
+
+html.azerbaijan .border-red-200,
+html.azerbaijan .border-red-300 {
+  border-color: #ef3340 !important;
+}
+
+html.azerbaijan #btn-mascot-logo {
+  background: linear-gradient(180deg, #103252 0%, #091d30 100%) !important;
+  border: 2px solid #00b5e2 !important;
+  box-shadow: 0 0 12px rgba(0, 181, 226, 0.35), inset 0 1px 0 rgba(251, 191, 36, 0.35) !important;
+}
+
+html.azerbaijan [role='dialog'] > div {
+  border: 2px solid #00b5e2 !important;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.65), 0 0 24px rgba(0, 181, 226, 0.25) !important;
 }
 
 html.azerbaijan .vt-input,
 html.azerbaijan select,
 html.azerbaijan textarea,
-html.azerbaijan input[type='text'] {
+html.azerbaijan input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']) {
   background-color: #06121e !important;
   border: 1.5px solid #1f5c85 !important;
   color: #e0f2fe !important;
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55) !important;
+}
+
+html.azerbaijan select option {
+  background-color: #0d2238 !important;
+  color: #f5f9ff !important;
 }
 
 html.azerbaijan .vt-input:focus {
@@ -536,6 +608,27 @@ html.azerbaijan .text-ink-secondary {
 
 html.azerbaijan .text-ink-muted {
   color: #93c5fd !important;
+}
+
+html.azerbaijan .text-brand-700,
+html.azerbaijan .text-brand-800,
+html.azerbaijan .text-brand-900,
+html.azerbaijan .hover\:text-brand-700:hover,
+html.azerbaijan .hover\:text-brand-800:hover {
+  color: #38bdf8 !important;
+}
+
+html.azerbaijan .text-amber-800,
+html.azerbaijan .text-amber-900,
+html.azerbaijan .text-amber-950 {
+  color: #fcd34d !important;
+}
+
+html.azerbaijan .text-red-600,
+html.azerbaijan .text-red-700,
+html.azerbaijan .text-red-800,
+html.azerbaijan .text-red-900 {
+  color: #fda4af !important;
 }
 
 html.azerbaijan .vt-docs-preview {

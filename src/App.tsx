@@ -9,6 +9,7 @@ import { EntryEditor } from './components/EntryEditor';
 import { GoogleDocExport } from './components/GoogleDocExport';
 import type { HelpTab } from './components/HelpModal';
 import { UpdateTurtleBanner } from './components/UpdateTurtleBanner';
+import ilhamAliyevPortrait from './assets/ilham-aliyev.jpg';
 
 const loadSettingsDrawer = () =>
   import('./components/SettingsDrawer').then((m) => ({ default: m.SettingsDrawer }));
@@ -1201,7 +1202,7 @@ export const App: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <img
-                  src="/assets/ilham-aliyev.jpg"
+                  src={ilhamAliyevPortrait}
                   alt="Ильхам Алиев"
                   className="h-16 w-12 rounded-xl border-2 border-[#fbbf24] object-cover shadow-md"
                 />
@@ -1222,17 +1223,17 @@ export const App: React.FC = () => {
               </div>
               <div className="flex items-center gap-2">
                 <img
-                  src="/assets/ilham-aliyev.jpg"
+                  src={ilhamAliyevPortrait}
                   alt="Портрет Ильхама Алиева — Баку"
                   className="h-14 w-11 rounded-xl border-2 border-[#00B5E2] object-cover shadow-md"
                 />
                 <img
-                  src="/assets/ilham-aliyev.jpg"
+                  src={ilhamAliyevPortrait}
                   alt="Портрет Ильхама Алиева — Парадный"
                   className="h-14 w-11 rounded-xl border-2 border-[#EF3340] object-cover shadow-md"
                 />
                 <img
-                  src="/assets/ilham-aliyev.jpg"
+                  src={ilhamAliyevPortrait}
                   alt="Портрет Ильхама Алиева — Резиденция"
                   className="h-14 w-11 rounded-xl border-2 border-[#509E2F] object-cover shadow-md"
                 />
