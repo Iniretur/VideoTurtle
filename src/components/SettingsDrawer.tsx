@@ -239,6 +239,28 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestFormRef = useRef<AppSettings>(initialSettings || EMPTY_SETTINGS);
   const wasOpenRef = useRef<boolean>(false);
+  const saveSeqRef = useRef<number>(0);
+
+  const persistNow = useCallback(
+    async (nextForm: AppSettings) => {
+      const seq = ++saveSeqRef.current;
+      setSaveState('saving');
+      setErrorBanner(null);
+      try {
+        const res = await apiClient.saveSettings(nextForm);
+        if (seq !== saveSeqRef.current) return;
+        setSaveState('saved');
+        onSaved(res.settings);
+      } catch (err) {
+        if (seq !== saveSeqRef.current) return;
+        setSaveState('error');
+        setErrorBanner(
+          err instanceof Error ? err.message : 'Не удалось сохранить настройки.'
+        );
+      }
+    },
+    [onSaved]
+  );
 
   useEffect(() => {
     const justOpened = isOpen && !wasOpenRef.current;
@@ -251,9 +273,16 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
   useEffect(() => {
     return () => {
-      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+      if (autoSaveTimerRef.current) {
+        clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+        void apiClient
+          .saveSettings(latestFormRef.current)
+          .then((res) => onSaved(res.settings))
+          .catch(() => undefined);
+      }
     };
-  }, []);
+  }, [onSaved]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -264,24 +293,6 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
 
-  const persistNow = useCallback(
-    async (nextForm: AppSettings) => {
-      setSaveState('saving');
-      setErrorBanner(null);
-      try {
-        const res = await apiClient.saveSettings(nextForm);
-        setSaveState('saved');
-        onSaved(res.settings);
-      } catch (err) {
-        setSaveState('error');
-        setErrorBanner(
-          err instanceof Error ? err.message : 'Не удалось сохранить настройки.'
-        );
-      }
-    },
-    [onSaved]
-  );
-
   if (!isOpen) return null;
 
   const updateField = <K extends keyof AppSettings>(key: K, val: AppSettings[K]) => {
@@ -291,6 +302,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
     setSaveState('saving');
     autoSaveTimerRef.current = setTimeout(() => {
+      autoSaveTimerRef.current = null;
       void persistNow(latestFormRef.current);
     }, 450);
   };

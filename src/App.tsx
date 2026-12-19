@@ -10,9 +10,9 @@ import { GoogleDocExport } from './components/GoogleDocExport';
 import type { HelpTab } from './components/HelpModal';
 import { UpdateTurtleBanner } from './components/UpdateTurtleBanner';
 
-const SettingsDrawer = lazy(() =>
-  import('./components/SettingsDrawer').then((m) => ({ default: m.SettingsDrawer }))
-);
+const loadSettingsDrawer = () =>
+  import('./components/SettingsDrawer').then((m) => ({ default: m.SettingsDrawer }));
+const SettingsDrawer = lazy(loadSettingsDrawer);
 const HelpModal = lazy(() =>
   import('./components/HelpModal').then((m) => ({ default: m.HelpModal }))
 );

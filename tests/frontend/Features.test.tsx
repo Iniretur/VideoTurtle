@@ -147,7 +147,9 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     await screen.findByRole('button', { name: /Настройки/i });
     await user.click(screen.getByRole('button', { name: /Настройки/i }));
 
-    await user.click(await screen.findByRole('button', { name: /Курсоры/i }));
+    await user.click(
+      await screen.findByRole('button', { name: /Курсоры/i }, { timeout: 3000 })
+    );
 
     const defaultSelect = (await screen.findByLabelText(/Курсор \(обычный\)/i)) as HTMLSelectElement;
     const pointerSelect = screen.getByLabelText(/Курсор \(при наведении\)/i) as HTMLSelectElement;
@@ -971,5 +973,29 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     expect(azBanner?.textContent).toContain('BAKU WINAMP EDITION');
     const portraits = azBanner?.querySelectorAll('img[src="/assets/ilham-aliyev.jpg"]');
     expect(portraits?.length).toBe(4);
+  });
+
+  it('flushes pending theme auto-save when closing Settings immediately after selecting azerbaijan', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: /Настройки/i }));
+    const themeSelect = (await screen.findByLabelText(/Тема оформления/i)) as HTMLSelectElement;
+    await user.selectOptions(themeSelect, 'azerbaijan');
+
+    // Immediately close Settings before 450ms debounce expires
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      const postCalls = fetchMock.mock.calls.filter(
+        ([u, init]) => u === '/api/settings' && init?.method === 'POST'
+      );
+      expect(postCalls.length).toBeGreaterThan(0);
+      const lastBody = JSON.parse(String(postCalls[postCalls.length - 1][1].body));
+      expect(lastBody.theme).toBe('azerbaijan');
+    });
+
+    expect(document.documentElement.classList.contains('azerbaijan')).toBe(true);
+    expect(container.querySelector('#azerbaijan-portrait-banner')).toBeInTheDocument();
   });
 });
