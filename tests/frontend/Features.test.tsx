@@ -675,6 +675,7 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
       />
     );
 
+    await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
     const videoEl = container.querySelector('#vt-html5-video') as HTMLVideoElement;
     expect(videoEl).toBeTruthy();
     vi.spyOn(videoEl, 'readyState', 'get').mockReturnValue(4);
@@ -776,15 +777,12 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
       />
     );
 
-    expect(container.querySelector('#vt-html5-video')).toBeTruthy();
-
-    // Switch to YouTube IFrame player
-    await user.click(screen.getByRole('button', { name: /^Встроенный плеер$/i }));
+    // YouTube IFrame player is open by default
     const ytIframe = container.querySelector('#vt-yt-iframe') as HTMLIFrameElement;
     expect(ytIframe).toBeTruthy();
     fireEvent.load(ytIframe);
 
-    // YT.Player should mount on the newly rendered iframe and controls should work
+    // YT.Player should mount on the iframe and controls should work
     await waitFor(() => {
       expect(window.YT?.Player).toHaveBeenCalled();
     });
@@ -795,7 +793,7 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     await user.click(screen.getByRole('button', { name: /Плей \/ Пауза/i }));
     expect(playVideoMock).toHaveBeenCalled();
 
-    // Switch back to HTML5 player
+    // Switch to HTML5 player
     await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
     const videoEl = container.querySelector('#vt-html5-video') as HTMLVideoElement;
     expect(videoEl).toBeTruthy();
@@ -862,5 +860,38 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
       expect(openMock).toHaveBeenCalledWith(lnk.url, '_blank');
     }
     expect(screen.getByText(/Браузер заблокировал 3 из 4 вкладок/i)).toBeInTheDocument();
+  });
+
+  it('allows customizing enabled visual search engines and hides unchecked ones', async () => {
+    const user = userEvent.setup();
+    const links = [
+      { label: 'Google Lens', url: 'https://lens.google.com/uploadbyurl?url=test' },
+      { label: 'Яндекс Картинки', url: 'https://yandex.ru/images/search?rpt=imageview&url=test' },
+      { label: 'Lenso.ai', url: 'https://lenso.ai/' },
+    ];
+
+    render(
+      <OriginResults
+        sources={[]}
+        freeVisualLinks={links}
+        isSearching={false}
+        hasSearched={true}
+        onUseSource={vi.fn()}
+      />
+    );
+
+    // By default, upload-only Lenso.ai is hidden, direct-URL Google Lens & Яндекс Картинки are visible
+    expect(screen.getByRole('button', { name: /Открыть все сразу \(2\)/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Lenso\.ai/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Настроить/i }));
+    const customizer = document.getElementById('visual-engines-customizer')!;
+    expect(customizer).toBeInTheDocument();
+
+    const yandexCheckbox = customizer.querySelectorAll('input[type="checkbox"]')[1] as HTMLInputElement;
+    await user.click(yandexCheckbox);
+
+    expect(screen.getByRole('button', { name: /Открыть все сразу \(1\)/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Яндекс Картинки/i })).not.toBeInTheDocument();
   });
 });

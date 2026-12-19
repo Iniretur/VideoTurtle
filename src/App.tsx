@@ -312,6 +312,31 @@ export const App: React.FC = () => {
 
   const primaryFrameUrl = selectedFrameUrls[0] || frames[0]?.url || '';
 
+  useEffect(() => {
+    const raw = primaryFrameUrl.trim();
+    if (!raw) return;
+    const isLocalFrame =
+      raw.startsWith('/api/uploads/') ||
+      /localhost|127\.0\.0\.1/i.test(raw);
+    if (!isLocalFrame) return;
+
+    let cancelled = false;
+    apiClient
+      .getVisualSearchLinks(raw)
+      .then((res) => {
+        if (!cancelled && Array.isArray(res.links) && res.links.length > 0) {
+          setFreeVisualLinks(res.links);
+        }
+      })
+      .catch(() => {
+        // Keep client fallback links on network error
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [primaryFrameUrl]);
+
   const persistCurrentDraft = useCallback(
     async (override?: Partial<HistoryItem>) => {
       const urlVal = override?.inputUrl ?? inputUrl;

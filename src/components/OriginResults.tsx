@@ -8,11 +8,16 @@ import {
   Loader2,
   Rocket,
   Search,
+  SlidersHorizontal,
   Trash2,
   Video,
   Youtube,
 } from 'lucide-react';
 import type { FreeReverseSearchLink, RankedOriginSource } from '../types';
+import {
+  ALL_VISUAL_ENGINES,
+  DIRECT_URL_VISUAL_ENGINES,
+} from '../utils/visualSearchLinks';
 
 interface OriginResultsProps {
   sources: RankedOriginSource[];
@@ -96,6 +101,43 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
   onClearSources,
 }) => {
   const [popupBlockedCount, setPopupBlockedCount] = useState(0);
+  const [showEnginePicker, setShowEnginePicker] = useState(false);
+  const [enabledEngines, setEnabledEngines] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('videoturtle_visual_engines');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.map(String);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return [...DIRECT_URL_VISUAL_ENGINES];
+  });
+
+  const saveEnabledEngines = (next: string[]) => {
+    setEnabledEngines(next);
+    try {
+      window.localStorage.setItem('videoturtle_visual_engines', JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const toggleEngine = (label: string) => {
+    if (enabledEngines.includes(label)) {
+      saveEnabledEngines(enabledEngines.filter((l) => l !== label));
+    } else {
+      saveEnabledEngines([...enabledEngines, label]);
+    }
+  };
+
+  const isEngineEnabled = (label: string) => {
+    if (!ALL_VISUAL_ENGINES.includes(label)) return true;
+    return enabledEngines.includes(label);
+  };
+
+  const visibleVisualLinks = freeVisualLinks.filter((lnk) => isEngineEnabled(lnk.label));
   const topTitle = confirmedTitle || sources[0]?.title;
   const effectiveSelectedUrls =
     selectedSourceUrls && selectedSourceUrls.length > 0
@@ -273,9 +315,10 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
             <button
               id="btn-open-all-visual-search"
               type="button"
+              disabled={visibleVisualLinks.length === 0}
               onClick={() => {
                 let blocked = 0;
-                for (const lnk of freeVisualLinks) {
+                for (const lnk of visibleVisualLinks) {
                   const w = window.open(lnk.url, '_blank');
                   if (w) {
                     try {
@@ -289,13 +332,23 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
                 }
                 setPopupBlockedCount(blocked);
               }}
-              className="inline-flex items-center gap-1 rounded-md bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"
-              title="Открыть поиск сразу во всех сервисах в новых вкладках (разрешите всплывающие окна, если браузер заблокирует)"
+              className="inline-flex items-center gap-1 rounded-md bg-brand-600 px-2.5 py-1 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+              title="Открыть поиск сразу во всех включённых сервисах в новых вкладках"
             >
               <Search className="h-3 w-3" />
-              <span>Открыть все сразу ({freeVisualLinks.length})</span>
+              <span>Открыть все сразу ({visibleVisualLinks.length})</span>
             </button>
-            {freeVisualLinks.map((lnk) => (
+            <button
+              id="btn-customize-visual-engines"
+              type="button"
+              onClick={() => setShowEnginePicker((v) => !v)}
+              className="vt-btn-secondary py-1 px-2.5 text-xs"
+              title="Включить или отключить ненужные системы визуального поиска"
+            >
+              <SlidersHorizontal className="h-3 w-3 text-ink-secondary" />
+              <span>Настроить</span>
+            </button>
+            {visibleVisualLinks.map((lnk) => (
               <a
                 key={lnk.url}
                 href={lnk.url}
@@ -309,12 +362,73 @@ export const OriginResults: React.FC<OriginResultsProps> = ({
             ))}
           </div>
 
+          {showEnginePicker && (
+            <div
+              id="visual-engines-customizer"
+              className="rounded-lg border border-canvas-border bg-canvas/60 p-3 space-y-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-ink">
+                  Выберите системы поиска (сохраняется автоматически):
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => saveEnabledEngines([...DIRECT_URL_VISUAL_ENGINES])}
+                    className="rounded border border-canvas-border bg-white px-2 py-0.5 text-[11px] font-medium text-ink-secondary hover:border-brand-600 hover:text-ink"
+                  >
+                    Только по фото ({DIRECT_URL_VISUAL_ENGINES.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => saveEnabledEngines([...ALL_VISUAL_ENGINES])}
+                    className="rounded border border-canvas-border bg-white px-2 py-0.5 text-[11px] font-medium text-ink-secondary hover:border-brand-600 hover:text-ink"
+                  >
+                    Все ({ALL_VISUAL_ENGINES.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => saveEnabledEngines([])}
+                    className="rounded border border-canvas-border bg-white px-2 py-0.5 text-[11px] font-medium text-ink-secondary hover:border-red-300 hover:text-red-600"
+                  >
+                    Скрыть все
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-4">
+                {freeVisualLinks.map((lnk) => {
+                  const isDirect = DIRECT_URL_VISUAL_ENGINES.includes(lnk.label);
+                  const checked = isEngineEnabled(lnk.label);
+                  return (
+                    <label
+                      key={`toggle-${lnk.label}`}
+                      className="flex cursor-pointer items-center gap-1.5 rounded-md border border-canvas-border bg-white/80 px-2 py-1 text-[11px] text-ink hover:border-brand-500 select-none"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleEngine(lnk.label)}
+                        className="h-3.5 w-3.5 rounded border-canvas-borderStrong text-brand-600 focus:ring-brand-600"
+                      />
+                      <span className="truncate">{lnk.label}</span>
+                      {!isDirect && (
+                        <span className="shrink-0 text-[10px] text-ink-muted" title="Требует загрузки фото вручную на сайте">
+                          (сайт)
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {popupBlockedCount > 0 && (
             <div
               id="visual-search-popup-warning"
               className="rounded-lg border border-amber-200 bg-amber-50/90 px-3 py-2 text-xs text-amber-950"
             >
-              Браузер заблокировал {popupBlockedCount} из {freeVisualLinks.length} вкладок (встроенный блокировщик всплывающих окон оставляет только первую вкладку). Нажмите на значок заблокированного окна в адресной строке браузера → <strong>«Всегда разрешать всплывающие окна»</strong> и нажмите кнопку ещё раз, либо открывайте нужные сервисы по одному.
+              Браузер заблокировал {popupBlockedCount} из {visibleVisualLinks.length} вкладок (встроенный блокировщик всплывающих окон оставляет только первую вкладку). Нажмите на значок заблокированного окна в адресной строке браузера → <strong>«Всегда разрешать всплывающие окна»</strong> и нажмите кнопку ещё раз, либо открывайте нужные сервисы по одному.
             </div>
           )}
         </div>

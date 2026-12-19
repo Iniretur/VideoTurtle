@@ -31,8 +31,16 @@ describe('Video Player & Frame Capture Comprehensive Suite (FrameSelector)', () 
     onGenerateDescription: vi.fn(),
   };
 
-  it('shows loading overlay initially and clears it on loadeddata / canplay / playing', () => {
+  it('opens YouTube Player by default when youtubeVideoId is provided', () => {
     const { container } = render(<FrameSelector {...baseProps} />);
+    expect(container.querySelector('#vt-yt-iframe')).toBeInTheDocument();
+    expect(container.querySelector('#vt-html5-video')).not.toBeInTheDocument();
+  });
+
+  it('shows loading overlay initially and clears it on loadeddata / canplay / playing', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<FrameSelector {...baseProps} />);
+    await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
     expect(container.querySelector('#html5-loading-overlay')).toBeInTheDocument();
 
     const video = container.querySelector('#vt-html5-video') as HTMLVideoElement;
@@ -49,6 +57,7 @@ describe('Video Player & Frame Capture Comprehensive Suite (FrameSelector)', () 
   it('allows skipping HTML5 loading immediately via "Открыть встроенный плеер сейчас"', async () => {
     const user = userEvent.setup();
     const { container } = render(<FrameSelector {...baseProps} />);
+    await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
     expect(container.querySelector('#html5-loading-overlay')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Открыть встроенный плеер сейчас/i }));
@@ -56,24 +65,26 @@ describe('Video Player & Frame Capture Comprehensive Suite (FrameSelector)', () 
     expect(container.querySelector('#vt-html5-video')).not.toBeInTheDocument();
   });
 
-  it('auto-falls back to YouTube iframe after 10s if HTML5 video stream stalls', () => {
+  it('auto-falls back to YouTube iframe after 3.5s if HTML5 video stream stalls', () => {
     vi.useFakeTimers();
     const { container } = render(<FrameSelector {...baseProps} />);
+    fireEvent.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
     expect(container.querySelector('#html5-loading-overlay')).toBeInTheDocument();
 
     act(() => {
-      vi.advanceTimersByTime(10000);
+      vi.advanceTimersByTime(3500);
     });
 
     expect(container.querySelector('#vt-yt-iframe')).toBeInTheDocument();
     expect(
-      screen.getByText(/HTML5-поток загружается слишком долго/i)
+      screen.getByText(/HTML5-поток не ответил за 3\.5 сек/i)
     ).toBeInTheDocument();
   });
 
   it('falls back to YouTube iframe on video error and switches back with cache-buster', async () => {
     const user = userEvent.setup();
     const { container } = render(<FrameSelector {...baseProps} />);
+    await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
     const video = container.querySelector('#vt-html5-video') as HTMLVideoElement;
 
     fireEvent.error(video);
@@ -83,12 +94,13 @@ describe('Video Player & Frame Capture Comprehensive Suite (FrameSelector)', () 
     await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
     const retriedVideo = container.querySelector('#vt-html5-video') as HTMLVideoElement;
     expect(retriedVideo).toBeInTheDocument();
-    expect(retriedVideo.getAttribute('src')).toContain('&r=1');
+    expect(retriedVideo.getAttribute('src')).toContain('&r=2');
   });
 
   it('syncs urlTimestampSeconds on loadedmetadata, renders scrubber, and seeks with buttons and scrubber', async () => {
     const user = userEvent.setup();
     const { container } = render(<FrameSelector {...baseProps} urlTimestampSeconds={75} />);
+    await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
     const video = container.querySelector('#vt-html5-video') as HTMLVideoElement;
 
     let current = 0;
@@ -126,6 +138,7 @@ describe('Video Player & Frame Capture Comprehensive Suite (FrameSelector)', () 
   it('toggles play/pause on HTML5 video and triggers fullscreen', async () => {
     const user = userEvent.setup();
     const { container } = render(<FrameSelector {...baseProps} />);
+    await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
     const video = container.querySelector('#vt-html5-video') as HTMLVideoElement;
 
     const playSpy = vi.spyOn(video, 'play').mockResolvedValue(undefined);
@@ -197,6 +210,7 @@ describe('Video Player & Frame Capture Comprehensive Suite (FrameSelector)', () 
       />
     );
 
+    await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
     const video = container.querySelector('#vt-html5-video') as HTMLVideoElement;
     vi.spyOn(video, 'readyState', 'get').mockReturnValue(4);
     vi.spyOn(video, 'videoWidth', 'get').mockReturnValue(1280);
@@ -231,12 +245,13 @@ describe('Video Player & Frame Capture Comprehensive Suite (FrameSelector)', () 
     expect(onCaptureCleanFrame).toHaveBeenCalledWith(3723);
   });
 
-  it('resets fallback state and mounts fresh player when videoUrl changes', async () => {
+  it('resets fallback state and mounts fresh YouTube player when videoUrl changes', async () => {
     const user = userEvent.setup();
     const { container, rerender } = render(<FrameSelector {...baseProps} />);
 
-    await user.click(screen.getByRole('button', { name: /Открыть встроенный плеер сейчас/i }));
     expect(container.querySelector('#vt-yt-iframe')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
+    expect(container.querySelector('#vt-html5-video')).toBeInTheDocument();
 
     rerender(
       <FrameSelector
@@ -246,7 +261,56 @@ describe('Video Player & Frame Capture Comprehensive Suite (FrameSelector)', () 
       />
     );
 
-    expect(container.querySelector('#vt-html5-video')).toBeInTheDocument();
-    expect(container.querySelector('#vt-yt-iframe')).not.toBeInTheDocument();
+    expect(container.querySelector('#vt-yt-iframe')).toBeInTheDocument();
+    expect(container.querySelector('#vt-html5-video')).not.toBeInTheDocument();
+  });
+
+  it('opens fullscreen before capturing screenshot and exits fullscreen afterwards', async () => {
+    const user = userEvent.setup();
+    const order: string[] = [];
+
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn(() => order.push('capture')),
+    } as unknown as CanvasRenderingContext2D);
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(
+      'data:image/jpeg;base64,ZnVsbHNjcmVlbg=='
+    );
+
+    const onCaptureCanvasFrame = vi.fn().mockResolvedValue(undefined);
+    const { container } = render(
+      <FrameSelector {...baseProps} onCaptureCanvasFrame={onCaptureCanvasFrame} />
+    );
+
+    await user.click(screen.getByRole('button', { name: /HTML5-плеер/i }));
+    const videoEl = container.querySelector('#vt-html5-video') as HTMLVideoElement;
+    const playerBox = videoEl.parentElement as HTMLElement;
+    Object.defineProperty(videoEl, 'readyState', { value: 4, configurable: true });
+    Object.defineProperty(videoEl, 'videoWidth', { value: 1280, configurable: true });
+    Object.defineProperty(videoEl, 'videoHeight', { value: 720, configurable: true });
+    Object.defineProperty(videoEl, 'currentTime', { value: 10, configurable: true });
+
+    let fsEl: Element | null = null;
+    Object.defineProperty(document, 'fullscreenElement', {
+      get: () => fsEl,
+      configurable: true,
+    });
+    playerBox.requestFullscreen = vi.fn(async () => {
+      fsEl = playerBox;
+      order.push('enterFullscreen');
+    });
+    document.exitFullscreen = vi.fn(async () => {
+      fsEl = null;
+      order.push('exitFullscreen');
+    });
+
+    await user.click(screen.getByRole('button', { name: /Скриншот на Canvas/i }));
+
+    await waitFor(() => {
+      expect(order).toEqual(['enterFullscreen', 'capture', 'exitFullscreen']);
+      expect(onCaptureCanvasFrame).toHaveBeenCalledWith(
+        'data:image/jpeg;base64,ZnVsbHNjcmVlbg==',
+        10
+      );
+    });
   });
 });

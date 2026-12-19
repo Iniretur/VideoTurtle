@@ -1050,6 +1050,40 @@ async function uploadLocalImageToFreeTempHost(
   return null;
 }
 
+const tempPublicImageCache = new Map<string, string>();
+
+export async function resolveVisualSearchLinks(options: {
+  imageUrl: string;
+  uploadsDir: string;
+  fetchFn?: FetchLike;
+}): Promise<{ publicImageUrl: string | null; links: FreeReverseSearchLink[] }> {
+  const raw = (options.imageUrl || '').trim();
+  const fetchFn = options.fetchFn || fetch;
+  let publicImageUrl: string | null = null;
+
+  if (/^https?:\/\//i.test(raw) && !/localhost|127\.0\.0\.1/i.test(raw)) {
+    publicImageUrl = raw;
+  } else {
+    const cached = tempPublicImageCache.get(raw);
+    if (cached) {
+      publicImageUrl = cached;
+    } else {
+      const localPath = resolveLocalUploadPath(raw, options.uploadsDir);
+      if (localPath && fs.existsSync(localPath)) {
+        publicImageUrl = await uploadLocalImageToFreeTempHost(localPath, fetchFn);
+        if (publicImageUrl) {
+          tempPublicImageCache.set(raw, publicImageUrl);
+        }
+      }
+    }
+  }
+
+  return {
+    publicImageUrl,
+    links: buildFreeReverseSearchLinks(publicImageUrl || raw),
+  };
+}
+
 export function resolveLocalUploadPath(imageUrl: string, uploadsDir: string): string | null {
   let pathname = imageUrl;
   if (/^https?:\/\//i.test(imageUrl)) {

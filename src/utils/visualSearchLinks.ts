@@ -1,5 +1,37 @@
 import type { FreeReverseSearchLink } from '../types';
 
+export const DIRECT_URL_VISUAL_ENGINES: readonly string[] = [
+  'Google Lens',
+  'Яндекс Картинки',
+  'Yandex Global',
+  'Bing Visual Search',
+  'Google Картинки',
+  'TinEye',
+  'Baidu 识图',
+  '360 识图',
+  'Sogou 识图',
+  'ImgOps',
+  'Trace.moe',
+  'SauceNAO',
+  'IQDB',
+  'IQDB 3D',
+  'Ascii2D',
+  'Karma Decay',
+];
+
+export const ALL_VISUAL_ENGINES: readonly string[] = [
+  ...DIRECT_URL_VISUAL_ENGINES,
+  'Lenso.ai',
+  'Copyseeker',
+  'Berify',
+  'DupliChecker',
+  'SmallSEOTools',
+  'Prepostseo',
+  'Labnol',
+  'FaceCheck.id',
+  'Search4faces',
+];
+
 export function buildClientVisualSearchLinks(imageUrl?: string): FreeReverseSearchLink[] {
   const url = (imageUrl || '').trim();
   if (!/^https?:\/\//i.test(url) || /localhost|127\.0\.0\.1/i.test(url)) {

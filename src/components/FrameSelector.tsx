@@ -121,7 +121,9 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
   const [manualTimeInput, setManualTimeInput] = useState<string>('');
   const [isYtPlaying, setIsYtPlaying] = useState(false);
   const [isCanvasCapturing, setIsCanvasCapturing] = useState(false);
-  const [useIframeFallback, setUseIframeFallback] = useState(false);
+  const [useIframeFallback, setUseIframeFallback] = useState(() =>
+    Boolean(youtubeVideoId || vimeoVideoId)
+  );
   const [isYtIframeLoaded, setIsYtIframeLoaded] = useState(false);
   const [html5RetryKey, setHtml5RetryKey] = useState(0);
   const [html5ErrorMsg, setHtml5ErrorMsg] = useState<string | null>(null);
@@ -142,15 +144,16 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     setTrackedTimeSec(initSec);
     setManualTimeInput(initSec !== null ? formatSecondsLabel(initSec) : '');
     setIsYtPlaying(false);
-    setUseIframeFallback(false);
+    const shouldDefaultToEmbed = Boolean(youtubeVideoId || vimeoVideoId);
+    setUseIframeFallback(shouldDefaultToEmbed);
     setIsYtIframeLoaded(false);
     setHtml5RetryKey(0);
     setHtml5ErrorMsg(null);
-    setIsHtml5Loading(Boolean(videoUrl));
+    setIsHtml5Loading(Boolean(videoUrl && !shouldDefaultToEmbed));
     setVideoDurationSec(0);
   }, [youtubeVideoId, vimeoVideoId, videoUrl, urlTimestampSeconds]);
 
-  // Prevent infinite loading spinner: auto-fallback to YouTube/Vimeo iframe if HTML5 stream stalls > 10s
+  // Prevent infinite loading spinner: fast-fallback to YouTube/Vimeo iframe if HTML5 stream stalls > 3.5s
   useEffect(() => {
     if (!useHtml5Video || !isHtml5Loading) return;
     if (htmlVideoRef.current && htmlVideoRef.current.readyState >= 2) {
@@ -164,12 +167,12 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
       }
       setIsHtml5Loading(false);
       if (youtubeVideoId || vimeoVideoId) {
-        setHtml5ErrorMsg('HTML5-поток загружается слишком долго — переключено на встроенный плеер.');
+        setHtml5ErrorMsg('HTML5-поток не ответил за 3.5 сек — мгновенно возвращён встроенный плеер.');
         setUseIframeFallback(true);
       } else {
-        setHtml5ErrorMsg('Не удалось загрузить видеопоток за 10 сек. Используйте скриншот с сервера или Ctrl+V.');
+        setHtml5ErrorMsg('Не удалось загрузить видеопоток за 3.5 сек. Используйте скриншот с сервера или Ctrl+V.');
       }
-    }, 10000);
+    }, 3500);
     return () => clearTimeout(timer);
   }, [useHtml5Video, isHtml5Loading, youtubeVideoId, vimeoVideoId]);
 
@@ -402,6 +405,40 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     }
   };
 
+  const withTemporaryFullscreen = async <T,>(fn: () => Promise<T>): Promise<T> => {
+    const fsTarget = playerBoxRef.current || htmlVideoRef.current;
+    let enteredFullscreen = false;
+    if (
+      fsTarget &&
+      typeof fsTarget.requestFullscreen === 'function' &&
+      !document.fullscreenElement
+    ) {
+      try {
+        await fsTarget.requestFullscreen();
+        enteredFullscreen = true;
+        await new Promise((r) => setTimeout(r, 150));
+      } catch {
+        enteredFullscreen = false;
+      }
+    }
+
+    try {
+      return await fn();
+    } finally {
+      if (
+        enteredFullscreen &&
+        typeof document.exitFullscreen === 'function' &&
+        (document.fullscreenElement || enteredFullscreen)
+      ) {
+        try {
+          await document.exitFullscreen();
+        } catch {
+          // ignore exitFullscreen errors
+        }
+      }
+    }
+  };
+
   const handleCaptureClick = async () => {
     // Fast, 100% clean zero-CORS Canvas capture when native HTML5 <video> is ready
     if (
@@ -414,14 +451,17 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     ) {
       setIsCanvasCapturing(true);
       try {
-        htmlVideoRef.current.pause();
-        setIsYtPlaying(false);
-        const exactSeconds = htmlVideoRef.current.currentTime || getExactSeconds();
-        const { dataUrl } = captureHtmlVideoToCanvasDataUrl(
-          htmlVideoRef.current,
-          captureCanvasRef.current
-        );
-        await onCaptureCanvasFrame(dataUrl, exactSeconds);
+        await withTemporaryFullscreen(async () => {
+          if (!htmlVideoRef.current || !captureCanvasRef.current) return;
+          htmlVideoRef.current.pause();
+          setIsYtPlaying(false);
+          const exactSeconds = htmlVideoRef.current.currentTime || getExactSeconds();
+          const { dataUrl } = captureHtmlVideoToCanvasDataUrl(
+            htmlVideoRef.current,
+            captureCanvasRef.current
+          );
+          await onCaptureCanvasFrame(dataUrl, exactSeconds);
+        });
       } catch (err) {
         onCaptureError?.(
           err instanceof Error ? err.message : 'Не удалось захватить кадр из видео.'
@@ -453,14 +493,17 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     ) {
       setIsCanvasCapturing(true);
       try {
-        htmlVideoRef.current.pause();
-        setIsYtPlaying(false);
-        const exactSeconds = htmlVideoRef.current.currentTime || getExactSeconds();
-        const { dataUrl } = captureHtmlVideoToCanvasDataUrl(
-          htmlVideoRef.current,
-          captureCanvasRef.current
-        );
-        await onCaptureCanvasFrame(dataUrl, exactSeconds);
+        await withTemporaryFullscreen(async () => {
+          if (!htmlVideoRef.current || !captureCanvasRef.current) return;
+          htmlVideoRef.current.pause();
+          setIsYtPlaying(false);
+          const exactSeconds = htmlVideoRef.current.currentTime || getExactSeconds();
+          const { dataUrl } = captureHtmlVideoToCanvasDataUrl(
+            htmlVideoRef.current,
+            captureCanvasRef.current
+          );
+          await onCaptureCanvasFrame(dataUrl, exactSeconds);
+        });
       } catch (err) {
         onCaptureError?.(
           err instanceof Error ? err.message : 'Не удалось перенести кадр на Canvas.'
@@ -474,19 +517,22 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
     if (!playerBoxRef.current) return;
     setIsCanvasCapturing(true);
     try {
-      try {
-        ytPlayerRef.current?.pauseVideo?.();
-        setIsYtPlaying(false);
-      } catch {
-        // ignore if player not ready
-      }
-      await new Promise((r) => setTimeout(r, 120));
-      const exactSeconds = getExactSeconds();
-      const { dataUrl } = await captureElementToCanvasDataUrl(
-        playerBoxRef.current,
-        captureCanvasRef.current
-      );
-      await onCaptureCanvasFrame(dataUrl, exactSeconds);
+      await withTemporaryFullscreen(async () => {
+        if (!playerBoxRef.current || !captureCanvasRef.current) return;
+        try {
+          ytPlayerRef.current?.pauseVideo?.();
+          setIsYtPlaying(false);
+        } catch {
+          // ignore if player not ready
+        }
+        await new Promise((r) => setTimeout(r, 120));
+        const exactSeconds = getExactSeconds();
+        const { dataUrl } = await captureElementToCanvasDataUrl(
+          playerBoxRef.current,
+          captureCanvasRef.current
+        );
+        await onCaptureCanvasFrame(dataUrl, exactSeconds);
+      });
     } catch (err) {
       onCaptureError?.(
         err instanceof Error ? err.message : 'Не удалось перенести кадр на Canvas.'
@@ -759,6 +805,7 @@ export const FrameSelector: React.FC<FrameSelectorProps> = ({
                   setHtml5ErrorMsg(null);
                   setIsYtIframeLoaded(false);
                   setHtml5RetryKey((k) => k + 1);
+                  setIsHtml5Loading(true);
                   setUseIframeFallback(false);
                 }}
                 className="text-[11px] text-ink-muted underline hover:text-ink"

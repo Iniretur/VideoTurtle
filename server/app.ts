@@ -18,7 +18,7 @@ import {
   parseGoogleCredentialsJson,
 } from './config.js';
 import { analyzeVideo, FetchLike } from './services/videoAnalyzer.js';
-import { findImageOrigin } from './services/originFinder.js';
+import { findImageOrigin, resolveVisualSearchLinks } from './services/originFinder.js';
 import { generateProductDescription } from './services/geminiService.js';
 import { GoogleAuthService } from './services/googleAuth.js';
 import {
@@ -995,6 +995,24 @@ export function createApp(options: CreateAppOptions = {}): Express {
         sources: result.sources,
         freeVisualLinks: result.freeVisualLinks,
       });
+    } catch (err) {
+      res.status(400).json({ error: translateUnexpectedErrorRu(err) });
+    }
+  });
+
+  app.post('/api/visual-search-links', async (req: Request, res: Response) => {
+    try {
+      const { imageUrl } = (req.body || {}) as { imageUrl?: string };
+      if (!imageUrl || !imageUrl.trim()) {
+        res.status(400).json({ error: 'Не передано изображение для визуального поиска.' });
+        return;
+      }
+      const resolved = await resolveVisualSearchLinks({
+        imageUrl: imageUrl.trim(),
+        uploadsDir: configManager.uploadsDir,
+        fetchFn,
+      });
+      res.json(resolved);
     } catch (err) {
       res.status(400).json({ error: translateUnexpectedErrorRu(err) });
     }

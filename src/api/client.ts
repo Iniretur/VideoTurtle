@@ -137,6 +137,15 @@ export const apiClient = {
       }),
     }),
 
+  getVisualSearchLinks: (imageUrl: string) =>
+    requestJson<{
+      publicImageUrl: string | null;
+      links: FreeReverseSearchLink[];
+    }>('/api/visual-search-links', {
+      method: 'POST',
+      body: JSON.stringify({ imageUrl }),
+    }),
+
   generateDescription: (payload: {
     videoTitle?: string;
     videoDescription?: string;
