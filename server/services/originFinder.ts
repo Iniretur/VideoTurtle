@@ -251,22 +251,54 @@ export function rankOriginCandidates(
   candidates: RawOriginCandidate[],
   hintQuery?: string
 ): RankedOriginSource[] {
-  const seenUrls = new Set<string>();
+  const normalizeCandidateUrl = (raw: string): string => {
+    try {
+      const u = new URL(raw);
+      const dropParams = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'fbclid', 'igshid', 'si'];
+      for (const p of dropParams) u.searchParams.delete(p);
+      return u.toString().replace(/\/+$/, '');
+    } catch {
+      return raw.replace(/\/+$/, '');
+    }
+  };
+
+  const mergedMap = new Map<
+    string,
+    { cand: RawOriginCandidate; viaSet: Set<string>; count: number }
+  >();
+  for (const cand of candidates) {
+    const cleanUrl = (cand.url || '').trim();
+    if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) continue;
+    const normKey = normalizeCandidateUrl(cleanUrl);
+    const existing = mergedMap.get(normKey);
+    if (existing) {
+      existing.count += 1;
+      if (cand.foundVia) existing.viaSet.add(cand.foundVia);
+      if (!existing.cand.thumbnailUrl && cand.thumbnailUrl) {
+        existing.cand.thumbnailUrl = cand.thumbnailUrl;
+      }
+      if ((!existing.cand.sourceName || existing.cand.sourceName.length < 3) && cand.sourceName) {
+        existing.cand.sourceName = cand.sourceName;
+      }
+    } else {
+      const viaSet = new Set<string>();
+      if (cand.foundVia) viaSet.add(cand.foundVia);
+      mergedMap.set(normKey, { cand: { ...cand, url: cleanUrl }, viaSet, count: 1 });
+    }
+  }
+
   const hintTokens = (hintQuery || '')
     .toLowerCase()
     .split(/[^a-zA-Z0-9а-яА-ЯёЁ]+/)
     .filter((t) => t.length >= 3);
 
   const ranked: RankedOriginSource[] = [];
+  let index = 0;
 
-  candidates.forEach((cand, index) => {
-    const cleanUrl = (cand.url || '').trim();
-    if (!cleanUrl || !/^https?:\/\//i.test(cleanUrl)) return;
-    if (seenUrls.has(cleanUrl)) return;
-    seenUrls.add(cleanUrl);
-
+  for (const { cand, viaSet } of mergedMap.values()) {
+    const cleanUrl = cand.url;
     const domain = extractDomain(cleanUrl);
-    if (!domain) return;
+    if (!domain) continue;
 
     const { platform, handle, author } = detectPlatformAndHandle(
       cleanUrl,
@@ -276,7 +308,8 @@ export function rankOriginCandidates(
     );
 
     const hay = `${cand.title || ''} ${cand.sourceName || ''} ${cleanUrl}`.toLowerCase();
-    let score = 50;
+    const titleLower = (cand.title || '').toLowerCase();
+    let score = 45;
     let isOfficial = false;
 
     if (platform === 'YouTube') {
@@ -316,6 +349,20 @@ export function rankOriginCandidates(
       isOfficial = true;
     }
 
+    // Proportional title-token overlap bonus (0..24)
+    if (hintTokens.length > 0) {
+      const matchedTokens = hintTokens.filter((tok) => titleLower.includes(tok)).length;
+      score += Math.round((matchedTokens / hintTokens.length) * 24);
+    }
+
+    // Video description credit & multi-channel corroboration bonuses
+    if (viaSet.has('Из описания ролика')) {
+      score += 18;
+    }
+    if (viaSet.size > 1) {
+      score += Math.min(28, (viaSet.size - 1) * 14);
+    }
+
     const isAggregatorDomain = REUPLOAD_OR_AGGREGATOR_PATTERNS.some((rx) =>
       rx.test(domain)
     );
@@ -352,7 +399,7 @@ export function rankOriginCandidates(
     }
 
     const serviceLabel = platform === 'Сайт бренда' ? domain : platform;
-    const confidencePercent = Math.max(35, Math.min(99, Math.round((score / 135) * 100)));
+    const confidencePercent = Math.max(35, Math.min(99, Math.round((score / 155) * 100)));
 
     ranked.push({
       id: `origin-${index}-${ranked.length}`,
@@ -366,12 +413,13 @@ export function rankOriginCandidates(
       subscribersFormatted: '',
       isOfficial,
       badgeRu,
-      foundVia: cand.foundVia,
+      foundVia: Array.from(viaSet).join(' + ') || cand.foundVia,
       score,
       confidencePercent,
       thumbnailUrl: cand.thumbnailUrl,
     });
-  });
+    index += 1;
+  }
 
   ranked.sort((a, b) => b.score - a.score);
   return ranked;

@@ -181,4 +181,33 @@ describe('Origin Source Prioritization & Ranking Logic', () => {
       expect(l.url).toMatch(/^https:\/\//);
     }
   });
+
+  it('boosts candidates corroborated by multiple channels and matching title tokens while stripping tracking params', () => {
+    const ranked = rankOriginCandidates(
+      [
+        {
+          title: 'Random Gadget Unrelated Video',
+          url: 'https://www.youtube.com/watch?v=unrelated1',
+          foundVia: 'YouTube',
+        },
+        {
+          title: 'Tennibot Autonomous Tennis Ball Collector Official Demo',
+          url: 'https://www.youtube.com/watch?v=tennibot1&utm_source=yt',
+          foundVia: 'YouTube',
+        },
+        {
+          title: 'Tennibot Official Demo',
+          url: 'https://www.youtube.com/watch?v=tennibot1',
+          foundVia: 'ИИ: Официальный YouTube',
+        },
+      ],
+      'Tennibot Tennis Ball Collector'
+    );
+
+    expect(ranked).toHaveLength(2);
+    expect(ranked[0].url).toContain('tennibot1');
+    expect(ranked[0].foundVia).toContain('YouTube');
+    expect(ranked[0].foundVia).toContain('ИИ: Официальный YouTube');
+    expect(ranked[0].confidencePercent).toBeGreaterThan(ranked[1].confidencePercent);
+  });
 });
