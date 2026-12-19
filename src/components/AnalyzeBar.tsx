@@ -31,6 +31,7 @@ interface AnalyzeBarProps {
   onAnalyze: (e: React.FormEvent) => void;
   onSearchByScreenshots: (e: React.FormEvent) => void;
   onSearchByName: (e: React.FormEvent) => void;
+  onApplyCustomSource?: (customUrl: string, customCredit?: string) => void;
 }
 
 /**
@@ -89,9 +90,13 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
   onAnalyze,
   onSearchByScreenshots,
   onSearchByName,
+  onApplyCustomSource,
 }) => {
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [isDraggingPhotos, setIsDraggingPhotos] = useState(false);
+  const [showCustomSource, setShowCustomSource] = useState(false);
+  const [customSourceUrl, setCustomSourceUrl] = useState('');
+  const [customSourceCredit, setCustomSourceCredit] = useState('');
 
   const handleUrlInput = (nextUrl: string) => {
     onUrlChange(nextUrl);
@@ -101,11 +106,20 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
     }
   };
 
+  const handleSubmitCustomSource = () => {
+    const cleanUrl = customSourceUrl.trim() || (mode === 'url' ? url.trim() : '');
+    if (!cleanUrl) return;
+    onApplyCustomSource?.(cleanUrl, customSourceCredit.trim() || undefined);
+    setShowCustomSource(false);
+    setCustomSourceUrl('');
+    setCustomSourceCredit('');
+  };
+
   return (
-    <div className="space-y-2.5">
-      {/* 3-Tab Search Mode Switcher */}
+    <div className="space-y-3">
+      {/* Enlarged Material 3 Search Mode Switcher */}
       <div
-        className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-canvas-border bg-white p-1 shadow-sm"
+        className="grid w-full grid-cols-1 gap-2.5 sm:grid-cols-3"
         role="tablist"
         aria-label="Режим поиска"
       >
@@ -115,13 +129,13 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
           role="tab"
           aria-selected={mode === 'url'}
           onClick={() => onModeChange('url')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+          className={`flex items-center justify-center gap-2.5 rounded-2xl border px-4 py-3.5 text-sm font-semibold transition-all duration-200 ${
             mode === 'url'
-              ? 'bg-canvas-subtle text-ink shadow-sm border border-canvas-border'
-              : 'text-ink-secondary hover:text-ink hover:bg-canvas/60'
+              ? 'border-brand-600 bg-brand-600 text-white shadow-md ring-2 ring-brand-600/20'
+              : 'border-canvas-border bg-white text-ink-secondary shadow-sm hover:border-brand-300 hover:bg-canvas-subtle/70 hover:text-ink hover:shadow'
           }`}
         >
-          <LinkIcon className="h-3.5 w-3.5 text-brand-600" />
+          <LinkIcon className={`h-5 w-5 shrink-0 ${mode === 'url' ? 'text-white' : 'text-brand-600'}`} />
           <span>{t.tabUrl}</span>
         </button>
 
@@ -131,13 +145,13 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
           role="tab"
           aria-selected={mode === 'screenshots'}
           onClick={() => onModeChange('screenshots')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+          className={`flex items-center justify-center gap-2.5 rounded-2xl border px-4 py-3.5 text-sm font-semibold transition-all duration-200 ${
             mode === 'screenshots'
-              ? 'bg-canvas-subtle text-ink shadow-sm border border-canvas-border'
-              : 'text-ink-secondary hover:text-ink hover:bg-canvas/60'
+              ? 'border-brand-600 bg-brand-600 text-white shadow-md ring-2 ring-brand-600/20'
+              : 'border-canvas-border bg-white text-ink-secondary shadow-sm hover:border-brand-300 hover:bg-canvas-subtle/70 hover:text-ink hover:shadow'
           }`}
         >
-          <ImageIcon className="h-3.5 w-3.5 text-brand-600" />
+          <ImageIcon className={`h-5 w-5 shrink-0 ${mode === 'screenshots' ? 'text-white' : 'text-brand-600'}`} />
           <span>{t.tabScreenshots}</span>
         </button>
 
@@ -147,13 +161,13 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
           role="tab"
           aria-selected={mode === 'name'}
           onClick={() => onModeChange('name')}
-          className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+          className={`flex items-center justify-center gap-2.5 rounded-2xl border px-4 py-3.5 text-sm font-semibold transition-all duration-200 ${
             mode === 'name'
-              ? 'bg-canvas-subtle text-ink shadow-sm border border-canvas-border'
-              : 'text-ink-secondary hover:text-ink hover:bg-canvas/60'
+              ? 'border-brand-600 bg-brand-600 text-white shadow-md ring-2 ring-brand-600/20'
+              : 'border-canvas-border bg-white text-ink-secondary shadow-sm hover:border-brand-300 hover:bg-canvas-subtle/70 hover:text-ink hover:shadow'
           }`}
         >
-          <Search className="h-3.5 w-3.5 text-brand-600" />
+          <Search className={`h-5 w-5 shrink-0 ${mode === 'name' ? 'text-white' : 'text-brand-600'}`} />
           <span>{t.tabName}</span>
         </button>
       </div>
@@ -162,7 +176,7 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
       <section className="vt-panel p-4 sm:p-5" aria-label="Панель ввода для анализа">
         {mode === 'url' && (
           <form onSubmit={onAnalyze} className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-start">
-            <div className="md:col-span-6">
+            <div className="md:col-span-5">
               <label htmlFor="video-url-input" className="vt-label">
                 {t.videoUrlLabel}
               </label>
@@ -214,12 +228,12 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
               </p>
             </div>
 
-            <div className="md:col-span-2 md:pt-[22px]">
+            <div className="md:col-span-3 md:pt-[22px] flex flex-wrap gap-2">
               <button
                 id="btn-analyze-video"
                 type="submit"
                 disabled={isAnalyzing || !url.trim()}
-                className="vt-btn-primary w-full py-2.5"
+                className="vt-btn-primary flex-1 py-2.5"
               >
                 {isAnalyzing ? (
                   <>
@@ -232,6 +246,19 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
                     <span>{t.analyzeBtn}</span>
                   </>
                 )}
+              </button>
+              <button
+                id="btn-custom-source-url"
+                type="button"
+                onClick={() => {
+                  if (!customSourceUrl && url.trim()) setCustomSourceUrl(url.trim());
+                  setShowCustomSource((v) => !v);
+                }}
+                className="vt-btn-secondary px-3 py-2.5 text-xs"
+                title="Указать свой источник вручную"
+              >
+                <Plus className="h-3.5 w-3.5 text-brand-600" />
+                <span>Свой источник</span>
               </button>
             </div>
           </form>
@@ -339,7 +366,7 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
             </div>
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
-              <div className="md:col-span-8">
+              <div className="md:col-span-7">
                 <label htmlFor="screenshot-hint-input" className="vt-label">
                   Уточнение или название гаджета <span className="font-normal lowercase text-ink-muted">(необязательно)</span>
                 </label>
@@ -354,12 +381,12 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
                 />
               </div>
 
-              <div className="md:col-span-4">
+              <div className="md:col-span-5 flex flex-wrap gap-2">
                 <button
                   id="btn-search-by-screenshots"
                   type="submit"
                   disabled={isAnalyzing || !hasScreenshots}
-                  className="vt-btn-primary w-full py-2.5"
+                  className="vt-btn-primary flex-1 py-2.5"
                 >
                   {isAnalyzing ? (
                     <>
@@ -373,6 +400,16 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
                     </>
                   )}
                 </button>
+                <button
+                  id="btn-custom-source-screenshots"
+                  type="button"
+                  onClick={() => setShowCustomSource((v) => !v)}
+                  className="vt-btn-secondary px-3 py-2.5 text-xs"
+                  title="Указать свой источник вручную"
+                >
+                  <Plus className="h-3.5 w-3.5 text-brand-600" />
+                  <span>Свой источник</span>
+                </button>
               </div>
             </div>
           </form>
@@ -383,7 +420,7 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
             onSubmit={onSearchByName}
             className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end"
           >
-            <div className="md:col-span-8">
+            <div className="md:col-span-7">
               <label htmlFor="product-name-input" className="vt-label">
                 Название продукта / гаджета
               </label>
@@ -399,12 +436,12 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
               />
             </div>
 
-            <div className="md:col-span-4">
+            <div className="md:col-span-5 flex flex-wrap gap-2">
               <button
                 id="btn-search-by-name"
                 type="submit"
                 disabled={isAnalyzing || !productNameQuery.trim()}
-                className="vt-btn-primary w-full py-2.5"
+                className="vt-btn-primary flex-1 py-2.5"
               >
                 {isAnalyzing ? (
                   <>
@@ -418,8 +455,66 @@ export const AnalyzeBar: React.FC<AnalyzeBarProps> = ({
                   </>
                 )}
               </button>
+              <button
+                id="btn-custom-source-name"
+                type="button"
+                onClick={() => setShowCustomSource((v) => !v)}
+                className="vt-btn-secondary px-3 py-2.5 text-xs"
+                title="Указать свой источник вручную"
+              >
+                <Plus className="h-3.5 w-3.5 text-brand-600" />
+                <span>Свой источник</span>
+              </button>
             </div>
           </form>
+        )}
+
+        {showCustomSource && (
+          <div
+            id="custom-source-panel"
+            className="mt-3 rounded-xl border border-brand-200 bg-brand-50/40 p-3 space-y-2.5"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-ink">
+                Добавить свой источник вручную
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowCustomSource(false)}
+                className="rounded-full p-1 text-ink-muted hover:bg-canvas-subtle hover:text-ink"
+                aria-label="Закрыть панель своего источника"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+              <input
+                id="input-custom-source-url"
+                type="text"
+                value={customSourceUrl}
+                onChange={(e) => setCustomSourceUrl(e.target.value)}
+                placeholder="https://... (сайт бренда, YouTube, Instagram, TikTok)"
+                className="vt-input sm:col-span-6 text-xs"
+              />
+              <input
+                id="input-custom-source-credit"
+                type="text"
+                value={customSourceCredit}
+                onChange={(e) => setCustomSourceCredit(e.target.value)}
+                placeholder="Автор / Источник (напр. @brand / Site)"
+                className="vt-input sm:col-span-4 text-xs"
+              />
+              <button
+                id="btn-apply-custom-source"
+                type="button"
+                onClick={handleSubmitCustomSource}
+                disabled={!customSourceUrl.trim() && !(mode === 'url' && url.trim())}
+                className="vt-btn-primary sm:col-span-2 py-2 text-xs"
+              >
+                Добавить
+              </button>
+            </div>
+          </div>
         )}
       </section>
     </div>

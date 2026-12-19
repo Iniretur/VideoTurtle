@@ -220,7 +220,7 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     render(<App />);
 
     // Verify Russian UI controls & version/update indicators
-    expect(await screen.findByText('Google подключен')).toBeInTheDocument();
+    expect(await screen.findByText('Аккаунт подключён')).toBeInTheDocument();
     expect(screen.getByText('Доступно обновление VideoTurtle!')).toBeInTheDocument();
     expect(screen.getByText('Добавлена анимированная черепашка')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Скачать, установить и перезагрузить/i })).toBeInTheDocument();
@@ -285,10 +285,10 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     await user.clear(titleField);
     await user.type(titleField, '1) Умная кружка Ember');
 
-    // 5. Export to Google Doc
-    await user.click(screen.getByRole('button', { name: /Добавить в Google Doc/i }));
+    // 5. Export to Document
+    await user.click(screen.getByRole('button', { name: /Добавить в документ/i }));
     expect(
-      await screen.findByText(/Открыть обновлённый Google Документ/i)
+      await screen.findByText(/Открыть обновлённый документ/i)
     ).toBeInTheDocument();
 
     const exportCall = fetchMock.mock.calls.find(([u]) => String(u) === '/api/export-doc');
@@ -306,7 +306,7 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByText('Google подключен');
+    await screen.findByText('Аккаунт подключён');
     await user.click(screen.getByRole('button', { name: /Настройки/i }));
 
     expect(
@@ -349,7 +349,7 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByText('Google подключен');
+    await screen.findByText('Аккаунт подключён');
     await user.click(screen.getByRole('button', { name: /Настройки/i }));
 
     const themeSelect = (await screen.findByLabelText(/Тема оформления/i)) as HTMLSelectElement;
@@ -372,7 +372,7 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByText('Google подключен');
+    await screen.findByText('Аккаунт подключён');
 
     // Mode 3: Product Name
     await user.click(screen.getByRole('tab', { name: /Поиск по названию продукта/i }));

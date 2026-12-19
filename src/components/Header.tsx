@@ -290,16 +290,16 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {googleConnected ? (
-            <div className="inline-flex items-center rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1.5 text-xs font-medium text-brand-800">
+            <div className="inline-flex items-center rounded-full border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-medium text-brand-800 shadow-sm">
               <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-brand-600" />
               <span id="google-status-pill">{t.googleConnected}</span>
               <button
                 id="btn-disconnect-google"
                 type="button"
                 onClick={onDisconnectGoogle}
-                className="ml-1.5 rounded p-0.5 text-brand-700/70 hover:bg-brand-100 hover:text-brand-800"
-                title="Отключить аккаунт Google"
-                aria-label="Отключить аккаунт Google"
+                className="ml-1.5 rounded-full p-0.5 text-brand-700/70 hover:bg-brand-100 hover:text-brand-800"
+                title="Отключить аккаунт"
+                aria-label="Отключить аккаунт"
               >
                 <Link2Off className="h-3.5 w-3.5" />
               </button>
@@ -309,7 +309,7 @@ export const Header: React.FC<HeaderProps> = ({
               id="btn-connect-google"
               type="button"
               onClick={onConnectGoogle}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 shadow-sm transition-all hover:bg-amber-100 hover:shadow"
             >
               <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
               <span id="google-status-pill">{t.connectGoogle}</span>

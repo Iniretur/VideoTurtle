@@ -144,7 +144,7 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByText('Подключить Google');
+    await screen.findByText('Подключить аккаунт');
     await user.click(screen.getByRole('button', { name: /Настройки/i }));
 
     await user.click(await screen.findByRole('button', { name: /Курсоры/i }));
@@ -177,7 +177,7 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByText('Подключить Google');
+    await screen.findByText('Подключить аккаунт');
 
     // Switch to Screenshots mode and verify 1-4 photo upload slots
     await user.click(screen.getByRole('tab', { name: /Поиск по скриншотам/i }));
@@ -918,5 +918,42 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
         Object.defineProperty(navigator, 'clipboard', origClipboard);
       }
     }
+  });
+
+  it('provides custom source buttons in all 3 search modes, removes Google from header/buttons, and randomizes update turtle across 8 positions', async () => {
+    const user = userEvent.setup();
+    const { TURTLE_POSITIONS } = await import('../../src/components/UpdateTurtleBanner');
+    expect(TURTLE_POSITIONS).toHaveLength(8);
+    expect(new Set(TURTLE_POSITIONS.map((p) => p.id)).size).toBe(8);
+
+    const { container } = render(<App />);
+    const connectPill = await screen.findByText('Подключить аккаунт');
+    expect(connectPill).toBeInTheDocument();
+
+    // Header should not contain "Google"
+    const header = container.querySelector('header');
+    expect(header?.textContent || '').not.toContain('Google');
+
+    // Mode 1 (URL): custom source button
+    expect(container.querySelector('#btn-custom-source-url')).toBeInTheDocument();
+    await user.click(container.querySelector('#btn-custom-source-url') as HTMLButtonElement);
+    await user.type(
+      container.querySelector('#input-custom-source-url') as HTMLInputElement,
+      'https://brand.example.com/product'
+    );
+    await user.type(
+      container.querySelector('#input-custom-source-credit') as HTMLInputElement,
+      'credit: @brand / brand.example.com'
+    );
+    await user.click(container.querySelector('#btn-apply-custom-source') as HTMLButtonElement);
+    expect(await screen.findByText(/Свой источник добавлен: https:\/\/brand\.example\.com\/product/i)).toBeInTheDocument();
+
+    // Mode 2 (Screenshots): custom source button
+    await user.click(screen.getByRole('tab', { name: /Поиск по скриншотам/i }));
+    expect(container.querySelector('#btn-custom-source-screenshots')).toBeInTheDocument();
+
+    // Mode 3 (Name): custom source button
+    await user.click(screen.getByRole('tab', { name: /Поиск по названию продукта/i }));
+    expect(container.querySelector('#btn-custom-source-name')).toBeInTheDocument();
   });
 });

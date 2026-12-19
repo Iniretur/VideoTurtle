@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
   ChevronDown,
@@ -11,6 +11,17 @@ import {
 } from 'lucide-react';
 import type { AppMascot, UpdateStatus } from '../types';
 import type { UiStrings } from '../i18n/translations';
+
+export const TURTLE_POSITIONS = [
+  { id: 'top-left', wrapperClass: 'top-4 left-4 items-start flex-col-reverse', animClass: 'animate-turtle-crawl-left' },
+  { id: 'top-center', wrapperClass: 'top-4 left-1/2 -translate-x-1/2 items-center flex-col-reverse', animClass: 'animate-turtle-crawl-top' },
+  { id: 'top-right', wrapperClass: 'top-4 right-4 items-end flex-col-reverse', animClass: 'animate-turtle-crawl' },
+  { id: 'right-center', wrapperClass: 'top-1/2 right-4 -translate-y-1/2 items-end flex-col', animClass: 'animate-turtle-crawl' },
+  { id: 'bottom-right', wrapperClass: 'bottom-4 right-4 items-end flex-col', animClass: 'animate-turtle-crawl' },
+  { id: 'bottom-center', wrapperClass: 'bottom-4 left-1/2 -translate-x-1/2 items-center flex-col', animClass: 'animate-turtle-crawl-bottom' },
+  { id: 'bottom-left', wrapperClass: 'bottom-4 left-4 items-start flex-col', animClass: 'animate-turtle-crawl-left' },
+  { id: 'left-center', wrapperClass: 'top-1/2 left-4 -translate-y-1/2 items-start flex-col', animClass: 'animate-turtle-crawl-left' },
+] as const;
 
 interface UpdateTurtleBannerProps {
   latestVersion: string;
@@ -62,12 +73,17 @@ export const UpdateTurtleBanner: React.FC<UpdateTurtleBannerProps> = ({
 }) => {
   const [expanded, setExpanded] = useState(true);
   const changelogLines = formatRussianChangelog(releaseNotes);
+  const position = useMemo(
+    () => TURTLE_POSITIONS[Math.floor(Math.random() * TURTLE_POSITIONS.length)],
+    []
+  );
 
   return (
     <div
       id="update-turtle-banner"
-      className={`fixed bottom-4 right-4 z-40 flex max-w-sm flex-col items-end gap-2 ${
-        instant ? '' : 'animate-turtle-crawl'
+      data-turtle-position={position.id}
+      className={`fixed z-40 flex max-w-sm gap-2 ${position.wrapperClass} ${
+        instant ? '' : position.animClass
       }`}
       role="status"
       aria-live="polite"
