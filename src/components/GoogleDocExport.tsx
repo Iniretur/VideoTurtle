@@ -2,8 +2,6 @@ import React, { useState } from 'react';
 import {
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Copy,
   ExternalLink,
   FilePlus2,
@@ -40,7 +38,6 @@ interface GoogleDocExportProps {
 export const GoogleDocExport: React.FC<GoogleDocExportProps> = ({
   docIdOrUrl,
   googleConnected,
-  oauthConfigured,
   isCreatingDoc,
   isExporting,
   canExport,
@@ -57,11 +54,8 @@ export const GoogleDocExport: React.FC<GoogleDocExportProps> = ({
   onDocIdChange,
   onCreateNewDoc,
   onExport,
-  onConnectGoogle,
-  onOpenSettings,
 }) => {
   const [copiedBlock, setCopiedBlock] = useState(false);
-  const [showInlineGuide, setShowInlineGuide] = useState(false);
 
   const handleCopyForDocs = async () => {
     const ok = await copyFormattedDocEntryToClipboard({
@@ -86,9 +80,7 @@ export const GoogleDocExport: React.FC<GoogleDocExportProps> = ({
         <div>
           <h2 className="text-sm font-bold text-ink">4. Экспорт в документ</h2>
           <p className="text-xs text-ink-muted">
-            {googleConnected
-              ? 'Вставьте ссылку на документ или создайте новый — запись добавится автоматически'
-              : 'Аккаунт не подключён: можно скопировать текст вручную или подключить автоэкспорт'}
+            Вставьте ссылку на документ или создайте новый — запись добавится автоматически
           </p>
         </div>
 
@@ -101,7 +93,7 @@ export const GoogleDocExport: React.FC<GoogleDocExportProps> = ({
           title={
             googleConnected
               ? 'Создать новый документ'
-              : 'Сначала подключите аккаунт'
+              : 'Сначала подключите аккаунт в Настройках'
           }
         >
           {isCreatingDoc ? (
@@ -127,66 +119,6 @@ export const GoogleDocExport: React.FC<GoogleDocExportProps> = ({
             className="vt-input font-mono text-xs"
           />
         </div>
-
-        {!googleConnected && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-950">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-medium">
-                {oauthConfigured
-                  ? 'Статус: аккаунт не подключён (ключи OAuth уже сохранены).'
-                  : 'Статус: автоэкспорт в документ пока не настроен.'}
-              </span>
-              <div className="flex items-center gap-2">
-                {oauthConfigured ? (
-                  <button
-                    type="button"
-                    onClick={onConnectGoogle}
-                    className="rounded-full bg-amber-900 px-3 py-1 text-[11px] font-semibold text-white hover:bg-amber-950"
-                  >
-                    Подключить аккаунт
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={onOpenSettings}
-                    className="rounded-full bg-amber-900 px-3 py-1 text-[11px] font-semibold text-white hover:bg-amber-950"
-                  >
-                    Настроить в 1 клик
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setShowInlineGuide((v) => !v)}
-                  className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-amber-900 underline"
-                >
-                  <span>Инструкция</span>
-                  {showInlineGuide ? (
-                    <ChevronUp className="h-3.5 w-3.5" />
-                  ) : (
-                    <ChevronDown className="h-3.5 w-3.5" />
-                  )}
-                </button>
-              </div>
-            </div>
-
-            {showInlineGuide && (
-              <ol className="mt-2.5 list-decimal space-y-1 border-t border-amber-200/80 pt-2 pl-4 text-[11px] leading-relaxed text-amber-900">
-                <li>
-                  Откройте <strong>console.cloud.google.com</strong> → создайте бесплатный проект → включите <strong>Google Docs API</strong> и <strong>Google Drive API</strong>.
-                </li>
-                <li>
-                  В <strong>OAuth consent screen</strong> выберите <em>External</em> и <strong>добавьте свой Gmail в «Test users»</strong>.
-                </li>
-                <li>
-                  В <strong>Credentials → Create OAuth client ID (Web application)</strong> добавьте Redirect URI: <code>http://localhost:3000/api/auth/google/callback</code> и скачайте JSON.
-                </li>
-                <li>
-                  Нажмите <strong>«Настроить в 1 клик»</strong> → <strong>«Загрузить credentials.json»</strong>, затем нажмите <strong>«Подключить аккаунт»</strong>.
-                </li>
-              </ol>
-            )}
-          </div>
-        )}
 
         <div className="flex flex-col gap-2 sm:flex-row">
           <button

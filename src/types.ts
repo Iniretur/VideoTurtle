@@ -1,6 +1,6 @@
 export type AiProvider = 'gemini' | 'ollama' | 'builtin';
 export type SearchMode = 'url' | 'screenshots' | 'name';
-export type AppTheme = 'light' | 'dark' | 'potuzhna';
+export type AppTheme = 'light' | 'dark' | 'potuzhna' | 'azerbaijan';
 export type AppMascot = 'turtle' | 'frog' | 'seal' | 'phimosis';
 export type AppLanguage = 'ru' | 'uk';
 

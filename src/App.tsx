@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Check, CheckCircle2, Copy, Info, Power, X } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Copy, Power, X } from 'lucide-react';
 import { apiClient } from './api/client';
 import { Header } from './components/Header';
 import { AnalyzeBar } from './components/AnalyzeBar';
@@ -323,7 +323,7 @@ export const App: React.FC = () => {
       } catch {
         // Non-blocking background check
       }
-    }, 5 * 60 * 1000);
+    }, 3 * 60 * 1000);
     return () => clearInterval(timer);
   }, []);
 
@@ -1056,7 +1056,7 @@ export const App: React.FC = () => {
     if (!health?.googleConnected) {
       setNotice({
         type: 'warning',
-        text: 'Сначала подключите аккаунт кнопкой «Подключить аккаунт» в верхней панели.',
+        text: 'Сначала подключите аккаунт в Настройках.',
       });
       return;
     }
@@ -1154,15 +1154,6 @@ export const App: React.FC = () => {
     );
   }
 
-  const statusChips = health
-    ? [
-        { label: 'YouTube API', ok: health.configuredKeys.youtube },
-        { label: 'ИИ-описания', ok: health.configuredKeys.ai },
-        { label: 'Google Docs', ok: health.googleConnected },
-      ]
-    : [];
-  const hasUnconfigured = statusChips.some((c) => !c.ok);
-
   return (
     <div className="min-h-screen flex flex-col">
       <Header
@@ -1188,34 +1179,6 @@ export const App: React.FC = () => {
       />
 
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-4 px-4 py-5 sm:px-6">
-        {hasUnconfigured && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-canvas-border bg-white px-4 py-2 text-xs text-ink-secondary shadow-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <Info className="h-4 w-4 shrink-0 text-brand-600" />
-              <span className="font-medium text-ink">Статус модулей:</span>
-              {statusChips.map((chip) => (
-                <span
-                  key={chip.label}
-                  className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                    chip.ok
-                      ? 'bg-brand-50 text-brand-700 border border-brand-200'
-                      : 'bg-canvas-subtle text-ink-muted border border-canvas-border'
-                  }`}
-                >
-                  {chip.label}: {chip.ok ? 'настроено' : 'не настроено'}
-                </span>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsSettingsOpen(true)}
-              className="vt-btn-secondary py-1 px-3 text-xs font-semibold"
-            >
-              Настроить
-            </button>
-          </div>
-        )}
-
         {notice && (
           <div
             role="status"

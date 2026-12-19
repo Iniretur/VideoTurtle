@@ -144,7 +144,7 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByText('Подключить аккаунт');
+    await screen.findByRole('button', { name: /Настройки/i });
     await user.click(screen.getByRole('button', { name: /Настройки/i }));
 
     await user.click(await screen.findByRole('button', { name: /Курсоры/i }));
@@ -177,7 +177,7 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByText('Подключить аккаунт');
+    await screen.findByRole('button', { name: /Настройки/i });
 
     // Switch to Screenshots mode and verify 1-4 photo upload slots
     await user.click(screen.getByRole('tab', { name: /Поиск по скриншотам/i }));
@@ -756,19 +756,14 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 
-  it('renders "Ща напишу" button and opens the target YouTube link on click', async () => {
-    const openMock = vi.fn();
-    vi.stubGlobal('open', openMock);
-    const user = userEvent.setup();
-    render(<App />);
+  it('does not render "Ща напишу" button or noisy connection status pill in Header', async () => {
+    const { container } = render(<App />);
 
-    const btn = await screen.findByRole('button', { name: /Ща напишу/i });
-    await user.click(btn);
-    expect(openMock).toHaveBeenCalledWith(
-      'https://youtu.be/hAnjhL4F3hk?t=5',
-      '_blank',
-      'noopener,noreferrer'
-    );
+    await screen.findByRole('button', { name: /Настройки/i });
+    expect(screen.queryByRole('button', { name: /Ща напишу/i })).not.toBeInTheDocument();
+    expect(container.querySelector('#google-status-pill')).not.toBeInTheDocument();
+    expect(container.querySelector('#btn-connect-google')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Статус модулей:/i)).not.toBeInTheDocument();
   });
 
   it('renders expanded visual search engines and opens all tabs at once via "Открыть все сразу"', async () => {
@@ -927,8 +922,7 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     expect(new Set(TURTLE_POSITIONS.map((p) => p.id)).size).toBe(8);
 
     const { container } = render(<App />);
-    const connectPill = await screen.findByText('Подключить аккаунт');
-    expect(connectPill).toBeInTheDocument();
+    await screen.findByRole('button', { name: /Настройки/i });
 
     // Header should not contain "Google"
     const header = container.querySelector('header');

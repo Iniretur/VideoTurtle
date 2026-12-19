@@ -195,11 +195,11 @@ export const EntryEditor: React.FC<EntryEditorProps> = ({
 
           <textarea
             id="field-description"
-            rows={4}
+            rows={3}
             value={description}
             onChange={(e) => onDescriptionChange(e.target.value)}
             placeholder="Краткое описание простым языком (до 2 предложений): что за устройство, что делает, главная фишка и отличие от аналогов."
-            className="vt-input resize-y leading-relaxed"
+            className="vt-input resize-none max-h-[5.2rem] overflow-y-auto leading-relaxed"
           />
         </div>
 

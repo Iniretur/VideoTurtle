@@ -220,7 +220,7 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     render(<App />);
 
     // Verify Russian UI controls & version/update indicators
-    expect(await screen.findByText('Аккаунт подключён')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Настройки/i })).toBeInTheDocument();
     expect(screen.getByText('Доступно обновление VideoTurtle!')).toBeInTheDocument();
     expect(screen.getByText('Добавлена анимированная черепашка')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Скачать, установить и перезагрузить/i })).toBeInTheDocument();
@@ -306,7 +306,7 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByText('Аккаунт подключён');
+    await screen.findByRole('button', { name: /Настройки/i });
     await user.click(screen.getByRole('button', { name: /Настройки/i }));
 
     expect(
@@ -349,7 +349,7 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByText('Аккаунт подключён');
+    await screen.findByRole('button', { name: /Настройки/i });
     await user.click(screen.getByRole('button', { name: /Настройки/i }));
 
     const themeSelect = (await screen.findByLabelText(/Тема оформления/i)) as HTMLSelectElement;
@@ -372,7 +372,7 @@ describe('VideoTurtle Frontend (100% Russian UI & Research Workflow)', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await screen.findByText('Аккаунт подключён');
+    await screen.findByRole('button', { name: /Настройки/i });
 
     // Mode 3: Product Name
     await user.click(screen.getByRole('tab', { name: /Поиск по названию продукта/i }));

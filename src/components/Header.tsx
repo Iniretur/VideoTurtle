@@ -1,17 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowUpCircle,
-  CheckCircle2,
   ChevronDown,
   Clock,
   HelpCircle,
   History,
-  Link2Off,
   Power,
   RefreshCw,
   RotateCcw,
   Settings,
-  ShieldAlert,
   Trash2,
 } from 'lucide-react';
 import type { AppMascot, HealthResponse, HistoryItem } from '../types';
@@ -288,45 +285,6 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             )}
           </div>
-
-          {googleConnected ? (
-            <div className="inline-flex items-center rounded-full border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-medium text-brand-800 shadow-sm">
-              <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-brand-600" />
-              <span id="google-status-pill">{t.googleConnected}</span>
-              <button
-                id="btn-disconnect-google"
-                type="button"
-                onClick={onDisconnectGoogle}
-                className="ml-1.5 rounded-full p-0.5 text-brand-700/70 hover:bg-brand-100 hover:text-brand-800"
-                title="Отключить аккаунт"
-                aria-label="Отключить аккаунт"
-              >
-                <Link2Off className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ) : (
-            <button
-              id="btn-connect-google"
-              type="button"
-              onClick={onConnectGoogle}
-              className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 shadow-sm transition-all hover:bg-amber-100 hover:shadow"
-            >
-              <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
-              <span id="google-status-pill">{t.connectGoogle}</span>
-            </button>
-          )}
-
-          <button
-            id="btn-shcha-napishu"
-            type="button"
-            onClick={() =>
-              window.open('https://youtu.be/hAnjhL4F3hk?t=5', '_blank', 'noopener,noreferrer')
-            }
-            className="vt-btn-secondary py-1.5 px-2.5 text-xs font-semibold"
-            title="https://youtu.be/hAnjhL4F3hk?t=5"
-          >
-            <span>Ща напишу</span>
-          </button>
 
           {onResetWorkspace && (
             <button
