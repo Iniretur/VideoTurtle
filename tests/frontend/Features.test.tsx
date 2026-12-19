@@ -838,4 +838,85 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     expect(screen.getByRole('button', { name: /Открыть все сразу \(1\)/i })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Яндекс Картинки/i })).not.toBeInTheDocument();
   });
+
+  it('resets workspace fields and player to initial state when clicking "Сбросить"', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+
+    const urlInput = await screen.findByLabelText(/Ссылка на видео/i);
+    await user.type(urlInput, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    const titleField = screen.getByLabelText(/Номер и название пункта/i);
+    await user.clear(titleField);
+    await user.type(titleField, '1) Тестовый гаджет');
+
+    await user.click(document.getElementById('btn-reset-workspace')!);
+
+    expect(urlInput).toHaveValue('');
+    expect(titleField).toHaveValue('1) ');
+    expect(
+      screen.getByText(/Страница, плеер и поля сброшены в исходное состояние/i)
+    ).toBeInTheDocument();
+  });
+
+  it('shows "Скопировать логи" button on error toast and copies error + console/API logs', async () => {
+    const user = userEvent.setup();
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    const origClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextMock, write: vi.fn() },
+      configurable: true,
+    });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const u = String(input);
+        if (u === '/api/health') {
+          return new Response(
+            JSON.stringify({
+              status: 'ok',
+              version: '1.3.11',
+              latestVersion: null,
+              updateAvailable: false,
+              releaseUrl: '',
+              googleConnected: false,
+              configuredKeys: { youtube: false, ai: false, googleOAuth: false },
+            }),
+            { status: 200 }
+          );
+        }
+        if (u === '/api/settings') {
+          return new Response(
+            JSON.stringify({ settings: {}, defaults: {}, googleConnected: false }),
+            { status: 200 }
+          );
+        }
+        if (u === '/api/analyze') {
+          return new Response(JSON.stringify({ error: 'Тестовая ошибка анализа' }), {
+            status: 400,
+          });
+        }
+        return new Response('{}', { status: 200 });
+      })
+    );
+
+    try {
+      render(<App />);
+      const urlInput = await screen.findByLabelText(/Ссылка на видео/i);
+      await user.type(urlInput, 'https://www.youtube.com/watch?v=broken');
+      await user.click(screen.getByRole('button', { name: /Анализировать/i }));
+
+      const copyBtn = await screen.findByRole('button', { name: /Скопировать логи/i });
+      await user.click(copyBtn);
+
+      expect(writeTextMock).toHaveBeenCalledTimes(1);
+      const copiedText = String(writeTextMock.mock.calls[0][0]);
+      expect(copiedText).toContain('Тестовая ошибка анализа');
+      expect(copiedText).toContain('/api/analyze -> HTTP 400');
+    } finally {
+      if (origClipboard) {
+        Object.defineProperty(navigator, 'clipboard', origClipboard);
+      }
+    }
+  });
 });

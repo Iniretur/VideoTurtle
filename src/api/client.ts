@@ -12,6 +12,8 @@ import type {
   VideoAnalysisResult,
 } from '../types';
 
+import { recordAppErrorLog } from '../utils/errorLogCollector';
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
@@ -22,7 +24,13 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
         ...(init?.headers || {}),
       },
     });
-  } catch {
+  } catch (err) {
+    recordAppErrorLog(
+      'API',
+      `${init?.method || 'GET'} ${url} -> NetworkError: ${
+        err instanceof Error ? err.message : 'connection failed'
+      }`
+    );
     throw new Error(
       'Нет связи с локальным сервером VideoTurtle. Убедитесь, что контейнер или сервер запущен.'
     );
@@ -39,6 +47,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
     const errMsg =
       (data as { error?: string } | null)?.error ||
       `Ошибка запроса к серверу (код ${res.status}).`;
+    recordAppErrorLog('API', `${init?.method || 'GET'} ${url} -> HTTP ${res.status}: ${errMsg}`);
     throw new Error(errMsg);
   }
 

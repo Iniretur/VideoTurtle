@@ -27,6 +27,7 @@ import {
   ExportToGoogleDocInput,
 } from './services/googleDocs.js';
 import { HistoryService } from './services/historyService.js';
+import { cleanupUploadsDir } from './services/uploadCleanup.js';
 import { UpdateService } from './services/updateService.js';
 import { checkGitHubLatestRelease, getLocalAppVersion } from './utils/version.js';
 
@@ -71,6 +72,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
   const updateService = new UpdateService(configManager);
   const exportDocFn = options.exportDocOverride || exportEntryToGoogleDoc;
   const createDocFn = options.createDocOverride || createNewGoogleDoc;
+
+  cleanupUploadsDir({ uploadsDir: configManager.uploadsDir });
+  const cleanupTimer = setInterval(() => {
+    cleanupUploadsDir({ uploadsDir: configManager.uploadsDir });
+  }, 10 * 60 * 1000);
+  cleanupTimer.unref?.();
 
   const app = express();
   app.use(cors());
@@ -453,6 +460,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
         settings.youtubeApiKey,
         fetchFn
       );
+      const keepHash = crypto
+        .createHash('sha1')
+        .update(result.parsed.normalizedUrl || url.trim())
+        .digest('hex')
+        .slice(0, 12);
+      cleanupUploadsDir({
+        uploadsDir: configManager.uploadsDir,
+        keepStreamHash: keepHash,
+      });
       res.json(result);
     } catch (err) {
       res.status(400).json({ error: translateUnexpectedErrorRu(err) });
@@ -754,6 +770,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
             );
             if (fs.existsSync(tmpMp4Path) && fs.statSync(tmpMp4Path).size > 10000) {
               fs.renameSync(tmpMp4Path, cachedMp4Path);
+              cleanupUploadsDir({
+                uploadsDir: configManager.uploadsDir,
+                keepStreamHash: urlHash,
+              });
               return true;
             }
             return false;
@@ -1289,6 +1309,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   // 9. Graceful Stop (stops local server / Docker container from UI)
   app.post('/api/system/shutdown', (_req: Request, res: Response) => {
+    cleanupUploadsDir({
+      uploadsDir: configManager.uploadsDir,
+      maxStreamFiles: 0,
+    });
     res.json({
       ok: true,
       message: 'VideoTurtle остановлен. Можно закрыть вкладку браузера.',

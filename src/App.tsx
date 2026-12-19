@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Info, Power, X } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, Copy, Info, Power, X } from 'lucide-react';
 import { apiClient } from './api/client';
 import { Header } from './components/Header';
 import { AnalyzeBar } from './components/AnalyzeBar';
@@ -16,6 +16,10 @@ import { applyCursorStyles } from './utils/cursors';
 import { readAppearanceCache, writeAppearanceCache } from './utils/appearanceCache';
 import { buildClientVisualSearchLinks } from './utils/visualSearchLinks';
 import { playDiscordNotificationSound } from './utils/mascotSound';
+import {
+  formatErrorLogsForCopy,
+  installErrorLogCollector,
+} from './utils/errorLogCollector';
 import {
   DEFAULT_DOC_FORMATTING,
   type AppLanguage,
@@ -227,9 +231,17 @@ export const App: React.FC = () => {
     }
   }, [health?.updateAvailable, health?.latestVersion]);
 
+  const [copiedErrorLogs, setCopiedErrorLogs] = useState(false);
+
   useEffect(() => {
+    installErrorLogCollector();
+  }, []);
+
+  useEffect(() => {
+    setCopiedErrorLogs(false);
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 5000);
+    const ms = notice.type === 'error' ? 8000 : 5000;
+    const timer = setTimeout(() => setNotice(null), ms);
     return () => clearTimeout(timer);
   }, [notice]);
 
@@ -549,6 +561,43 @@ export const App: React.FC = () => {
       setSelectedFrameUrls((prev) => prev.filter((u) => u !== target.url));
     }
   };
+
+  const handleResetWorkspace = useCallback(() => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    setInputUrl('');
+    setTopicOrTimestamp('');
+    setProductNameQuery('');
+    setIsAnalyzing(false);
+    setAnalysis(null);
+    setFrames([]);
+    setSelectedFrameUrls([]);
+    setIsUploadingFrame(false);
+    setIsCapturingFrame(false);
+    setOriginSources([]);
+    setFreeVisualLinks([]);
+    setIsSearchingOrigin(false);
+    setHasSearchedOrigin(false);
+    setActiveOriginUrl('');
+    setActiveOriginTitle('');
+    setSelectedOriginUrls([]);
+    setAdditionalSources([]);
+    setItemTitle(`${nextItemNumber}) `);
+    setDescription('');
+    setVideoUrl('');
+    setIsOriginalSource(false);
+    setCredit('');
+    setSubscribers('');
+    setIsGeneratingDesc(false);
+    setLastExportedMessage('');
+    setActiveHistoryId(undefined);
+    setNotice({
+      type: 'success',
+      text: 'Страница, плеер и поля сброшены в исходное состояние.',
+    });
+  }, [nextItemNumber]);
 
   // Mode 1: By Video URL
   const handleAnalyze = async (e: React.FormEvent) => {
@@ -1080,6 +1129,7 @@ export const App: React.FC = () => {
           setHelpTab(tab);
           setIsHelpOpen(true);
         }}
+        onResetWorkspace={handleResetWorkspace}
         onConnectGoogle={handleConnectGoogle}
         onDisconnectGoogle={handleDisconnectGoogle}
         onStopApp={handleStopApp}
@@ -1136,7 +1186,38 @@ export const App: React.FC = () => {
                   }`}
                 />
               )}
-              <span>{notice.text}</span>
+              <div className="space-y-1.5">
+                <span className="block">{notice.text}</span>
+                {notice.type === 'error' && (
+                  <button
+                    id="btn-copy-error-logs"
+                    type="button"
+                    onClick={async () => {
+                      const report = formatErrorLogsForCopy(notice.text, health?.version);
+                      try {
+                        await navigator.clipboard?.writeText(report);
+                        setCopiedErrorLogs(true);
+                        setTimeout(() => setCopiedErrorLogs(false), 2000);
+                      } catch {
+                        // clipboard unavailable
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-md border border-red-300 bg-white/90 px-2 py-0.5 text-[11px] font-semibold text-red-800 hover:bg-red-100"
+                  >
+                    {copiedErrorLogs ? (
+                      <>
+                        <Check className="h-3 w-3 text-brand-600" />
+                        <span>Логи скопированы!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        <span>Скопировать логи</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
             <button
               type="button"

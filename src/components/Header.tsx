@@ -34,6 +34,7 @@ interface HeaderProps {
   onOpenHelp: (initialTab?: 'quickstart' | 'setup' | 'update' | 'troubleshooting') => void;
   onConnectGoogle: () => void;
   onDisconnectGoogle: () => void;
+  onResetWorkspace?: () => void;
   onStopApp: () => void;
 }
 
@@ -52,6 +53,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenHelp,
   onConnectGoogle,
   onDisconnectGoogle,
+  onResetWorkspace,
   onStopApp,
 }) => {
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -325,6 +327,19 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <span>Ща напишу</span>
           </button>
+
+          {onResetWorkspace && (
+            <button
+              id="btn-reset-workspace"
+              type="button"
+              onClick={onResetWorkspace}
+              className="vt-btn-secondary py-1.5 px-2.5 text-xs"
+              title="Сбросить всю страницу, плеер и поля в исходное состояние"
+            >
+              <RotateCcw className="h-3.5 w-3.5 text-ink-secondary" />
+              <span className="hidden md:inline">Сбросить</span>
+            </button>
+          )}
 
           <button
             id="btn-open-help"
