@@ -6,6 +6,13 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.3.19',
+    date: '19.12.2026',
+    changes: [
+      'Поле описания теперь автоматически подстраивается и ограничивает максимальное растягивание пропорционально объёму текста (пустое поле нельзя растянуть на всю страницу).',
+    ],
+  },
+  {
     version: '1.3.18',
     date: '19.12.2026',
     changes: [

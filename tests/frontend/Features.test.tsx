@@ -951,13 +951,18 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     expect(container.querySelector('#btn-custom-source-name')).toBeInTheDocument();
   });
 
-  it('locks description textarea to 3 lines (no vertical resize) and supports Azerbaijan theme with Ilham Aliyev portraits', async () => {
+  it('scales description textarea maxHeight proportionally to text length and supports Azerbaijan theme with Ilham Aliyev portraits', async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
 
     const descField = (await screen.findByLabelText(/Описание \(макс\. 2 предложения\)/i)) as HTMLTextAreaElement;
-    expect(descField).toHaveAttribute('rows', '3');
-    expect(descField.className).toContain('resize-none');
+    expect(descField.style.maxHeight).toBe('92px');
+
+    await user.type(
+      descField,
+      'Первая строка описания.\nВторая строка.\nТретья строка.\nЧетвёртая строка.\nПятая строка.'
+    );
+    expect(parseInt(descField.style.maxHeight, 10)).toBeGreaterThan(92);
 
     await user.click(screen.getByRole('button', { name: /Настройки/i }));
     const themeSelect = (await screen.findByLabelText(/Тема оформления/i)) as HTMLSelectElement;

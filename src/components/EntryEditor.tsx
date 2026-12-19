@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, FileText, Loader2, RefreshCw, Trash2 } from 'lucide-react';
 import {
   DEFAULT_DOC_FORMATTING,
@@ -52,6 +52,36 @@ function toReactStyle(style: DocLineStyle): React.CSSProperties {
     backgroundColor: 'transparent',
   };
 }
+
+const DescriptionTextarea: React.FC<{
+  description: string;
+  minHeightPx: number;
+  maxHeightPx: number;
+  onDescriptionChange: (val: string) => void;
+}> = ({ description, minHeightPx, maxHeightPx, onDescriptionChange }) => {
+  const ref = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    const nextHeight = Math.min(maxHeightPx, Math.max(minHeightPx, el.scrollHeight));
+    el.style.height = `${nextHeight}px`;
+  }, [description, minHeightPx, maxHeightPx]);
+
+  return (
+    <textarea
+      ref={ref}
+      id="field-description"
+      rows={2}
+      value={description}
+      onChange={(e) => onDescriptionChange(e.target.value)}
+      placeholder="Краткое описание простым языком (до 2 предложений): что за устройство, что делает, главная фишка и отличие от аналогов."
+      style={{ minHeight: `${minHeightPx}px`, maxHeight: `${maxHeightPx}px` }}
+      className="vt-input resize-y overflow-y-auto leading-relaxed"
+    />
+  );
+};
 
 const CopyPreviewButton: React.FC<{
   title: string;
@@ -193,14 +223,24 @@ export const EntryEditor: React.FC<EntryEditorProps> = ({
             </div>
           </div>
 
-          <textarea
-            id="field-description"
-            rows={3}
-            value={description}
-            onChange={(e) => onDescriptionChange(e.target.value)}
-            placeholder="Краткое описание простым языком (до 2 предложений): что за устройство, что делает, главная фишка и отличие от аналогов."
-            className="vt-input resize-none max-h-[5.2rem] overflow-y-auto leading-relaxed"
-          />
+          {(() => {
+            const explicitLines = description.split(/\r?\n/);
+            const approxLines = explicitLines.reduce(
+              (sum, line) => sum + Math.max(1, Math.ceil(line.length / 60)),
+              0
+            );
+            const clampedLines = Math.max(2, approxLines);
+            const minHeightPx = 72;
+            const maxHeightPx = Math.min(360, Math.max(92, clampedLines * 24 + 40));
+            return (
+              <DescriptionTextarea
+                description={description}
+                minHeightPx={minHeightPx}
+                maxHeightPx={maxHeightPx}
+                onDescriptionChange={onDescriptionChange}
+              />
+            );
+          })()}
         </div>
 
         {/* Video / Timestamp URL + - ориг toggle */}
