@@ -108,6 +108,7 @@ export interface GenerateDescriptionInput {
   topicHint?: string;
   originTitle?: string;
   creatorCredit?: string;
+  transcriptSnippet?: string;
   selectedFrameUrl?: string;
   selectedFrameUrls?: string[];
   uploadsDir?: string;
@@ -197,6 +198,9 @@ export async function generateProductDescription(
     input.creatorCredit ? `Автор / Бренд: ${input.creatorCredit}` : '',
     input.videoDescription
       ? `Фрагмент описания видео: ${input.videoDescription.slice(0, 900)}`
+      : '',
+    input.transcriptSnippet
+      ? `Фрагмент субтитров/речи у таймкода: ${input.transcriptSnippet.slice(0, 750)}`
       : '',
   ]
     .filter(Boolean)

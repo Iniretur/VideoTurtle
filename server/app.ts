@@ -20,6 +20,7 @@ import {
 import { analyzeVideo, FetchLike } from './services/videoAnalyzer.js';
 import { findImageOrigin, resolveVisualSearchLinks } from './services/originFinder.js';
 import { generateProductDescription } from './services/geminiService.js';
+import { extractTranscriptSnippet } from './services/transcriptService.js';
 import { GoogleAuthService } from './services/googleAuth.js';
 import {
   createNewGoogleDoc,
@@ -1069,6 +1070,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     try {
       const {
         imageUrl,
+        videoUrl,
         hintQuery,
         videoTitle,
         videoDescription,
@@ -1076,6 +1078,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         formattedTimestamp,
       } = (req.body || {}) as {
         imageUrl?: string;
+        videoUrl?: string;
         hintQuery?: string;
         videoTitle?: string;
         videoDescription?: string;
@@ -1092,6 +1095,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       const settings = configManager.getSettings();
       const result = await findImageOrigin({
         imageUrl: (imageUrl || '').trim(),
+        videoUrl: (videoUrl || '').trim() || undefined,
         uploadsDir: configManager.uploadsDir,
         youtubeApiKey: settings.youtubeApiKey,
         braveApiKey: settings.braveApiKey,
@@ -1142,6 +1146,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.post('/api/generate-description', async (req: Request, res: Response) => {
     try {
       const {
+        videoUrl,
+        timestampSeconds,
         videoTitle,
         videoDescription,
         topicHint,
@@ -1150,6 +1156,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
         selectedFrameUrl,
         selectedFrameUrls,
       } = (req.body || {}) as {
+        videoUrl?: string;
+        timestampSeconds?: number;
         videoTitle?: string;
         videoDescription?: string;
         topicHint?: string;
@@ -1160,6 +1168,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
       };
 
       const settings = configManager.getSettings();
+      const transcript = videoUrl?.trim()
+        ? await extractTranscriptSnippet({
+            videoUrl: videoUrl.trim(),
+            timestampSeconds,
+          })
+        : null;
+
       const result = await generateProductDescription({
         aiProvider: settings.aiProvider,
         geminiApiKey: settings.geminiApiKey,
@@ -1172,6 +1187,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         topicHint,
         originTitle,
         creatorCredit,
+        transcriptSnippet: transcript?.text,
         selectedFrameUrl,
         selectedFrameUrls,
         uploadsDir: configManager.uploadsDir,

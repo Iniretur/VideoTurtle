@@ -125,6 +125,7 @@ export const apiClient = {
     hintQuery?: string,
     videoDescription?: string,
     meta?: {
+      videoUrl?: string;
       videoTitle?: string;
       timestampSeconds?: number;
       formattedTimestamp?: string;
@@ -138,6 +139,7 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify({
         imageUrl,
+        videoUrl: meta?.videoUrl,
         hintQuery,
         videoDescription,
         videoTitle: meta?.videoTitle,
@@ -156,6 +158,8 @@ export const apiClient = {
     }),
 
   generateDescription: (payload: {
+    videoUrl?: string;
+    timestampSeconds?: number;
     videoTitle?: string;
     videoDescription?: string;
     topicHint?: string;

@@ -699,6 +699,7 @@ export const App: React.FC = () => {
         queryHint || undefined,
         analysis?.description,
         {
+          videoUrl: analysis?.parsed.originalUrl || inputUrl.trim() || undefined,
           videoTitle: analysis?.title || cleanItemTitle || undefined,
           timestampSeconds: analysis?.parsed.timestampSeconds,
           formattedTimestamp: analysis?.parsed.formattedTimestamp,
@@ -975,6 +976,8 @@ export const App: React.FC = () => {
     setNotice(null);
     try {
       const res = await apiClient.generateDescription({
+        videoUrl: analysis?.parsed.originalUrl || inputUrl.trim() || undefined,
+        timestampSeconds: analysis?.parsed.timestampSeconds,
         videoTitle: analysis?.title || productNameQuery || itemTitle,
         videoDescription: analysis?.description,
         topicHint: productNameQuery || analysis?.parsed.topicHint || topicOrTimestamp,

@@ -9,6 +9,10 @@ import {
   buildCreditString,
   fetchYouTubeChannelInfo,
 } from './videoAnalyzer.js';
+import {
+  extractSearchQueriesFromTranscript,
+  extractTranscriptSnippet,
+} from './transcriptService.js';
 
 export interface RawOriginCandidate {
   title: string;
@@ -249,7 +253,8 @@ export function extractOriginLinksFromDescription(
  */
 export function rankOriginCandidates(
   candidates: RawOriginCandidate[],
-  hintQuery?: string
+  hintQuery?: string,
+  contextText?: string
 ): RankedOriginSource[] {
   const normalizeCandidateUrl = (raw: string): string => {
     try {
@@ -291,6 +296,12 @@ export function rankOriginCandidates(
     .toLowerCase()
     .split(/[^a-zA-Z0-9а-яА-ЯёЁ]+/)
     .filter((t) => t.length >= 3);
+
+  const contextTokens = (contextText || '')
+    .toLowerCase()
+    .split(/[^a-zA-Z0-9а-яА-ЯёЁ]+/)
+    .filter((t) => t.length >= 4)
+    .slice(0, 40);
 
   const ranked: RankedOriginSource[] = [];
   let index = 0;
@@ -339,6 +350,11 @@ export function rankOriginCandidates(
     ) {
       score += 28;
       isOfficial = true;
+    } else if (
+      brandCore.length >= 4 &&
+      contextTokens.some((tok) => brandCore.includes(tok) || tok.includes(brandCore))
+    ) {
+      score += 14;
     }
 
     const authorLower = author.toLowerCase();
@@ -1162,9 +1178,11 @@ export interface FindOriginOptions {
   braveApiKey?: string;
   googleCseApiKey?: string;
   googleCseCx?: string;
+  videoUrl?: string;
   hintQuery?: string;
   videoTitle?: string;
   videoDescription?: string;
+  transcriptSnippet?: string;
   timestampSeconds?: number;
   formattedTimestamp?: string;
   aiProvider?: 'gemini' | 'ollama' | 'builtin';
@@ -1224,6 +1242,7 @@ export function extractFocusedDescriptionWindow(
 
 interface AiOriginDiscovery {
   searchQuery?: string;
+  extraQueries?: string[];
   candidates: RawOriginCandidate[];
 }
 
@@ -1231,6 +1250,7 @@ async function identifyOriginsWithSelectedAi(
   options: FindOriginOptions,
   localImagePath: string | null,
   focusedDescription: string,
+  transcriptSnippet: string,
   fetchFn: FetchLike
 ): Promise<AiOriginDiscovery> {
   const provider = options.aiProvider || 'builtin';
@@ -1254,8 +1274,11 @@ async function identifyOriginsWithSelectedAi(
     options.videoTitle ? `Название видео: ${options.videoTitle}` : '',
     options.hintQuery ? `Подсказка / тема: ${options.hintQuery}` : '',
     focusedDescription ? `Фрагмент описания видео:\n${focusedDescription.slice(0, 1200)}` : '',
+    transcriptSnippet
+      ? `Фрагмент субтитров/речи у таймкода:\n${transcriptSnippet.slice(0, 750)}`
+      : '',
     'Верни СТРОГО валидный JSON без markdown-обёрток:',
-    '{"productName":"точное название продукта и бренда","searchQuery":"короткий поисковый запрос для YouTube/Google","officialWebsite":"https://... или пусто","youtubeUrl":"https://... или пусто","instagramUrl":"https://... или пусто","tiktokUrl":"https://... или пусто","facebookUrl":"https://... или пусто","kickstarterUrl":"https://... или пусто","vimeoUrl":"https://... или пусто"}',
+    '{"productName":"точное название продукта и бренда","searchQuery":"короткий поисковый запрос для YouTube/Google","extraQueries":["дополнительный запрос (бренд + модель)","ещё вариант запроса"],"officialWebsite":"https://... или пусто","youtubeUrl":"https://... или пусто","instagramUrl":"https://... или пусто","tiktokUrl":"https://... или пусто","facebookUrl":"https://... или пусто","kickstarterUrl":"https://... или пусто","vimeoUrl":"https://... или пусто"}',
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -1342,6 +1365,7 @@ async function identifyOriginsWithSelectedAi(
     const parsed = JSON.parse(jsonMatch[0]) as {
       productName?: string;
       searchQuery?: string;
+      extraQueries?: string[];
       officialWebsite?: string;
       youtubeUrl?: string;
       instagramUrl?: string;
@@ -1373,8 +1397,16 @@ async function identifyOriginsWithSelectedAi(
     addCandidate(parsed.kickstarterUrl, 'ИИ: Kickstarter');
     addCandidate(parsed.vimeoUrl, 'ИИ: Vimeo');
 
+    const extraQueries = Array.isArray(parsed.extraQueries)
+      ? parsed.extraQueries
+          .filter((q): q is string => typeof q === 'string' && q.trim().length >= 3)
+          .map((q) => q.trim())
+          .slice(0, 3)
+      : [];
+
     return {
       searchQuery: (parsed.searchQuery || parsed.productName || '').trim(),
+      extraQueries,
       candidates,
     };
   } catch {
@@ -1385,13 +1417,14 @@ async function identifyOriginsWithSelectedAi(
 /**
  * Multi-Channel Origin Finder:
  * Runs all configured and free public channels simultaneously:
- * 1. Selected AI model (Gemini/Ollama) with 5-10s timecode focus.
- * 2. Video description link extraction.
- * 3. YouTube (Data API v3 / free fallback).
- * 4. Brave Search API (if configured) — web + social/platform queries.
- * 5. Google Custom Search JSON API (if configured) — web + social/platform queries.
- * 6. Public Kickstarter & Vimeo discovery + DuckDuckGo web & social fallback.
- * 7. Returns strictly up to 25 ranked sources.
+ * 1. Optional yt-dlp transcript snippet around timestamp (cached, non-fatal).
+ * 2. Selected AI model (Gemini/Ollama) with 5-10s timecode & transcript focus.
+ * 3. Video description link extraction.
+ * 4. YouTube (Data API v3 / free fallback).
+ * 5. Brave Search API (if configured) — web + social/platform queries.
+ * 6. Google Custom Search JSON API (if configured) — web + social/platform queries.
+ * 7. Public Kickstarter & Vimeo discovery + DuckDuckGo web & social fallback + extra transcript queries.
+ * 8. Returns strictly up to 25 ranked sources.
  */
 export async function findImageOrigin(
   options: FindOriginOptions
@@ -1408,15 +1441,49 @@ export async function findImageOrigin(
     ? resolveLocalUploadPath(options.imageUrl, options.uploadsDir)
     : null;
 
-  const [aiDiscovery, publicTempImageUrl] = await Promise.all([
-    identifyOriginsWithSelectedAi(options, localPath, focusedDescription, fetchFn),
+  const [transcriptResult, publicTempImageUrl] = await Promise.all([
+    options.transcriptSnippet !== undefined
+      ? Promise.resolve(
+          options.transcriptSnippet
+            ? { text: options.transcriptSnippet, cuesCount: 1 }
+            : null
+        )
+      : options.videoUrl
+        ? extractTranscriptSnippet({
+            videoUrl: options.videoUrl,
+            timestampSeconds: options.timestampSeconds,
+          })
+        : Promise.resolve(null),
     localPath ? uploadLocalImageToFreeTempHost(localPath, fetchFn) : Promise.resolve(null),
   ]);
+
+  const transcriptSnippet = transcriptResult?.text || '';
+
+  const aiDiscovery = await identifyOriginsWithSelectedAi(
+    options,
+    localPath,
+    focusedDescription,
+    transcriptSnippet,
+    fetchFn
+  );
 
   const query = (aiDiscovery.searchQuery || options.hintQuery || options.videoTitle || '').trim();
   const socialQuery = query
     ? `${query} site:instagram.com OR site:tiktok.com OR site:facebook.com OR site:vimeo.com OR site:kickstarter.com`
     : '';
+
+  const heuristicQueries = extractSearchQueriesFromTranscript(transcriptSnippet, query);
+  const extraQueries: string[] = [];
+  const seenQueries = new Set<string>(query ? [query.toLowerCase()] : []);
+  for (const eq of [...(aiDiscovery.extraQueries || []), ...heuristicQueries]) {
+    const clean = eq.trim();
+    const lower = clean.toLowerCase();
+    if (clean.length >= 3 && !seenQueries.has(lower)) {
+      seenQueries.add(lower);
+      extraQueries.push(clean);
+      if (extraQueries.length >= 2) break;
+    }
+  }
 
   const [
     descCandidates,
@@ -1430,6 +1497,7 @@ export async function findImageOrigin(
     ddgCandidates,
     webCandidates,
     socialCandidates,
+    extraChannelResults,
   ] = await Promise.all([
     Promise.resolve(extractOriginLinksFromDescription(focusedDescription)),
     searchYouTubeFree(query, options.youtubeApiKey, fetchFn),
@@ -1458,6 +1526,32 @@ export async function findImageOrigin(
       'Соцсети и платформы (Instagram / TikTok / Facebook / Vimeo / Kickstarter)',
       fetchFn
     ),
+    Promise.all(
+      extraQueries.map(async (eq) => {
+        const [ytExtra, webExtra, ksExtra, vmExtra, braveExtra, cseExtra] = await Promise.all([
+          searchYouTubeFree(eq, options.youtubeApiKey, fetchFn),
+          searchDuckDuckGoHtmlFree(eq, 'Субтитры + Веб-поиск', fetchFn),
+          searchKickstarterPublic(eq, fetchFn),
+          searchVimeoPublic(eq, fetchFn),
+          searchBraveApi(eq, options.braveApiKey || '', fetchFn, 'Субтитры + Brave Search'),
+          searchGoogleCustomSearch(
+            eq,
+            options.googleCseApiKey || '',
+            options.googleCseCx || '',
+            fetchFn,
+            'Субтитры + Google Custom Search'
+          ),
+        ]);
+        return [
+          ...ytExtra,
+          ...webExtra,
+          ...ksExtra,
+          ...vmExtra,
+          ...braveExtra,
+          ...cseExtra,
+        ];
+      })
+    ),
   ]);
 
   const combined = [
@@ -1473,8 +1567,10 @@ export async function findImageOrigin(
     ...socialCandidates,
     ...webCandidates,
     ...ddgCandidates,
+    ...extraChannelResults.flat(),
   ];
-  const ranked = rankOriginCandidates(combined, query);
+  const rankingContext = [focusedDescription, transcriptSnippet].filter(Boolean).join('\n');
+  const ranked = rankOriginCandidates(combined, query, rankingContext);
   await enrichYouTubeSourcesWithSubscribers(ranked, options.youtubeApiKey, fetchFn);
 
   return {
