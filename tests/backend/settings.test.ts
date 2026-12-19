@@ -121,6 +121,11 @@ describe('Settings Persistence & credentials.json Parser', () => {
     expect(reloaded.theme).toBe('dark');
     expect(reloaded.mascot).toBe('frog');
     expect(reloaded.language).toBe('uk');
+
+    const azRes = await request(app).post('/api/settings').send({ theme: 'azerbaijan' });
+    expect(azRes.status).toBe(200);
+    expect(azRes.body.settings.theme).toBe('azerbaijan');
+    expect(new ConfigManager(tmpDir).getSettings().theme).toBe('azerbaijan');
   });
 
   it('persists and returns phimosis and seal mascots without resetting to turtle or serving stale cache', async () => {

@@ -403,47 +403,163 @@ html.potuzhna .vt-input:focus {
   box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.35);
 }
 
-/* Azerbaijan Theme (Tricolor #00B5E2, #EF3340, #509E2F) */
+/* Azerbaijan Theme (Full Winamp-Style Reskin: #00B5E2, #EF3340, #509E2F, Gold) */
+@keyframes azEqualizer {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+
+.animate-az-eq {
+  transform-origin: bottom;
+  animation: azEqualizer 0.9s ease-in-out infinite;
+}
+
+html.azerbaijan {
+  --canvas-bg: #071422;
+  --surface-bg: #0d2238;
+  --surface-subtle: #122d48;
+  --border-subtle: #1d4b6e;
+  --border-strong: #00b5e2;
+  --ink-primary: #f5f9ff;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #93c5fd;
+  color-scheme: dark;
+}
+
 html.azerbaijan body {
-  background-color: #f3fafd;
-  background-image: linear-gradient(
-    155deg,
-    rgba(0, 181, 226, 0.14) 0%,
-    rgba(255, 255, 255, 0.92) 48%,
-    rgba(80, 158, 47, 0.14) 100%
-  );
+  background-color: #071422;
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(0, 181, 226, 0.22) 0%, transparent 42%),
+    radial-gradient(circle at 85% 20%, rgba(239, 51, 64, 0.16) 0%, transparent 40%),
+    radial-gradient(circle at 50% 90%, rgba(80, 158, 47, 0.18) 0%, transparent 45%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cpath d='M28 4l6 18 18 6-18 6-6 18-6-18-18-6 18-6z' fill='none' stroke='%23f59e0b' stroke-opacity='0.09' stroke-width='1'/%3E%3C/svg%3E");
   background-attachment: fixed;
+  color: #f5f9ff;
 }
 
 html.azerbaijan header {
-  background: linear-gradient(
-    90deg,
-    rgba(224, 247, 254, 0.96) 0%,
-    rgba(255, 241, 242, 0.92) 50%,
-    rgba(236, 253, 240, 0.95) 100%
-  );
-  border-bottom-color: #00b5e2;
-  box-shadow: inset 0 3px 0 #00b5e2, inset 0 6px 0 #ef3340, inset 0 9px 0 #509e2f;
+  background: linear-gradient(180deg, #102b46 0%, #091a2b 100%) !important;
+  border-bottom: 2px solid #00b5e2 !important;
+  box-shadow:
+    inset 0 3px 0 #00b5e2,
+    inset 0 6px 0 #ef3340,
+    inset 0 9px 0 #509e2f,
+    0 6px 24px rgba(0, 181, 226, 0.22) !important;
 }
 
 html.azerbaijan .vt-panel {
-  border-color: rgba(0, 181, 226, 0.35);
-  box-shadow: 0 4px 18px rgba(0, 181, 226, 0.08);
+  background: linear-gradient(180deg, #102942 0%, #0a1b2e 100%) !important;
+  border: 1.5px solid #1e557c !important;
+  border-top-color: #00b5e2 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 215, 0, 0.25),
+    inset 0 -2px 0 rgba(80, 158, 47, 0.45),
+    0 8px 26px rgba(0, 0, 0, 0.45) !important;
 }
 
-html.azerbaijan .vt-btn-primary {
-  background-color: #0095bd;
-  color: #ffffff;
-  border-bottom: 2px solid #ef3340;
+html.azerbaijan .bg-white,
+html.azerbaijan .bg-white\/60,
+html.azerbaijan .bg-white\/80,
+html.azerbaijan .bg-white\/90,
+html.azerbaijan .bg-white\/95,
+html.azerbaijan .bg-canvas-surface {
+  background-color: #0e243a !important;
 }
 
-html.azerbaijan .vt-btn-primary:hover {
-  background-color: #007a9c;
+html.azerbaijan .bg-canvas,
+html.azerbaijan .bg-canvas\/45,
+html.azerbaijan .bg-canvas\/55,
+html.azerbaijan .bg-canvas\/60,
+html.azerbaijan .bg-canvas-subtle,
+html.azerbaijan .bg-canvas-subtle\/60 {
+  background-color: #091a2b !important;
+}
+
+html.azerbaijan .vt-input,
+html.azerbaijan select,
+html.azerbaijan textarea,
+html.azerbaijan input[type='text'] {
+  background-color: #06121e !important;
+  border: 1.5px solid #1f5c85 !important;
+  color: #e0f2fe !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55) !important;
 }
 
 html.azerbaijan .vt-input:focus {
-  border-color: #00b5e2;
-  box-shadow: 0 0 0 3px rgba(0, 181, 226, 0.22);
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 3px rgba(0, 181, 226, 0.35), inset 0 2px 6px rgba(0, 0, 0, 0.55) !important;
+}
+
+html.azerbaijan .vt-label {
+  color: #fbbf24 !important;
+  letter-spacing: 0.08em;
+}
+
+html.azerbaijan .vt-btn-primary {
+  background: linear-gradient(180deg, #00b5e2 0%, #0284c7 58%, #0369a1 100%) !important;
+  color: #ffffff !important;
+  border: 1px solid #38bdf8 !important;
+  border-bottom: 3px solid #ef3340 !important;
+  box-shadow: 0 3px 12px rgba(0, 181, 226, 0.35) !important;
+}
+
+html.azerbaijan .vt-btn-primary:hover {
+  background: linear-gradient(180deg, #22d3ee 0%, #00b5e2 60%, #0284c7 100%) !important;
+}
+
+html.azerbaijan .vt-btn-secondary {
+  background: linear-gradient(180deg, #173654 0%, #0d2238 100%) !important;
+  color: #fde68a !important;
+  border: 1px solid #2b6b99 !important;
+  border-bottom: 2px solid #509e2f !important;
+}
+
+html.azerbaijan .vt-btn-secondary:hover {
+  background: linear-gradient(180deg, #1f486e 0%, #122d48 100%) !important;
+  border-color: #00b5e2 !important;
+}
+
+html.azerbaijan [role='tab'][aria-selected='true'] {
+  background: linear-gradient(90deg, #00b5e2 0%, #ef3340 50%, #509e2f 100%) !important;
+  color: #ffffff !important;
+  border-color: #fbbf24 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+html.azerbaijan .text-ink {
+  color: #f8fafc !important;
+}
+
+html.azerbaijan .text-ink-secondary {
+  color: #cbd5e1 !important;
+}
+
+html.azerbaijan .text-ink-muted {
+  color: #93c5fd !important;
+}
+
+html.azerbaijan .vt-docs-preview {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+}
+
+html.azerbaijan .vt-docs-preview p,
+html.azerbaijan .vt-docs-preview span:not(.vt-docs-link) {
+  color: #000000 !important;
+}
+
+html.azerbaijan ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+html.azerbaijan ::-webkit-scrollbar-track {
+  background: #06121e;
+}
+
+html.azerbaijan ::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #00b5e2, #ef3340, #509e2f);
+  border-radius: 999px;
 }
 
 

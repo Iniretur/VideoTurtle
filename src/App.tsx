@@ -1183,9 +1183,9 @@ export const App: React.FC = () => {
         {theme === 'azerbaijan' && (
           <div
             id="azerbaijan-portrait-banner"
-            className="vt-panel overflow-hidden border-[#00B5E2]/40 p-3 sm:p-4"
+            className="vt-panel overflow-hidden p-3 sm:p-4"
           >
-            <div className="mb-2.5 h-1.5 w-full overflow-hidden rounded-full flex">
+            <div className="mb-2.5 flex h-2 w-full overflow-hidden rounded-full shadow-inner">
               <span className="flex-1 bg-[#00B5E2]" />
               <span className="flex-1 bg-[#EF3340]" />
               <span className="flex-1 bg-[#509E2F]" />
@@ -1195,15 +1195,20 @@ export const App: React.FC = () => {
                 <img
                   src="/assets/ilham-aliyev.jpg"
                   alt="Ильхам Алиев"
-                  className="h-16 w-12 rounded-xl border-2 border-[#00B5E2] object-cover shadow-sm"
+                  className="h-16 w-12 rounded-xl border-2 border-[#fbbf24] object-cover shadow-md"
                 />
                 <div>
-                  <div className="flex items-center gap-1.5 text-sm font-bold text-ink">
-                    <span>Азербайджанский режим</span>
-                    <span aria-hidden="true">🇦🇿</span>
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-[#fbbf24] tracking-wide">
+                    <span>🇦🇿 BAKU WINAMP EDITION • АЗЕРБАЙДЖАН</span>
+                    <span className="inline-flex h-3.5 items-end gap-0.5 rounded bg-black/40 px-1.5 py-0.5" aria-hidden="true">
+                      <span className="w-1 h-full bg-[#00B5E2] animate-az-eq" style={{ animationDelay: '0ms' }} />
+                      <span className="w-1 h-full bg-[#EF3340] animate-az-eq" style={{ animationDelay: '150ms' }} />
+                      <span className="w-1 h-full bg-[#509E2F] animate-az-eq" style={{ animationDelay: '300ms' }} />
+                      <span className="w-1 h-full bg-[#fbbf24] animate-az-eq" style={{ animationDelay: '450ms' }} />
+                    </span>
                   </div>
                   <p className="text-xs text-ink-secondary">
-                    Оформление в цветах национального триколора и официальные портреты Ильхама Алиева
+                    Полный скин в цветах триколора и золота Баку с официальными портретами Ильхама Алиева
                   </p>
                 </div>
               </div>
@@ -1211,12 +1216,17 @@ export const App: React.FC = () => {
                 <img
                   src="/assets/ilham-aliyev.jpg"
                   alt="Портрет Ильхама Алиева — Баку"
-                  className="h-14 w-11 rounded-xl border border-[#EF3340]/60 object-cover shadow-sm"
+                  className="h-14 w-11 rounded-xl border-2 border-[#00B5E2] object-cover shadow-md"
                 />
                 <img
                   src="/assets/ilham-aliyev.jpg"
                   alt="Портрет Ильхама Алиева — Парадный"
-                  className="h-14 w-11 rounded-xl border border-[#509E2F]/60 object-cover shadow-sm"
+                  className="h-14 w-11 rounded-xl border-2 border-[#EF3340] object-cover shadow-md"
+                />
+                <img
+                  src="/assets/ilham-aliyev.jpg"
+                  alt="Портрет Ильхама Алиева — Резиденция"
+                  className="h-14 w-11 rounded-xl border-2 border-[#509E2F] object-cover shadow-md"
                 />
               </div>
             </div>

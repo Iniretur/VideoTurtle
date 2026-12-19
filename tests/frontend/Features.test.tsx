@@ -971,7 +971,8 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     expect(document.documentElement.classList.contains('azerbaijan')).toBe(true);
     const azBanner = container.querySelector('#azerbaijan-portrait-banner');
     expect(azBanner).toBeInTheDocument();
+    expect(azBanner?.textContent).toContain('BAKU WINAMP EDITION');
     const portraits = azBanner?.querySelectorAll('img[src="/assets/ilham-aliyev.jpg"]');
-    expect(portraits?.length).toBeGreaterThanOrEqual(1);
+    expect(portraits?.length).toBe(4);
   });
 });
