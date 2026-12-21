@@ -1001,4 +1001,34 @@ describe('VideoTurtle Extended Frontend Features (Cursors, Mascot, Modes, Modals
     expect(document.documentElement.classList.contains('azerbaijan')).toBe(true);
     expect(container.querySelector('#azerbaijan-portrait-banner')).toBeInTheDocument();
   });
+
+  it('opens HotkeysModal on "/" key press, closes on Escape, and documents hotkeys in HelpModal', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<App />);
+
+    await screen.findByRole('button', { name: /Настройки/i });
+
+    // Press "/" outside inputs to open HotkeysModal
+    await user.keyboard('/');
+    expect(
+      await screen.findByRole('heading', { name: /Горячие клавиши VideoTurtle/i }, { timeout: 3000 })
+    ).toBeInTheDocument();
+    expect(container.querySelector('#hotkeys-modal')).toBeInTheDocument();
+
+    // Press Escape to close HotkeysModal
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(container.querySelector('#hotkeys-modal')).not.toBeInTheDocument();
+    });
+
+    // Open HelpModal and switch to Горячие клавиши tab
+    await user.click(screen.getByRole('button', { name: /Инструкция/i }));
+    const hotkeysTab = await screen.findByRole(
+      'button',
+      { name: /Горячие клавиши/i },
+      { timeout: 3000 }
+    );
+    await user.click(hotkeysTab);
+    expect(screen.getByText(/Открыть меню горячих клавиш/i)).toBeInTheDocument();
+  });
 });

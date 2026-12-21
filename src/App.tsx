@@ -20,6 +20,9 @@ const HelpModal = lazy(() =>
 const PatchNotesModal = lazy(() =>
   import('./components/PatchNotesModal').then((m) => ({ default: m.PatchNotesModal }))
 );
+const HotkeysModal = lazy(() =>
+  import('./components/HotkeysModal').then((m) => ({ default: m.HotkeysModal }))
+);
 import { UI_STRINGS } from './i18n/translations';
 import { applyCursorStyles } from './utils/cursors';
 import { readAppearanceCache, writeAppearanceCache } from './utils/appearanceCache';
@@ -120,6 +123,7 @@ export const App: React.FC = () => {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [isPatchNotesOpen, setIsPatchNotesOpen] = useState(false);
+  const [isHotkeysOpen, setIsHotkeysOpen] = useState(false);
   const [helpTab, setHelpTab] = useState<HelpTab>('quickstart');
   const [notice, setNotice] = useState<ToastNotice | null>(null);
   const [isStopped, setIsStopped] = useState(false);
@@ -258,6 +262,85 @@ export const App: React.FC = () => {
   useEffect(() => {
     document.documentElement.style.fontSize = `${(uiScale / 100) * 16}px`;
   }, [uiScale]);
+
+  useEffect(() => {
+    const onGlobalKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase() || '';
+      const isTyping =
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        Boolean(target?.isContentEditable);
+
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        const exportBtn = document.getElementById('btn-export-google-doc') as HTMLButtonElement | null;
+        if (exportBtn && !exportBtn.disabled) {
+          e.preventDefault();
+          exportBtn.click();
+        }
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (isHotkeysOpen) setIsHotkeysOpen(false);
+        else if (isHelpOpen) setIsHelpOpen(false);
+        else if (isPatchNotesOpen) setIsPatchNotesOpen(false);
+        return;
+      }
+
+      if (isTyping || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      if (e.key === '/' || e.code === 'Slash') {
+        e.preventDefault();
+        setIsHotkeysOpen((prev) => !prev);
+        return;
+      }
+
+      if (isSettingsOpen || isHelpOpen || isPatchNotesOpen || isHotkeysOpen) {
+        return;
+      }
+
+      if (e.code === 'Space') {
+        const playBtn = document.getElementById('btn-yt-toggle-play') as HTMLButtonElement | null;
+        if (playBtn) {
+          e.preventDefault();
+          playBtn.click();
+        }
+      } else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+        const step = e.shiftKey ? 5 : 1;
+        const delta = e.code === 'ArrowLeft' ? `-${step}` : `+${step}`;
+        const seekBtn = document.querySelector(
+          `button[title="Перемотать на ${delta} сек"]`
+        ) as HTMLButtonElement | null;
+        if (seekBtn) {
+          e.preventDefault();
+          seekBtn.click();
+        }
+      } else if (e.code === 'KeyS') {
+        const capBtn = document.getElementById('btn-capture-frame') as HTMLButtonElement | null;
+        if (capBtn && !capBtn.disabled) {
+          e.preventDefault();
+          capBtn.click();
+        }
+      } else if (e.code === 'KeyF') {
+        const findBtn = document.getElementById('btn-find-origin') as HTMLButtonElement | null;
+        if (findBtn && !findBtn.disabled) {
+          e.preventDefault();
+          findBtn.click();
+        }
+      } else if (e.code === 'KeyG') {
+        const genBtn = document.getElementById('btn-regenerate-description') as HTMLButtonElement | null;
+        if (genBtn && !genBtn.disabled) {
+          e.preventDefault();
+          genBtn.click();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onGlobalKeyDown);
+    return () => window.removeEventListener('keydown', onGlobalKeyDown);
+  }, [isHotkeysOpen, isHelpOpen, isPatchNotesOpen, isSettingsOpen]);
 
   const notifiedUpdateVersionRef = useRef<string | null>(null);
 
@@ -1581,6 +1664,13 @@ export const App: React.FC = () => {
                 }
               }
             }}
+          />
+        )}
+
+        {isHotkeysOpen && (
+          <HotkeysModal
+            isOpen={isHotkeysOpen}
+            onClose={() => setIsHotkeysOpen(false)}
           />
         )}
       </Suspense>

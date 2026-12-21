@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { BookOpen, KeyRound, RefreshCw, Wrench, X } from 'lucide-react';
+import { BookOpen, Keyboard, KeyRound, RefreshCw, Wrench, X } from 'lucide-react';
+import { HOTKEYS_LIST } from '../data/hotkeys';
 
-export type HelpTab = 'quickstart' | 'setup' | 'update' | 'troubleshooting';
+export type HelpTab = 'quickstart' | 'setup' | 'update' | 'troubleshooting' | 'hotkeys';
 
 interface HelpModalProps {
   isOpen: boolean;
@@ -105,6 +106,20 @@ export const HelpModal: React.FC<HelpModalProps> = ({
           >
             <Wrench className="h-3.5 w-3.5" />
             <span>Решение проблем</span>
+          </button>
+
+          <button
+            id="btn-help-tab-hotkeys"
+            type="button"
+            onClick={() => setTab('hotkeys')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+              tab === 'hotkeys'
+                ? 'bg-brand-600 text-white'
+                : 'text-ink-secondary hover:bg-canvas-subtle'
+            }`}
+          >
+            <Keyboard className="h-3.5 w-3.5" />
+            <span>Горячие клавиши</span>
           </button>
         </div>
 
@@ -235,6 +250,40 @@ export const HelpModal: React.FC<HelpModalProps> = ({
                 <p className="mt-1">
                   Вероятно, у вас уже открыто предыдущее окно VideoTurtle. Закройте лишнее окно терминала либо укажите другой порт (например, <code>3005</code>) в меню <strong>«Настройки»</strong>.
                 </p>
+              </div>
+            </div>
+          )}
+
+          {tab === 'hotkeys' && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-bold text-ink">Горячие клавиши VideoTurtle</h3>
+                <span className="text-xs text-ink-muted">
+                  Подсказка: нажмите <kbd className="rounded border border-canvas-border bg-canvas-subtle px-1.5 py-0.5 font-mono text-[11px]">/</kbd> в любой момент для быстрого вызова списка
+                </span>
+              </div>
+              <div className="divide-y divide-canvas-border rounded-xl border border-canvas-border bg-canvas/40 px-4">
+                {HOTKEYS_LIST.map((item) => (
+                  <div
+                    key={item.label}
+                    className="flex items-center justify-between gap-4 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-ink">{item.label}</p>
+                      <p className="text-[11px] text-ink-secondary">{item.description}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {item.keys.map((k, idx) => (
+                        <React.Fragment key={k}>
+                          {idx > 0 && <span className="text-[10px] text-ink-muted">+</span>}
+                          <kbd className="inline-flex min-w-[26px] items-center justify-center rounded-lg border border-canvas-borderStrong bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-ink shadow-sm">
+                            {k}
+                          </kbd>
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}
