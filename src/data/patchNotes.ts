@@ -6,6 +6,14 @@ export interface PatchNoteRelease {
 
 export const PATCH_NOTES: PatchNoteRelease[] = [
   {
+    version: '1.3.26',
+    date: '22.12.2026',
+    changes: [
+      'Улучшена стабильность HTML5-потока (/api/video-stream): добавлена стратегия yt-dlp с клиентами android_vr/ios/tv/web, повтор запроса без подмены User-Agent при HTTP 403/401, --js-runtimes node и увеличенный лимит локального MP4-кэша до 80 МБ.',
+      'В ответ HTTP 502 добавлено поле details с реальной причиной сбоя yt-dlp или upstream, чтобы лог в плеере сразу показывал причину проблемы.',
+    ],
+  },
+  {
     version: '1.3.25',
     date: '21.12.2026',
     changes: [

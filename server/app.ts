@@ -596,6 +596,18 @@ export function createApp(options: CreateAppOptions = {}): Express {
       const ua =
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
       const now = Date.now();
+      const failureReasons: string[] = [];
+      const extractErrSummary = (err: unknown): string => {
+        if (!err || typeof err !== 'object') return String(err || 'unknown error').slice(0, 180);
+        const e = err as { stderr?: string; message?: string };
+        const raw = (e.stderr || e.message || 'unknown error')
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .pop();
+        return (raw || e.message || 'unknown error').slice(0, 180);
+      };
+
       let streamUrl = '';
       const cached = videoStreamCache.get(rawUrl);
       if (cached && cached.expiresAt > now) {
@@ -604,50 +616,57 @@ export function createApp(options: CreateAppOptions = {}): Express {
         let pendingResolve = inFlightStreamResolve.get(rawUrl);
         if (!pendingResolve) {
           pendingResolve = (async () => {
-            const attempts: string[][] = [
-              [
-                '--no-playlist',
-                '--no-warnings',
-                '--no-check-certificates',
-                '--js-runtimes',
-                'node',
-                '--user-agent',
-                ua,
-                '-g',
-                '-f',
-                'best[ext=mp4][protocol^=http][protocol!*=m3u8][height<=720]/best[ext=mp4][protocol!*=m3u8]/18/best[protocol!*=m3u8][height<=720]',
-                rawUrl,
-              ],
-              [
-                '--no-playlist',
-                '--no-warnings',
-                '--no-check-certificates',
-                '--user-agent',
-                ua,
-                '-g',
-                '-f',
-                'best[ext=mp4][protocol^=http][protocol!*=m3u8][height<=720]/best[ext=mp4][protocol!*=m3u8]/18/best[protocol!*=m3u8][height<=720]',
-                rawUrl,
-              ],
-              [
-                '--no-playlist',
-                '--no-warnings',
-                '--no-check-certificates',
-                '--user-agent',
-                ua,
-                '--extractor-args',
-                'youtube:player_client=tv_embedded,android,web',
-                '-g',
-                '-f',
-                'best[ext=mp4][protocol^=http][protocol!*=m3u8]/18/best[protocol!*=m3u8]',
-                rawUrl,
-              ],
+            const attempts: Array<{ label: string; args: string[] }> = [
+              {
+                label: 'js-runtime-node',
+                args: [
+                  '--no-playlist',
+                  '--no-warnings',
+                  '--no-check-certificates',
+                  '--js-runtimes',
+                  'node',
+                  '--user-agent',
+                  ua,
+                  '-g',
+                  '-f',
+                  'best[ext=mp4][protocol^=http][protocol!*=m3u8][height<=720]/best[ext=mp4][protocol!*=m3u8]/18/best[protocol!*=m3u8][height<=720]',
+                  rawUrl,
+                ],
+              },
+              {
+                label: 'android_vr-ios',
+                args: [
+                  '--no-playlist',
+                  '--no-warnings',
+                  '--no-check-certificates',
+                  '--js-runtimes',
+                  'node',
+                  '--extractor-args',
+                  'youtube:player_client=android_vr,ios,tv,web',
+                  '-g',
+                  '-f',
+                  'best[ext=mp4][protocol^=http][protocol!*=m3u8][height<=720]/best[ext=mp4][protocol!*=m3u8]/18/best[protocol!*=m3u8]',
+                  rawUrl,
+                ],
+              },
+              {
+                label: 'default-client',
+                args: [
+                  '--no-playlist',
+                  '--no-warnings',
+                  '--no-check-certificates',
+                  '-g',
+                  '-f',
+                  '18/best[ext=mp4][protocol!*=m3u8]/best[protocol!*=m3u8]',
+                  rawUrl,
+                ],
+              },
             ];
             try {
-              for (const args of attempts) {
+              for (const attempt of attempts) {
                 try {
-                  const { stdout } = await execFileAsync('yt-dlp', args, {
-                    timeout: 10000,
+                  const { stdout } = await execFileAsync('yt-dlp', attempt.args, {
+                    timeout: 12000,
                   });
                   const candidate =
                     String(stdout || '')
@@ -665,8 +684,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
                     });
                     return candidate;
                   }
-                } catch {
-                  // try next yt-dlp client strategy
+                  failureReasons.push(`${attempt.label}: empty stream URL`);
+                } catch (err) {
+                  failureReasons.push(`${attempt.label}: ${extractErrSummary(err)}`);
                 }
               }
               return '';
@@ -680,70 +700,79 @@ export function createApp(options: CreateAppOptions = {}): Express {
       }
 
       if (streamUrl) {
-        const upstreamHeaders: Record<string, string> = { 'User-Agent': ua };
-        if (typeof req.headers.range === 'string' && req.headers.range) {
-          upstreamHeaders.Range = req.headers.range;
-        }
+        const rangeHeader =
+          typeof req.headers.range === 'string' && req.headers.range ? req.headers.range : '';
+        const headerVariants: Array<Record<string, string>> = [
+          { 'User-Agent': ua, ...(rangeHeader ? { Range: rangeHeader } : {}) },
+          ...(rangeHeader ? [{ Range: rangeHeader }] : [{}]),
+        ];
 
-        const controller = new AbortController();
-        const connectTimer = setTimeout(() => controller.abort(), 10000);
-        req.on('close', () => {
-          clearTimeout(connectTimer);
-          controller.abort();
-        });
-
-        try {
-          const upstream = await fetchFn(streamUrl, {
-            headers: upstreamHeaders,
-            signal: controller.signal,
+        for (let i = 0; i < headerVariants.length; i += 1) {
+          const controller = new AbortController();
+          const connectTimer = setTimeout(() => controller.abort(), 10000);
+          req.on('close', () => {
+            clearTimeout(connectTimer);
+            controller.abort();
           });
-          clearTimeout(connectTimer);
 
-          if (upstream.ok || upstream.status === 206) {
-            res.status(upstream.status);
-            const forwardHeaders = [
-              'content-type',
-              'content-length',
-              'content-range',
-              'accept-ranges',
-            ];
-            for (const h of forwardHeaders) {
-              const val = upstream.headers.get(h);
-              if (val) res.setHeader(h, val);
-            }
-            if (!upstream.headers.get('content-type')) {
-              res.setHeader('Content-Type', 'video/mp4');
-            }
-            if (!upstream.headers.get('accept-ranges')) {
-              res.setHeader('Accept-Ranges', 'bytes');
-            }
+          try {
+            const upstream = await fetchFn(streamUrl, {
+              headers: headerVariants[i],
+              signal: controller.signal,
+            });
+            clearTimeout(connectTimer);
 
-            if (!upstream.body) {
-              res.end();
+            if (upstream.ok || upstream.status === 206) {
+              res.status(upstream.status);
+              const forwardHeaders = [
+                'content-type',
+                'content-length',
+                'content-range',
+                'accept-ranges',
+              ];
+              for (const h of forwardHeaders) {
+                const val = upstream.headers.get(h);
+                if (val) res.setHeader(h, val);
+              }
+              if (!upstream.headers.get('content-type')) {
+                res.setHeader('Content-Type', 'video/mp4');
+              }
+              if (!upstream.headers.get('accept-ranges')) {
+                res.setHeader('Accept-Ranges', 'bytes');
+              }
+
+              if (!upstream.body) {
+                res.end();
+                return;
+              }
+
+              const nodeStream = Readable.fromWeb(
+                upstream.body as unknown as NodeReadableStream
+              );
+              nodeStream.on('error', () => {
+                if (!res.headersSent) {
+                  res.status(502).end();
+                } else {
+                  res.end();
+                }
+              });
+              nodeStream.pipe(res);
               return;
             }
-
-            const nodeStream = Readable.fromWeb(
-              upstream.body as unknown as NodeReadableStream
-            );
-            nodeStream.on('error', () => {
-              if (!res.headersSent) {
-                res.status(502).end();
-              } else {
-                res.end();
-              }
-            });
-            nodeStream.pipe(res);
-            return;
+            failureReasons.push(`upstream-${i}: HTTP ${upstream.status}`);
+            if (upstream.status !== 403 && upstream.status !== 401) {
+              break;
+            }
+          } catch (err) {
+            clearTimeout(connectTimer);
+            failureReasons.push(`upstream-${i}: ${extractErrSummary(err)}`);
+            break;
           }
-          videoStreamCache.delete(rawUrl);
-        } catch {
-          clearTimeout(connectTimer);
-          videoStreamCache.delete(rawUrl);
         }
+        videoStreamCache.delete(rawUrl);
       }
 
-      // Deduplicated local MP4 fallback (atomic temp write, max 45MB, 25s timeout)
+      // Deduplicated local MP4 fallback (atomic temp write, max 80MB, 30s timeout)
       let pendingDownload = inFlightMp4Download.get(rawUrl);
       if (!pendingDownload) {
         const tmpMp4Path = path.join(configManager.uploadsDir, `stream-${urlHash}.tmp.mp4`);
@@ -755,10 +784,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
                 '--no-playlist',
                 '--no-warnings',
                 '--no-check-certificates',
-                '--user-agent',
-                ua,
+                '--js-runtimes',
+                'node',
+                '--extractor-args',
+                'youtube:player_client=android_vr,ios,tv,web',
                 '--max-filesize',
-                '45M',
+                '80M',
                 '-f',
                 'best[ext=mp4][height<=480]/best[height<=480]/18/best[ext=mp4]/best',
                 '--merge-output-format',
@@ -767,7 +798,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
                 tmpMp4Path,
                 rawUrl,
               ],
-              { timeout: 25000 }
+              { timeout: 30000 }
             );
             if (fs.existsSync(tmpMp4Path) && fs.statSync(tmpMp4Path).size > 10000) {
               fs.renameSync(tmpMp4Path, cachedMp4Path);
@@ -777,8 +808,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
               });
               return true;
             }
+            failureReasons.push('mp4-fallback: file missing or too small');
             return false;
-          } catch {
+          } catch (err) {
+            failureReasons.push(`mp4-fallback: ${extractErrSummary(err)}`);
             return false;
           } finally {
             if (fs.existsSync(tmpMp4Path)) {
@@ -800,7 +833,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
         return;
       }
 
-      res.status(502).json({ error: 'Не удалось загрузить HTML5-видеопоток.' });
+      res.status(502).json({
+        error: 'Не удалось загрузить HTML5-видеопоток.',
+        ...(failureReasons.length > 0 ? { details: failureReasons.slice(-3).join(' | ') } : {}),
+      });
     } catch (err) {
       if (!res.headersSent) {
         res.status(400).json({ error: translateUnexpectedErrorRu(err) });
